@@ -1,6 +1,8 @@
 package eu.kalafatic.dcode.harness.tools;
 
+import eu.kalafatic.dcode.core.model.BuildResult;
 import eu.kalafatic.dcode.core.model.RepositoryRef;
+import eu.kalafatic.dcode.core.service.BuildResultService;
 import eu.kalafatic.dcode.harness.process.ExecutionService;
 import eu.kalafatic.dcode.harness.tool.Tool;
 import eu.kalafatic.dcode.harness.tool.ToolContext;
@@ -11,8 +13,11 @@ import eu.kalafatic.dcode.harness.tool.ToolScope;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Build verification of a repository using its detected build technology
@@ -21,7 +26,8 @@ import java.util.Map;
  *
  * <p>The default Maven goal is {@code verify} (not {@code clean}), so a default build
  * genuinely compiles and verifies the project; {@code clean} is used only when explicitly
- * requested. A build reports success only when the underlying command exited 0.</p>
+ * requested. A build reports success only when the underlying command exited 0, and the
+ * result is persisted as verification evidence through the {@link BuildResultService}.</p>
  */
 public final class BuildTool implements Tool {
 
@@ -29,13 +35,20 @@ public final class BuildTool implements Tool {
     private static final int TAIL_CHARS = 4000;
 
     private final ExecutionService executions;
+    private final Supplier<BuildResultService> buildResults;
 
     public BuildTool() {
-        this(new ExecutionService());
+        this(new ExecutionService(), () -> null);
     }
 
     public BuildTool(ExecutionService executions) {
+        this(executions, () -> null);
+    }
+
+    public BuildTool(ExecutionService executions,
+                     Supplier<BuildResultService> buildResults) {
         this.executions = executions;
+        this.buildResults = buildResults == null ? () -> null : buildResults;
     }
 
     @Override
@@ -84,6 +97,8 @@ public final class BuildTool implements Tool {
                             context.cancellationRequested()));
             ExecutionService.AwaitResult result = execution.await();
             String out = execution.output();
+            recordResult(context, repository, command, repoDir, result, out,
+                    execution.startedAt());
             if (result.timedOut()) {
                 return ToolResult.failure("Build timed out after " + DEFAULT_TIMEOUT_SECONDS
                         + "s in " + repoName);
@@ -101,6 +116,39 @@ public final class BuildTool implements Tool {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return ToolResult.failure("Build interrupted in " + repoName);
+        }
+    }
+
+    /** Persists the build result as verification evidence (best-effort). */
+    private void recordResult(ToolContext context, RepositoryRef repository,
+                              List<String> command, Path repoDir,
+                              ExecutionService.AwaitResult result, String output,
+                              Instant startedAt) {
+        BuildResultService service = buildResults.get();
+        if (service == null) {
+            return;
+        }
+        try {
+            service.record(new BuildResult(
+                    UUID.randomUUID().toString(),
+                    context.session().getId(),
+                    repository.id(),
+                    context.agentRunId(),
+                    null,
+                    BuildResult.KIND_BUILD,
+                    String.join(" ", command),
+                    repoDir.toString(),
+                    result.timedOut() ? BuildResult.OUTCOME_TIMED_OUT
+                            : result.cancelled() ? BuildResult.OUTCOME_CANCELLED
+                            : result.exitCode() == 0 ? BuildResult.OUTCOME_SUCCESS
+                            : BuildResult.OUTCOME_FAILED,
+                    result.exitCode(),
+                    null, null, null,
+                    tail(output, TAIL_CHARS),
+                    startedAt,
+                    Instant.now()));
+        } catch (RuntimeException e) {
+            // persistence is best-effort; never fail a build for an audit write
         }
     }
 

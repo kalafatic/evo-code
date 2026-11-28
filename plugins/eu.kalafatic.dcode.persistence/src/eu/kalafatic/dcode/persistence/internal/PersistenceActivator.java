@@ -6,8 +6,15 @@ import eu.kalafatic.dcode.core.event.EventBus;
 import eu.kalafatic.dcode.core.lifecycle.DCodeLifecycle;
 import eu.kalafatic.dcode.core.lifecycle.LifecycleStage;
 import eu.kalafatic.dcode.core.log.DCodeLog;
+import eu.kalafatic.dcode.core.service.BuildResultService;
+import eu.kalafatic.dcode.core.service.CandidateService;
 import eu.kalafatic.dcode.core.service.ChangeSetService;
+import eu.kalafatic.dcode.core.service.DelegationService;
 import eu.kalafatic.dcode.core.service.ExecutionAuditService;
+import eu.kalafatic.dcode.core.service.ExperienceService;
+import eu.kalafatic.dcode.core.service.HandoffService;
+import eu.kalafatic.dcode.core.service.InterventionService;
+import eu.kalafatic.dcode.core.service.ModelPerformanceService;
 import eu.kalafatic.dcode.core.service.ProcessService;
 import eu.kalafatic.dcode.core.service.ReviewService;
 import eu.kalafatic.dcode.core.service.ServiceAvailabilityGate;
@@ -19,8 +26,15 @@ import eu.kalafatic.dcode.persistence.db.SchemaMigrationService;
 import eu.kalafatic.dcode.persistence.db.SqliteDatabaseManager;
 import eu.kalafatic.dcode.persistence.events.EventLog;
 import eu.kalafatic.dcode.persistence.recovery.SessionRecoveryService;
+import eu.kalafatic.dcode.persistence.service.SqliteBuildResultService;
+import eu.kalafatic.dcode.persistence.service.SqliteCandidateService;
 import eu.kalafatic.dcode.persistence.service.SqliteChangeSetService;
+import eu.kalafatic.dcode.persistence.service.SqliteDelegationService;
 import eu.kalafatic.dcode.persistence.service.SqliteExecutionAuditService;
+import eu.kalafatic.dcode.persistence.service.SqliteExperienceService;
+import eu.kalafatic.dcode.persistence.service.SqliteHandoffService;
+import eu.kalafatic.dcode.persistence.service.SqliteInterventionService;
+import eu.kalafatic.dcode.persistence.service.SqliteModelPerformanceService;
 import eu.kalafatic.dcode.persistence.service.SqliteProcessService;
 import eu.kalafatic.dcode.persistence.service.SqliteReviewService;
 import eu.kalafatic.dcode.persistence.service.SqliteSessionService;
@@ -52,6 +66,13 @@ public final class PersistenceActivator implements BundleActivator {
     private ServiceRegistration<VerificationService> verificationRegistration;
     private ServiceRegistration<EventLog> eventLogRegistration;
     private ServiceRegistration<ProcessService> processRegistration;
+    private ServiceRegistration<BuildResultService> buildResultRegistration;
+    private ServiceRegistration<HandoffService> handoffRegistration;
+    private ServiceRegistration<DelegationService> delegationRegistration;
+    private ServiceRegistration<ExperienceService> experienceRegistration;
+    private ServiceRegistration<ModelPerformanceService> modelPerformanceRegistration;
+    private ServiceRegistration<CandidateService> candidateRegistration;
+    private ServiceRegistration<InterventionService> interventionRegistration;
     private EventLog eventLog;
     private DurableConfigurationService durableConfig;
     private ServiceRegistration<ConfigurationService> configRegistration;
@@ -94,6 +115,18 @@ public final class PersistenceActivator implements BundleActivator {
             SqliteVerificationService verificationService =
                     new SqliteVerificationService(database);
             SqliteProcessService processService = new SqliteProcessService(database);
+            SqliteBuildResultService buildResultService =
+                    new SqliteBuildResultService(database);
+            SqliteHandoffService handoffService = new SqliteHandoffService(database);
+            SqliteDelegationService delegationService =
+                    new SqliteDelegationService(database);
+            SqliteExperienceService experienceService =
+                    new SqliteExperienceService(database);
+            SqliteModelPerformanceService modelPerformanceService =
+                    new SqliteModelPerformanceService(database);
+            SqliteCandidateService candidateService = new SqliteCandidateService(database);
+            SqliteInterventionService interventionService =
+                    new SqliteInterventionService(database);
             SqliteSessionService sessionService =
                     new SqliteSessionService(database, eventBus, workspaceService,
                             changeSetService, verificationService, reviewService,
@@ -121,6 +154,20 @@ public final class PersistenceActivator implements BundleActivator {
                     highRanking);
             processRegistration = context.registerService(ProcessService.class,
                     processService, highRanking);
+            buildResultRegistration = context.registerService(BuildResultService.class,
+                    buildResultService, highRanking);
+            handoffRegistration = context.registerService(HandoffService.class,
+                    handoffService, highRanking);
+            delegationRegistration = context.registerService(DelegationService.class,
+                    delegationService, highRanking);
+            experienceRegistration = context.registerService(ExperienceService.class,
+                    experienceService, highRanking);
+            modelPerformanceRegistration = context.registerService(
+                    ModelPerformanceService.class, modelPerformanceService, highRanking);
+            candidateRegistration = context.registerService(CandidateService.class,
+                    candidateService, highRanking);
+            interventionRegistration = context.registerService(InterventionService.class,
+                    interventionService, highRanking);
 
             // Restart recovery runs only for the primary server. A transient/secondary
             // process (a CLI command, or a second DCode instance) that finds the
@@ -130,7 +177,13 @@ public final class PersistenceActivator implements BundleActivator {
             int httpPort = durableConfig.getConfiguration().httpPort();
             if (httpPort <= 0
                     || eu.kalafatic.dcode.core.port.PortInspector.occupant(httpPort).isEmpty()) {
-                new SessionRecoveryService(sessionService, workspaceService).recover();
+                new SessionRecoveryService(sessionService, workspaceService,
+                        handoffService, processService).recover();
+                new eu.kalafatic.dcode.persistence.recovery.DelegationRecoveryService(
+                        sessionService, workspaceService, delegationService, auditService)
+                        .recover();
+                new eu.kalafatic.dcode.persistence.recovery.CandidateRecoveryService(
+                        sessionService, workspaceService, candidateService).recover();
             } else {
                 DCodeLog.info("recovery", "Configured HTTP port " + httpPort
                         + " already in use — skipping restart recovery "
@@ -188,6 +241,27 @@ public final class PersistenceActivator implements BundleActivator {
         if (processRegistration != null) {
             processRegistration.unregister();
         }
+        if (buildResultRegistration != null) {
+            buildResultRegistration.unregister();
+        }
+        if (handoffRegistration != null) {
+            handoffRegistration.unregister();
+        }
+        if (delegationRegistration != null) {
+            delegationRegistration.unregister();
+        }
+        if (experienceRegistration != null) {
+            experienceRegistration.unregister();
+        }
+        if (modelPerformanceRegistration != null) {
+            modelPerformanceRegistration.unregister();
+        }
+        if (candidateRegistration != null) {
+            candidateRegistration.unregister();
+        }
+        if (interventionRegistration != null) {
+            interventionRegistration.unregister();
+        }
         if (database != null) {
             database.close();
         }
@@ -203,6 +277,13 @@ public final class PersistenceActivator implements BundleActivator {
         verificationRegistration = null;
         eventLogRegistration = null;
         processRegistration = null;
+        buildResultRegistration = null;
+        handoffRegistration = null;
+        delegationRegistration = null;
+        experienceRegistration = null;
+        modelPerformanceRegistration = null;
+        candidateRegistration = null;
+        interventionRegistration = null;
         eventLog = null;
         durableConfig = null;
         database = null;

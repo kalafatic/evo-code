@@ -76,6 +76,22 @@ public final class DCodeApi {
             () -> null;
     private java.util.function.Supplier<eu.kalafatic.dcode.persistence.events.EventLog> eventLogSupplier =
             () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.core.service.ProcessService> processSupplier =
+            () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.core.service.HandoffService> handoffSupplier =
+            () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.core.service.BuildResultService> buildResultSupplier =
+            () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.core.service.DelegationService> delegationSupplier =
+            () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.core.service.ExperienceService> experienceSupplier =
+            () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.core.service.InterventionService> interventionSupplier =
+            () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.harness.intervention.InterventionProcessor> interventionProcessorSupplier =
+            () -> null;
+    private java.util.function.Supplier<eu.kalafatic.dcode.core.service.CandidateService> candidateSupplier =
+            () -> null;
     private volatile int httpPortActual;
     private volatile String httpPortBindAddress = "";
     private volatile Runnable shutdownAction;
@@ -175,7 +191,7 @@ public final class DCodeApi {
         this.sessionExecutor = sessionExecutor; // optional in embedded/test deployments
         this.lifecycle = Objects.requireNonNull(lifecycle, "lifecycle");
         this.configuration = Objects.requireNonNull(configuration, "configuration");
-        this.sseHub = new SseHub(eventBus);
+        this.sseHub = new SseHub(eventBus, () -> eventLogSupplier.get());
         this.inferenceStreams = runtimes != null ? new InferenceStreamHub(runtimes) : null;
         this.toolEngineSupplier = Objects.requireNonNull(toolEngineSupplier, "toolEngineSupplier");
         this.repositoryOperationsSupplier = Objects.requireNonNull(repositoryOperationsSupplier,
@@ -254,9 +270,65 @@ public final class DCodeApi {
         this.eventLogSupplier = supplier == null ? () -> null : supplier;
     }
 
+    /** Injects the durable process store for the process-intelligence API. */
+    public void setProcessSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.core.service.ProcessService> supplier) {
+        this.processSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable handoff store for the /handoffs API. */
+    public void setHandoffSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.core.service.HandoffService> supplier) {
+        this.handoffSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable build/test result store for the /builds API. */
+    public void setBuildResultSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.core.service.BuildResultService> supplier) {
+        this.buildResultSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable delegation store for the /delegations API. */
+    public void setDelegationSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.core.service.DelegationService> supplier) {
+        this.delegationSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable experience store (human-acceptance learning). */
+    public void setExperienceSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.core.service.ExperienceService> supplier) {
+        this.experienceSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable intervention store (interactive collaboration). */
+    public void setInterventionSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.core.service.InterventionService> supplier) {
+        this.interventionSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the intervention processor (classify + decide). */
+    public void setInterventionProcessorSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.harness.intervention.InterventionProcessor> supplier) {
+        this.interventionProcessorSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable candidate store (evolutionary execution). */
+    public void setCandidateSupplier(
+            java.util.function.Supplier<eu.kalafatic.dcode.core.service.CandidateService> supplier) {
+        this.candidateSupplier = supplier == null ? () -> null : supplier;
+    }
+
     /** Opens an SSE stream for one session (or all events when sessionId is null). */
     public InputStream openEventStream(String sessionId) {
         return sseHub.open(sessionId);
+    }
+
+    /**
+     * Opens an SSE stream, first replaying durable events after the given
+     * {@code Last-Event-ID} (standard reconnection), then continuing with live events.
+     */
+    public InputStream openEventStream(String sessionId, long lastEventId) {
+        return sseHub.open(sessionId, lastEventId);
     }
 
     /** Dispatch result: HTTP status + JSON body. */
@@ -496,6 +568,13 @@ public final class DCodeApi {
             sessionExecutor.cancel(parts[2]);
             return ok(statusNode("accepted", "Cancellation requested"));
         }
+        if (parts.length == 4 && parts[3].equals("resume") && method.equals("POST")) {
+            if (sessionExecutor == null) {
+                throw new IllegalStateException("Execution engine is not available");
+            }
+            sessionExecutor.resume(parts[2]);
+            return ok(statusNode("accepted", "Resume submitted"));
+        }
         if (parts.length == 4 && parts[3].equals("messages") && method.equals("GET")) {
             ArrayNode array = mapper.createArrayNode();
             for (var message : sessions.listMessages(parts[2])) {
@@ -553,6 +632,33 @@ public final class DCodeApi {
         }
         if (parts.length == 4 && parts[3].equals("events") && method.equals("GET")) {
             return replayEvents(parts[2], session);
+        }
+        if (parts.length == 4 && parts[3].equals("process") && method.equals("GET")) {
+            return processState(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("strategies") && method.equals("GET")) {
+            return strategies(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("decisions") && method.equals("GET")) {
+            return decisions(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("handoffs") && method.equals("GET")) {
+            return handoffs(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("builds") && method.equals("GET")) {
+            return builds(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("delegations") && method.equals("GET")) {
+            return delegations(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("interventions") && method.equals("GET")) {
+            return interventions(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("interventions") && method.equals("POST")) {
+            return submitIntervention(parts[2], session);
+        }
+        if (parts.length == 4 && parts[3].equals("candidates") && method.equals("GET")) {
+            return candidates(parts[2]);
         }
         throw new NotFoundException("Unknown route segment");
     }
@@ -639,6 +745,268 @@ public final class DCodeApi {
         return ok(array);
     }
 
+    /** Persistent process state of a session (goal, state, understanding). */
+    private String processState(String sessionId) {
+        var service = processSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Process store is not available");
+        }
+        var process = service.getProcess(sessionId);
+        if (process.isEmpty()) {
+            return ok(mapper.createObjectNode());
+        }
+        var p = process.get();
+        ObjectNode node = mapper.createObjectNode();
+        node.put("id", p.id());
+        node.put("sessionId", p.sessionId());
+        node.put("goal", p.goal());
+        node.put("state", p.state());
+        node.put("understanding", p.understanding() != null ? p.understanding() : "");
+        node.put("currentStrategyId", p.currentStrategyId() != null
+                ? p.currentStrategyId() : "");
+        node.put("createdAt", p.createdAt().toString());
+        node.put("updatedAt", p.updatedAt().toString());
+        return ok(node);
+    }
+
+    /** Evolutionary strategies of a session's process (with lineage). */
+    private String strategies(String sessionId) {
+        var service = processSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Process store is not available");
+        }
+        ArrayNode array = mapper.createArrayNode();
+        var process = service.getProcess(sessionId);
+        if (process.isPresent()) {
+            for (var s : service.strategiesOf(process.get().id())) {
+                ObjectNode node = array.addObject();
+                node.put("id", s.id());
+                node.put("processId", s.processId());
+                node.put("parentStrategyId", s.parentStrategyId() != null
+                        ? s.parentStrategyId() : "");
+                node.put("name", s.name());
+                node.put("rationale", s.rationale() != null ? s.rationale() : "");
+                node.put("status", s.status());
+                node.put("outcome", s.outcome() != null ? s.outcome() : "");
+                node.put("createdAt", s.createdAt().toString());
+                node.put("updatedAt", s.updatedAt().toString());
+            }
+        }
+        return ok(array);
+    }
+
+    /** Decision history of a session's process. */
+    private String decisions(String sessionId) {
+        var service = processSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Process store is not available");
+        }
+        ArrayNode array = mapper.createArrayNode();
+        var process = service.getProcess(sessionId);
+        if (process.isPresent()) {
+            for (var d : service.decisionsOf(process.get().id())) {
+                ObjectNode node = array.addObject();
+                node.put("id", d.id());
+                node.put("processId", d.processId());
+                node.put("sessionId", d.sessionId() != null ? d.sessionId() : "");
+                node.put("kind", d.kind());
+                node.put("summary", d.summary());
+                node.put("evidence", d.evidence() != null ? d.evidence() : "");
+                node.put("alternatives", d.alternatives() != null ? d.alternatives() : "");
+                node.put("createdAt", d.createdAt().toString());
+            }
+        }
+        return ok(array);
+    }
+
+    /** Structured handoffs of a session. */
+    private String handoffs(String sessionId) {
+        var service = handoffSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Handoff store is not available");
+        }
+        ArrayNode array = mapper.createArrayNode();
+        for (var h : service.listBySession(sessionId)) {
+            ObjectNode node = array.addObject();
+            node.put("id", h.id());
+            node.put("sessionId", h.sessionId());
+            node.put("processId", h.processId() != null ? h.processId() : "");
+            node.put("agentRunId", h.agentRunId() != null ? h.agentRunId() : "");
+            node.put("objective", h.objective());
+            node.put("state", h.state() != null ? h.state() : "");
+            node.put("completedWork", h.completedWork());
+            node.put("remainingWork", h.remainingWork() != null ? h.remainingWork() : "");
+            node.put("decisions", h.decisions() != null ? h.decisions() : "");
+            node.put("modifiedFiles", h.modifiedFiles());
+            node.put("knownProblems", h.knownProblems() != null ? h.knownProblems() : "");
+            node.put("constraints", h.constraints() != null ? h.constraints() : "");
+            node.put("recommendedNextAction", h.recommendedNextAction());
+            node.put("createdAt", h.createdAt().toString());
+        }
+        return ok(array);
+    }
+
+    /** Build/test evidence of a session. */
+    private String builds(String sessionId) {
+        var service = buildResultSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Build result store is not available");
+        }
+        ArrayNode array = mapper.createArrayNode();
+        for (var b : service.listBySession(sessionId)) {
+            ObjectNode node = array.addObject();
+            node.put("id", b.id());
+            node.put("sessionId", b.sessionId());
+            node.put("repositoryId", b.repositoryId() != null ? b.repositoryId() : "");
+            node.put("agentRunId", b.agentRunId() != null ? b.agentRunId() : "");
+            node.put("changeSetId", b.changeSetId() != null ? b.changeSetId() : "");
+            node.put("kind", b.kind());
+            node.put("command", b.command() != null ? b.command() : "");
+            node.put("cwd", b.cwd() != null ? b.cwd() : "");
+            node.put("outcome", b.outcome());
+            node.put("exitCode", b.exitCode() != null ? b.exitCode() : 0);
+            node.put("startedAt", b.startedAt().toString());
+            node.put("completedAt", b.completedAt() != null ? b.completedAt().toString() : "");
+        }
+        return ok(array);
+    }
+
+    /** Records a human-acceptance experience item when a review is approved. */
+    private void recordAcceptanceExperience(String sessionId, String approver) {
+        var experience = experienceSupplier.get();
+        if (experience == null) {
+            return;
+        }
+        try {
+            experience.record(new eu.kalafatic.dcode.core.model.Experience(
+                    UUID.randomUUID().toString(),
+                    eu.kalafatic.dcode.core.model.Experience.SUCCESS_PATTERN,
+                    "session " + sessionId, "Human-approved engineering result",
+                    "approved by " + (approver == null ? "user" : approver),
+                    true, true, sessionId, Instant.now(), 0.5,
+                    eu.kalafatic.dcode.core.model.Experience.ACCEPTANCE));
+        } catch (RuntimeException e) {
+            // acceptance learning is best-effort
+        }
+    }
+
+    /** Durable delegated sub-agent executions of a session. */
+    private String delegations(String sessionId) {
+        var service = delegationSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Delegation store is not available");
+        }
+        ArrayNode array = mapper.createArrayNode();
+        for (var d : service.listBySession(sessionId)) {
+            ObjectNode node = array.addObject();
+            node.put("id", d.id());
+            node.put("sessionId", d.sessionId());
+            node.put("parentAgentRunId", d.parentAgentRunId() != null
+                    ? d.parentAgentRunId() : "");
+            node.put("role", d.role() != null ? d.role() : "");
+            node.put("task", d.task() != null ? d.task() : "");
+            node.put("providerId", d.providerId() != null ? d.providerId() : "");
+            node.put("modelId", d.modelId() != null ? d.modelId() : "");
+            node.put("state", d.state());
+            node.put("dependencies", d.dependencies() != null ? d.dependencies() : "");
+            node.put("ownedResources", d.ownedResources() != null ? d.ownedResources() : "");
+            node.put("result", d.result() != null ? d.result() : "");
+            node.put("error", d.error() != null ? d.error() : "");
+            node.put("startedAt", d.startedAt() != null ? d.startedAt().toString() : "");
+            node.put("completedAt", d.completedAt() != null ? d.completedAt().toString() : "");
+        }
+        return ok(array);
+    }
+
+    /** Durable interventions of a session. */
+    private String interventions(String sessionId) {
+        var service = interventionSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Intervention store is not available");
+        }
+        ArrayNode array = mapper.createArrayNode();
+        for (var i : service.listBySession(sessionId)) {
+            array.add(interventionNode(i));
+        }
+        return ok(array);
+    }
+
+    /** Durable evolutionary candidates of a session. */
+    private String candidates(String sessionId) {
+        var service = candidateSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Candidate store is not available");
+        }
+        ArrayNode array = mapper.createArrayNode();
+        for (var c : service.listBySession(sessionId)) {
+            ObjectNode node = array.addObject();
+            node.put("id", c.id());
+            node.put("sessionId", c.sessionId());
+            node.put("processId", c.processId() != null ? c.processId() : "");
+            node.put("round", c.round());
+            node.put("parentCandidateId", c.parentCandidateId() != null
+                    ? c.parentCandidateId() : "");
+            node.put("strategyId", c.strategyId() != null ? c.strategyId() : "");
+            node.put("title", c.title() != null ? c.title() : "");
+            node.put("approach", c.approach());
+            node.put("worktreeRoot", c.worktreeRoot() != null ? c.worktreeRoot() : "");
+            node.put("state", c.state());
+            node.put("evaluation", c.evaluation());
+            node.put("createdAt", c.createdAt().toString());
+            node.put("updatedAt", c.updatedAt().toString());
+        }
+        return ok(array);
+    }
+
+    /** Submits and processes one intervention during active execution. */
+    private String submitIntervention(String sessionId, NanoHTTPD.IHTTPSession session)
+            throws IOException {
+        requireSession(sessionSupplier.get(), sessionId);
+        var service = interventionSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Intervention store is not available");
+        }
+        JsonNode body = parseBody(session);
+        String kind = body.path("kind").asText("COMMENT");
+        String content = body.path("content").asText(null);
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("Field 'content' is required");
+        }
+        eu.kalafatic.dcode.core.model.Intervention intervention =
+                new eu.kalafatic.dcode.core.model.Intervention(UUID.randomUUID().toString(),
+                        sessionId, kind, content,
+                        body.path("sourceReference").asText(null),
+                        body.path("targetCandidateId").asText(null),
+                        body.path("targetChangeSetId").asText(null),
+                        eu.kalafatic.dcode.core.model.Intervention.RECEIVED, null, null,
+                        Instant.now(), null);
+        intervention = service.record(intervention);
+        var processor = interventionProcessorSupplier.get();
+        if (processor != null) {
+            intervention = processor.process(intervention);
+        }
+        return ok(interventionNode(intervention));
+    }
+
+    private ObjectNode interventionNode(eu.kalafatic.dcode.core.model.Intervention i) {
+        ObjectNode node = mapper.createObjectNode();
+        node.put("id", i.id());
+        node.put("sessionId", i.sessionId());
+        node.put("kind", i.kind());
+        node.put("content", i.content());
+        node.put("sourceReference", i.sourceReference() != null ? i.sourceReference() : "");
+        node.put("targetCandidateId", i.targetCandidateId() != null
+                ? i.targetCandidateId() : "");
+        node.put("targetChangeSetId", i.targetChangeSetId() != null
+                ? i.targetChangeSetId() : "");
+        node.put("status", i.status());
+        node.put("decision", i.decision() != null ? i.decision() : "");
+        node.put("response", i.response() != null ? i.response() : "");
+        node.put("createdAt", i.createdAt().toString());
+        node.put("decidedAt", i.decidedAt() != null ? i.decidedAt().toString() : "");
+        return node;
+    }
+
     /**
      * Ingests a reconstructed platform context (EVO Cognitive Services) for
      * a session. Persisted as a SYSTEM message with the context id and
@@ -694,6 +1062,7 @@ public final class DCodeApi {
                 // Single authoritative completion decision: approval is a necessary
                 // input, not a direct completion.
                 sessions.evaluateCompletion(review.sessionId());
+                recordAcceptanceExperience(review.sessionId(), approver);
             } else {
                 // Rejection sends the session back for rework (new agent run + change-set
                 // version), preserving the rejected review for audit.

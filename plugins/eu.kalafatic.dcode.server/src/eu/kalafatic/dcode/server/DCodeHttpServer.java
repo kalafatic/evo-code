@@ -150,7 +150,8 @@ public final class DCodeHttpServer extends NanoHTTPD {
     private Response serveEventStream(IHTTPSession session) {
         Map<String, String> params = session.getParms();
         String sessionId = params.get("sessionId");
-        InputStream stream = api.openEventStream(sessionId);
+        long lastEventId = parseLastEventId(session.getHeaders());
+        InputStream stream = api.openEventStream(sessionId, lastEventId);
         if (stream == null) {
             return json(Response.Status.BAD_REQUEST,
                     api.error("VALIDATION_FAILED", "Missing sessionId parameter", null, false));
@@ -159,6 +160,25 @@ public final class DCodeHttpServer extends NanoHTTPD {
         response.addHeader("Cache-Control", "no-cache");
         response.addHeader("Connection", "keep-alive");
         return response;
+    }
+
+    /** Parses the standard SSE {@code Last-Event-ID} request header (case-insensitive). */
+    private static long parseLastEventId(Map<String, String> headers) {
+        if (headers == null) {
+            return 0;
+        }
+        String value = headers.get("last-event-id");
+        if (value == null || value.isBlank()) {
+            value = headers.get("Last-Event-ID");
+        }
+        if (value == null || value.isBlank()) {
+            return 0;
+        }
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /** Direct inference chat streaming: SSE tokens over the runtime adapter stream. */

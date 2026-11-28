@@ -66,8 +66,9 @@ public final class ToolEngine {
 
         String callId = UUID.randomUUID().toString();
         String argsJson = toJson(arguments);
-        ToolCall started = new ToolCall(callId, context.session().getId(), null, toolName,
-                argsJson, "", ExecutionState.RUNNING, null, Instant.now(), null);
+        ToolCall started = new ToolCall(callId, context.session().getId(),
+                context.agentRunId(), toolName, argsJson, "", ExecutionState.RUNNING, null,
+                Instant.now(), null);
         calls.put(callId, started);
         runningTools.put(context.session().getId(), tool);
         record(started);
@@ -88,9 +89,9 @@ public final class ToolEngine {
             runningTools.remove(context.session().getId(), tool);
         }
 
-        ToolCall completed = new ToolCall(callId, context.session().getId(), null, toolName,
-                argsJson, toJson(result), result.success() ? ExecutionState.COMPLETED
-                : ExecutionState.FAILED,
+        ToolCall completed = new ToolCall(callId, context.session().getId(),
+                context.agentRunId(), toolName, argsJson, toJson(result),
+                result.success() ? ExecutionState.COMPLETED : ExecutionState.FAILED,
                 result.success() ? null : result.error(), started.startedAt(), Instant.now());
         calls.put(callId, completed);
         record(completed);
@@ -154,9 +155,9 @@ public final class ToolEngine {
     private ToolCall failedCall(ToolContext context, ToolDefinition definition,
                                 Map<String, Object> arguments, String error) {
         String callId = UUID.randomUUID().toString();
-        ToolCall call = new ToolCall(callId, context.session().getId(), null,
-                definition.name(), toJson(arguments), "", ExecutionState.FAILED, error,
-                Instant.now(), Instant.now());
+        ToolCall call = new ToolCall(callId, context.session().getId(),
+                context.agentRunId(), definition.name(), toJson(arguments), "",
+                ExecutionState.FAILED, error, Instant.now(), Instant.now());
         calls.put(callId, call);
         record(call);
         publish(DCodeEventType.TOOL_CALL_COMPLETED, context, callId, definition.name(), "");

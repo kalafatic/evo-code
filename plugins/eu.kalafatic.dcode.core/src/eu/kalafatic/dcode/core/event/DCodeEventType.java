@@ -30,6 +30,43 @@ public enum DCodeEventType {
     // Build / test
     BUILD_COMPLETED,
 
+    // Multi-agent delegation
+    DELEGATION_STARTED,
+    DELEGATION_COMPLETED,
+    DELEGATION_CONFLICT,
+
+    // Process intelligence (strategy / decision / process evolution)
+    PROCESS_UPDATED,
+    STRATEGY_SELECTED,
+    STRATEGY_REJECTED,
+    STRATEGY_SWITCHED,
+    DECISION_RECORDED,
+    EVALUATION_COMPLETED,
+    HANDOFF_RECORDED,
+
+    // Memory / experience
+    EXPERIENCE_RECORDED,
+    EXPERIENCE_RETRIEVED,
+
+    // Model / provider intelligence
+    MODEL_PERFORMANCE_RECORDED,
+    PROVIDER_SUBSTITUTED,
+
+    // Durable resume / crash recovery
+    SESSION_RESUME_QUEUED,
+    SESSION_RESUMED,
+
+    // Evolutionary candidates
+    CANDIDATE_CREATED,
+    CANDIDATE_EVALUATED,
+    CANDIDATE_SELECTED,
+    CANDIDATE_INTEGRATED,
+    CANDIDATE_INTEGRATION_FAILED,
+
+    // Interactive intervention
+    INTERVENTION_RECEIVED,
+    INTERVENTION_DECIDED,
+
     // System
     SYSTEM_INFO,
     SYSTEM_ERROR

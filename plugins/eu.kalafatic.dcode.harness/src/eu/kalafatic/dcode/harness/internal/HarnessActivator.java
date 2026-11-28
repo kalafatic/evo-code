@@ -63,6 +63,8 @@ public final class HarnessActivator implements BundleActivator {
     private ServiceRegistration<ExecutionService> executionServiceRegistration;
     private ServiceRegistration<eu.kalafatic.dcode.harness.registry.HarnessRegistry>
             harnessRegistryRegistration;
+    private ServiceRegistration<eu.kalafatic.dcode.harness.evolution.EvolutionEngine>
+            evolutionEngineRegistration;
     private DynamicServiceLookup services;
     private ServiceAvailabilityGate gate;
     private InMemorySessionService fallbackSessionService;
@@ -134,14 +136,17 @@ public final class HarnessActivator implements BundleActivator {
                         eu.kalafatic.dcode.core.service.ExecutionAuditService.class);
         ExecutionService executionService = new ExecutionService(
                 ExecutionService.DEFAULT_MAX_OUTPUT_CHARS, auditSupplier);
+        java.util.function.Supplier<eu.kalafatic.dcode.core.service.BuildResultService>
+                buildResultSupplier = () -> services.get(
+                        eu.kalafatic.dcode.core.service.BuildResultService.class);
         toolRegistry.register(new ListFilesTool());
         toolRegistry.register(new ReadFileTool());
         toolRegistry.register(new WriteFileTool());
         toolRegistry.register(new EditFileTool());
         toolRegistry.register(new SearchTool());
         toolRegistry.register(new ShellTool(executionService));
-        toolRegistry.register(new BuildTool(executionService));
-        toolRegistry.register(new TestTool(executionService));
+        toolRegistry.register(new BuildTool(executionService, buildResultSupplier));
+        toolRegistry.register(new TestTool(executionService, buildResultSupplier));
         toolRegistry.register(new GitStatusTool());
         toolRegistry.register(new GitDiffTool());
         toolRegistry.register(new GitCommitTool());
@@ -151,8 +156,18 @@ public final class HarnessActivator implements BundleActivator {
         ContextEngine contextEngine = new ContextEngine(repositoryOperations);
         ToolCallingAgentLoop agentLoop = new ToolCallingAgentLoop(providerRegistry,
                 toolEngine, toolRegistry, contextEngine, fallbackSessionService);
-        toolRegistry.register(new DelegateTaskTool(providerRegistry, modelRouter, agentLoop,
-                agentEngine, eventBus, sessionSupplier));
+        // One shared multi-agent runtime is the single authority for delegated (parallel)
+        // sub-agent execution; the durable delegation store is resolved lazily so bundle
+        // start order does not matter.
+        eu.kalafatic.dcode.harness.agent.MultiAgentRuntime multiAgentRuntime =
+                new eu.kalafatic.dcode.harness.agent.MultiAgentRuntime(providerRegistry,
+                        modelRouter, agentLoop, agentEngine, eventBus, sessionSupplier,
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.DelegationService.class),
+                        () -> toolEngine);
+        toolRegistry.register(new DelegateTaskTool(multiAgentRuntime,
+                new eu.kalafatic.dcode.harness.agent.SubagentResultIntegrator(
+                        () -> toolEngine, eventBus)));
         ChangeManager changeManager = new ChangeManager(repositoryOperations, toolEngine,
                 () -> services.get(
                         eu.kalafatic.dcode.core.service.ChangeSetService.class));
@@ -164,8 +179,46 @@ public final class HarnessActivator implements BundleActivator {
                 eu.kalafatic.dcode.core.service.VerificationService.class));
         sessionExecutor.setProcessSupplier(() -> services.get(
                 eu.kalafatic.dcode.core.service.ProcessService.class));
-        sessionExecutor.setEvaluationEngine(new EvaluationEngine(providerRegistry,
-                modelRouter));
+        sessionExecutor.setBuildResultSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.BuildResultService.class));
+        sessionExecutor.setHandoffSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.HandoffService.class));
+        sessionExecutor.setExperienceSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.ExperienceService.class));
+        sessionExecutor.setModelPerformanceSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.ModelPerformanceService.class));
+        sessionExecutor.setAdaptiveModelSelector(
+                new eu.kalafatic.dcode.config.routing.AdaptiveModelSelector(
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.ModelPerformanceService.class)));
+        EvaluationEngine evaluationEngine = new EvaluationEngine(providerRegistry,
+                modelRouter);
+        sessionExecutor.setEvaluationEngine(evaluationEngine);
+        eu.kalafatic.dcode.harness.strategy.StrategyPlanner strategyPlanner =
+                new eu.kalafatic.dcode.harness.strategy.StrategyPlanner(
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.ProcessService.class),
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.ExperienceService.class),
+                        eventBus);
+        strategyPlanner.setProposer(() -> new eu.kalafatic.dcode.harness.strategy
+                .ModelStrategyProposer(providerRegistry, modelRouter));
+        sessionExecutor.setStrategyPlanner(strategyPlanner);
+
+        // Evolutionary engineering coordinator: develops independent candidate solutions in
+        // isolated environments and selects the strongest verified candidate. A coordinator
+        // over the existing loop/evaluator/agent primitives — not a second execution engine.
+        eu.kalafatic.dcode.harness.evolution.EvolutionEngine evolutionEngine =
+                new eu.kalafatic.dcode.harness.evolution.EvolutionEngine(agentLoop,
+                        evaluationEngine, agentEngine, eventBus,
+                        () -> services.get(eu.kalafatic.dcode.core.service.CandidateService.class),
+                        sessionSupplier, workspaceSupplier,
+                        new eu.kalafatic.dcode.repositories.git.JGitEngine(),
+                        configurationService.getConfiguration().dataDir()
+                                .resolve("candidates"));
+        evolutionEngineRegistration = context.registerService(
+                eu.kalafatic.dcode.harness.evolution.EvolutionEngine.class,
+                evolutionEngine, null);
 
         toolRegistryRegistration = context.registerService(ToolRegistry.class,
                 toolRegistry, null);
@@ -226,6 +279,9 @@ public final class HarnessActivator implements BundleActivator {
         if (harnessRegistryRegistration != null) {
             harnessRegistryRegistration.unregister();
         }
+        if (evolutionEngineRegistration != null) {
+            evolutionEngineRegistration.unregister();
+        }
         if (services != null) {
             services.close();
         }
@@ -239,6 +295,7 @@ public final class HarnessActivator implements BundleActivator {
         toolEngineRegistration = null;
         executionServiceRegistration = null;
         harnessRegistryRegistration = null;
+        evolutionEngineRegistration = null;
         fallbackSessionService = null;
     }
 }

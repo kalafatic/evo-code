@@ -99,6 +99,25 @@ public final class ServerActivator implements BundleActivator {
                 eu.kalafatic.dcode.core.service.VerificationService.class));
         api.setEventLogSupplier(() -> services.get(
                 eu.kalafatic.dcode.persistence.events.EventLog.class));
+        api.setProcessSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.ProcessService.class));
+        api.setHandoffSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.HandoffService.class));
+        api.setBuildResultSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.BuildResultService.class));
+        api.setDelegationSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.DelegationService.class));
+        api.setExperienceSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.ExperienceService.class));
+        api.setInterventionSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.InterventionService.class));
+        api.setInterventionProcessorSupplier(() ->
+                new eu.kalafatic.dcode.harness.intervention.InterventionProcessor(
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.InterventionService.class),
+                        eventBus));
+        api.setCandidateSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.CandidateService.class));
 
         // Graceful shutdown via POST /api/v1/server/shutdown (the thin CLI `stop`).
         api.setShutdownAction(() -> {

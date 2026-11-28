@@ -2,8 +2,11 @@ package eu.kalafatic.dcode.harness.execution;
 
 import eu.kalafatic.dcode.config.git.GitAccountManager;
 import eu.kalafatic.dcode.config.model.ModelDefinition;
+import eu.kalafatic.dcode.config.provider.ConnectionTestResult;
+import eu.kalafatic.dcode.config.provider.LlmProvider;
 import eu.kalafatic.dcode.config.provider.ProviderException;
 import eu.kalafatic.dcode.config.provider.ProviderRegistry;
+import eu.kalafatic.dcode.config.routing.AdaptiveModelSelector;
 import eu.kalafatic.dcode.config.routing.ModelRouter;
 import eu.kalafatic.dcode.config.routing.ModelSelection;
 import eu.kalafatic.dcode.core.event.DCodeEventType;
@@ -11,15 +14,22 @@ import eu.kalafatic.dcode.core.event.EventBus;
 import eu.kalafatic.dcode.core.event.StandardEvent;
 import eu.kalafatic.dcode.core.log.DCodeLog;
 import eu.kalafatic.dcode.core.model.AgentRole;
+import eu.kalafatic.dcode.core.model.BuildResult;
 import eu.kalafatic.dcode.core.model.ChangeSet;
 import eu.kalafatic.dcode.core.model.ExecutionState;
+import eu.kalafatic.dcode.core.model.Handoff;
 import eu.kalafatic.dcode.core.model.MessageRole;
+import eu.kalafatic.dcode.core.model.ModelPerformance;
 import eu.kalafatic.dcode.core.model.Process;
 import eu.kalafatic.dcode.core.model.Session;
 import eu.kalafatic.dcode.core.model.SessionState;
 import eu.kalafatic.dcode.core.model.Strategy;
 import eu.kalafatic.dcode.core.model.Workspace;
 import eu.kalafatic.dcode.core.service.ProcessService;
+import eu.kalafatic.dcode.core.service.BuildResultService;
+import eu.kalafatic.dcode.core.service.ExperienceService;
+import eu.kalafatic.dcode.core.service.HandoffService;
+import eu.kalafatic.dcode.core.service.ModelPerformanceService;
 import eu.kalafatic.dcode.core.service.SessionService;
 import eu.kalafatic.dcode.core.service.VerificationService;
 import eu.kalafatic.dcode.core.service.WorkspaceService;
@@ -27,13 +37,19 @@ import eu.kalafatic.dcode.harness.agent.AgentEngine;
 import eu.kalafatic.dcode.harness.change.ChangeManager;
 import eu.kalafatic.dcode.core.service.ReviewService;
 import eu.kalafatic.dcode.harness.evaluation.EvaluationEngine;
+import eu.kalafatic.dcode.harness.memory.ExperienceMemory;
+import eu.kalafatic.dcode.harness.memory.ExperienceRetriever;
 import eu.kalafatic.dcode.harness.orchestration.ToolCallingAgentLoop;
+import eu.kalafatic.dcode.harness.strategy.StrategyPlanner;
 import eu.kalafatic.dcode.repositories.service.RepositoryOperations;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -81,10 +97,50 @@ public final class SessionExecutor {
             () -> null;
     private EvaluationEngine evaluationEngine;
     private int maxReworkCycles = 2;
+    private int stagnationThreshold = 2;
+    private Supplier<BuildResultService> buildResultSupplier = () -> null;
+    private Supplier<HandoffService> handoffSupplier = () -> null;
+    private StrategyPlanner strategyPlanner;
+    private Supplier<ExperienceService> experienceSupplier = () -> null;
+    private ExperienceMemory experienceMemory;
+    private final ConcurrentHashMap<String, List<String>> retrievedExperienceIds =
+            new ConcurrentHashMap<>();
+    private Supplier<ModelPerformanceService> modelPerformanceSupplier = () -> null;
+    private AdaptiveModelSelector adaptiveModelSelector;
 
     /** Injects the durable verification store (optional; resolved lazily). */
     public void setVerificationSupplier(Supplier<VerificationService> supplier) {
         this.verificationSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable build/test result store (optional; resolved lazily). */
+    public void setBuildResultSupplier(Supplier<BuildResultService> supplier) {
+        this.buildResultSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable structured-handoff store (optional; resolved lazily). */
+    public void setHandoffSupplier(Supplier<HandoffService> supplier) {
+        this.handoffSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the strategy planner (genuine alternative generation/selection). */
+    public void setStrategyPlanner(StrategyPlanner planner) {
+        this.strategyPlanner = planner;
+    }
+
+    /** Injects the durable experience-memory store (optional; resolved lazily). */
+    public void setExperienceSupplier(Supplier<ExperienceService> supplier) {
+        this.experienceSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable model-performance store (optional; resolved lazily). */
+    public void setModelPerformanceSupplier(Supplier<ModelPerformanceService> supplier) {
+        this.modelPerformanceSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the adaptive model selector for quality-aware automatic routing. */
+    public void setAdaptiveModelSelector(AdaptiveModelSelector selector) {
+        this.adaptiveModelSelector = selector;
     }
 
     /**
@@ -100,6 +156,15 @@ public final class SessionExecutor {
     /** Bounds the number of evolutionary rework cycles (default 2). */
     public void setMaxReworkCycles(int maxReworkCycles) {
         this.maxReworkCycles = Math.max(0, maxReworkCycles);
+    }
+
+    /**
+     * Consecutive identical evaluation findings that trigger stagnation (default 2):
+     * when rework repeatedly reports the same problem, the harness stops retrying the
+     * same approach and fails the strategy instead of exhausting the rework budget.
+     */
+    public void setStagnationThreshold(int stagnationThreshold) {
+        this.stagnationThreshold = Math.max(1, stagnationThreshold);
     }
 
     /** Injects the durable process-intelligence store (optional; resolved lazily). */
@@ -186,6 +251,53 @@ public final class SessionExecutor {
     }
 
     private void execute(Session session, String task, AtomicBoolean cancelled) {
+        runExecution(session, task, cancelled, null, null);
+    }
+
+    /**
+     * Resumes an interrupted session from its latest durable handoff, in the same session
+     * (never a new one). Reconstructs the process state, reconciles completed work and
+     * continues with a continuation task that explicitly excludes already-completed files.
+     */
+    public synchronized void resume(String sessionId) {
+        if (running.containsKey(sessionId)) {
+            throw new IllegalStateException("Session already executing: " + sessionId);
+        }
+        SessionService sessionService = sessionSupplier.get();
+        Session session = sessionService.getSession(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown session: " + sessionId));
+        SessionState state = session.getState();
+        if (state != SessionState.SUSPENDED && state != SessionState.CREATED) {
+            throw new IllegalStateException("Session " + sessionId + " is " + state
+                    + "; resume requires SUSPENDED or CREATED");
+        }
+        HandoffService handoffService = handoffSupplier.get();
+        Handoff handoff = handoffService == null
+                ? null : handoffService.latest(sessionId).orElse(null);
+        if (handoff == null) {
+            throw new IllegalStateException("No durable handoff to resume for session "
+                    + sessionId);
+        }
+        sessionService.transition(sessionId, SessionState.RUNNING);
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        cancellations.put(sessionId, cancelled);
+        sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                "Resuming from durable handoff. Completed: " + handoff.completedWork()
+                        + (handoff.remainingWork() != null
+                                ? "; Remaining: " + handoff.remainingWork() : "")
+                        + (handoff.modifiedFiles() != null
+                                && !handoff.modifiedFiles().isBlank()
+                                ? "; Files already modified: " + handoff.modifiedFiles() : ""));
+        eventBus.publish(StandardEvent.of(DCodeEventType.SESSION_RESUMED, sessionId,
+                "{\"handoffId\":\"" + handoff.id() + "\"}"));
+        Session resumed = sessionService.getSession(sessionId).orElse(session);
+        Future<?> future = executor.submit(() ->
+                runExecution(resumed, handoff.objective(), cancelled, handoff, null));
+        running.put(sessionId, future);
+    }
+
+    private void runExecution(Session session, String task, AtomicBoolean cancelled,
+                              Handoff resumeHandoff, String parentStrategyId) {
         String sessionId = session.getId();
         SessionService sessionService = sessionSupplier.get();
         WorkspaceService workspaceService = workspaceSupplier.get();
@@ -197,32 +309,78 @@ public final class SessionExecutor {
                             + session.getWorkspaceId()));
 
             ModelSelection selection = resolveModel(session);
-            validateRuntime(selection, sessionId);
 
             // Persistent process intelligence: the process is the authoritative
             // (non-conversation) representation of the engineering effort.
-            eu.kalafatic.dcode.core.model.Process process = null;
-            eu.kalafatic.dcode.core.model.Strategy strategy = null;
-            eu.kalafatic.dcode.core.service.ProcessService processService =
-                    processSupplier.get();
+            Process process = null;
+            Strategy strategy = null;
+            ProcessService processService = processSupplier.get();
+            List<ExperienceRetriever.Ranked> retrieved = experienceMemory().retrieve(task, 5);
+            if (!retrieved.isEmpty()) {
+                retrievedExperienceIds.put(sessionId, retrieved.stream()
+                        .map(r -> r.experience().id()).toList());
+            }
+            String experienceSummary = experienceMemory().retrieveSummary(task, sessionId, 5);
+            String effectiveTask = task;
             if (processService != null) {
                 process = processService.ensureProcess(sessionId, task);
-                strategy = processService.recordStrategy(process.id(), null,
-                        "Initial strategy", "Single-agent execution of: " + task,
-                        eu.kalafatic.dcode.core.model.Strategy.EXECUTING);
+                if (resumeHandoff != null) {
+                    strategy = processService.recordStrategy(process.id(),
+                            process.currentStrategyId(), "Resume from handoff",
+                            "Resuming completed work: " + resumeHandoff.completedWork()
+                                    + (resumeHandoff.remainingWork() != null
+                                            ? "; remaining: " + resumeHandoff.remainingWork()
+                                            : ""),
+                            Strategy.EXECUTING);
+                } else {
+                    String rationale = "Single-agent execution of: " + task;
+                    if (!experienceSummary.isBlank()) {
+                        rationale += "\n\nPrior experience applied:\n" + experienceSummary;
+                    }
+                    strategy = processService.recordStrategy(process.id(), null,
+                            "Initial strategy", rationale, Strategy.EXECUTING);
+                }
                 processService.updateProcess(sessionId, Process.ACTIVE,
-                        "Executing with strategy", strategy.id());
+                        resumeHandoff != null ? "Resuming from durable handoff"
+                                : "Executing with strategy", strategy.id());
                 processService.recordDecision(process.id(), sessionId, "STRATEGY_SELECTED",
-                        "Selected initial strategy for the task",
-                        "Task submitted: " + task, null);
+                        resumeHandoff != null ? "Resumed from handoff"
+                                : "Selected initial strategy for the task",
+                        "Task: " + task, null);
+                if (!explicitSelection(session)) {
+                    processService.recordDecision(process.id(), sessionId, "MODEL_SELECTED",
+                            "Auto-selected model " + selection.modelId() + " on "
+                                    + selection.providerId(),
+                            "Adaptive performance-aware routing", null);
+                }
+                if (!experienceSummary.isBlank()) {
+                    processService.recordDecision(process.id(), sessionId,
+                            "EXPERIENCE_RETRIEVED",
+                            "Retrieved prior experience before strategy selection",
+                            experienceSummary, null);
+                }
+            }
+            if (!experienceSummary.isBlank()) {
+                effectiveTask = task + "\n\nRelevant prior experience (verified facts are "
+                        + "marked; do not repeat failed approaches):\n" + experienceSummary;
+            } else if (resumeHandoff != null) {
+                effectiveTask = buildResumeTask(task, resumeHandoff);
             }
 
-            var run = agentEngine.startRun(sessionId,
-                    session.getAgentRole() != null ? session.getAgentRole() : AgentRole.MAIN,
-                    selection.providerId(), selection.modelId());
+            selection = ensureUsable(selection, session);
+            validateRuntime(selection, sessionId);
+
+            AgentRole role = session.getAgentRole() != null ? session.getAgentRole()
+                    : AgentRole.MAIN;
+            var run = agentEngine.startRun(sessionId, role, selection.providerId(),
+                    selection.modelId());
             Map<String, Object> services = buildServices(run.id());
-            var outcome = agentLoop.run(workspace, session, task, selection.providerId(),
-                    selection.modelId(), services, cancelled::get);
+            long startMs = System.currentTimeMillis();
+            var outcome = agentLoop.run(workspace, session, effectiveTask,
+                    selection.providerId(), selection.modelId(), services, cancelled::get);
+            recordModelPerformance(sessionId, run.id(), role, selection, outcome.success(),
+                    null, System.currentTimeMillis() - startMs, outcome.toolCalls(),
+                    outcome.error());
 
             if (cancelled.get()) {
                 agentEngine.finishRun(run.id(), ExecutionState.CANCELLED, outcome.summary());
@@ -238,6 +396,8 @@ public final class SessionExecutor {
                 sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                         "[FAILED] " + outcome.summary());
                 sessionService.transition(sessionId, SessionState.FAILED);
+                experienceMemory().recordFailure(task, outcome.summary(),
+                        "execution failed", sessionId);
                 eventBus.publish(StandardEvent.of(DCodeEventType.SYSTEM_ERROR, sessionId,
                         "{\"message\":\"Execution failed (runtime="
                                 + escape(selection.providerId()) + ", model="
@@ -251,9 +411,10 @@ public final class SessionExecutor {
                 reviewService.createReview(sessionId, changeSet.id());
             }
             agentEngine.finishRun(run.id(), ExecutionState.COMPLETED, outcome.summary());
-            completeWithEvaluation(session, workspace, task, selection,
-                    session.getAgentRole() != null ? session.getAgentRole() : AgentRole.MAIN,
-                    changeSets, cancelled, processService, strategy, outcome.summary());
+            recordHandoff(sessionId, process != null ? process.id() : null, run.id(), task,
+                    outcome.summary(), changeSets, "evaluate");
+            completeWithEvaluation(session, workspace, task, selection, role, changeSets,
+                    cancelled, processService, strategy, outcome.summary());
             DCodeLog.info("execution", "Session " + sessionId + " execution phase complete ("
                     + outcome.toolCalls() + " tool calls, " + outcome.iterations()
                     + " iterations)");
@@ -327,67 +488,70 @@ public final class SessionExecutor {
                         .filter(runtime -> candidates.stream().noneMatch(
                                 existing -> existing.id().equals(runtime.id())))
                         .forEach(candidates::add);
-                // Pass 1a (all runtimes): a model with a KNOWN context window large
-                // enough for the coding-agent protocol — real coding models win over
-                // toy/unknown-context models on any runtime.
-                for (eu.kalafatic.dcode.config.runtime.RuntimeInfo runtime : candidates) {
-                    List<ModelDefinition> models;
-                    try {
-                        models = runtimes.listModels(runtime.id());
-                    } catch (RuntimeException e) {
-                        continue; // discovery failed on this runtime: try the next
-                    }
-                    String registeredDefault = candidates.get(0).id().equals(runtime.id())
-                            ? runtimes.defaultModel().orElse("") : "";
-                    ModelSelection selection = pickModel(runtime.id(), models,
-                            registeredDefault, ContextPreference.KNOWN_USABLE);
-                    if (selection != null) {
-                        DCodeLog.info("execution", "No configured model; using "
-                                + selection.modelId() + " on runtime "
-                                + runtime.id());
-                        return selection;
-                    }
+                // Pass 1a: models with a KNOWN context window large enough for the
+                // coding-agent protocol.
+                List<ModelSelection> collected = collectAcross(runtimes, candidates,
+                        ContextPreference.KNOWN_USABLE);
+                if (!collected.isEmpty()) {
+                    return choose(collected, "No configured model; using");
                 }
-                // Pass 1b (all runtimes): models with an unknown context window are
-                // still preferred over known-tiny ones; only reached when no runtime
-                // publishes a known usable model.
-                for (eu.kalafatic.dcode.config.runtime.RuntimeInfo runtime : candidates) {
-                    try {
-                        ModelSelection selection = pickModel(runtime.id(),
-                                runtimes.listModels(runtime.id()), "",
-                                ContextPreference.UNKNOWN_CONTEXT);
-                        if (selection != null) {
-                            DCodeLog.warn("execution", "No model with a known usable "
-                                    + "context window; using " + selection.modelId()
-                                    + " on runtime " + runtime.id());
-                            return selection;
-                        }
-                    } catch (RuntimeException e) {
-                        // discovery failed on this runtime: try the next
-                    }
+                // Pass 1b: models with an unknown context window (preferred over tiny).
+                collected = collectAcross(runtimes, candidates,
+                        ContextPreference.UNKNOWN_CONTEXT);
+                if (!collected.isEmpty()) {
+                    ModelSelection chosen = choose(collected,
+                            "No model with a known usable context window; using");
+                    DCodeLog.warn("execution", "No model with a known usable context "
+                            + "window; using " + chosen.modelId() + " on runtime "
+                            + chosen.providerId());
+                    return chosen;
                 }
-                // Pass 2: nothing usable found — take any available model so the
-                // execution still produces an honest attempt instead of a routing
-                // error.
-                for (eu.kalafatic.dcode.config.runtime.RuntimeInfo runtime : candidates) {
-                    try {
-                        ModelSelection selection = pickModel(runtime.id(),
-                                runtimes.listModels(runtime.id()), "",
-                                ContextPreference.ANY);
-                        if (selection != null) {
-                            DCodeLog.warn("execution", "Only a minimal-context model is "
-                                    + "available (" + selection.modelId() + " on "
-                                    + runtime.id() + "); the coding-agent protocol "
-                                    + "may not fit its context window");
-                            return selection;
-                        }
-                    } catch (RuntimeException e) {
-                        // discovery failed on this runtime: try the next
-                    }
+                // Pass 2: any available model, so execution still makes an honest attempt.
+                collected = collectAcross(runtimes, candidates, ContextPreference.ANY);
+                if (!collected.isEmpty()) {
+                    ModelSelection chosen = choose(collected,
+                            "Only a minimal-context model is available");
+                    DCodeLog.warn("execution", "Only a minimal-context model is available ("
+                            + chosen.modelId() + " on " + chosen.providerId()
+                            + "); the coding-agent protocol may not fit its context window");
+                    return chosen;
                 }
             }
             throw routerError;
         }
+    }
+
+    /** Collects candidate models across all candidate runtimes for one preference pass. */
+    private static List<ModelSelection> collectAcross(
+            eu.kalafatic.dcode.config.runtime.RuntimeRegistry runtimes,
+            List<eu.kalafatic.dcode.config.runtime.RuntimeInfo> candidates,
+            ContextPreference preference) {
+        List<ModelSelection> collected = new java.util.ArrayList<>();
+        for (eu.kalafatic.dcode.config.runtime.RuntimeInfo runtime : candidates) {
+            List<ModelDefinition> models;
+            try {
+                models = runtimes.listModels(runtime.id());
+            } catch (RuntimeException e) {
+                continue; // discovery failed on this runtime: try the next
+            }
+            String registeredDefault = candidates.get(0).id().equals(runtime.id())
+                    ? runtimes.defaultModel().orElse("") : "";
+            collected.addAll(collectModels(runtime.id(), models, registeredDefault,
+                    preference));
+        }
+        return collected;
+    }
+
+    /**
+     * Chooses among collected candidates: adaptive performance ranking when the selector is
+     * available, otherwise the first (preserving the historical default-first behavior).
+     */
+    private ModelSelection choose(List<ModelSelection> collected, String logPrefix) {
+        ModelSelection chosen = adaptiveModelSelector != null
+                ? adaptiveModelSelector.select(collected) : collected.get(0);
+        DCodeLog.info("execution", logPrefix + " " + chosen.modelId() + " on runtime "
+                + chosen.providerId());
+        return chosen;
     }
 
     /**
@@ -403,29 +567,31 @@ public final class SessionExecutor {
     }
 
     /**
-     * Picks a model for an unconfigured execution: the registered runtime default
-     * model, then the first available model matching the given context preference.
+     * Collects candidate models for one runtime: the registered runtime default model when
+     * present, else every available model matching the given context preference.
      */
-    private static ModelSelection pickModel(String providerId, List<ModelDefinition> models,
-                                            String registeredDefault,
-                                            ContextPreference preference) {
-        if (!registeredDefault.isBlank()) {
-            boolean defaultPresent = models.stream()
-                    .anyMatch(model -> model.id().equals(registeredDefault));
-            if (defaultPresent) {
-                return new ModelSelection(providerId, registeredDefault);
+    private static List<ModelSelection> collectModels(String providerId,
+            List<ModelDefinition> models, String registeredDefault,
+            ContextPreference preference) {
+        if (!registeredDefault.isBlank()
+                && models.stream().anyMatch(model -> model.id().equals(registeredDefault))) {
+            return List.of(new ModelSelection(providerId, registeredDefault));
+        }
+        List<ModelSelection> result = new java.util.ArrayList<>();
+        for (ModelDefinition model : models) {
+            if (model.available() && matches(model, preference)) {
+                result.add(new ModelSelection(providerId, model.id()));
             }
         }
-        java.util.Optional<ModelDefinition> usable = models.stream()
-                .filter(ModelDefinition::available)
-                .filter(model -> switch (preference) {
-                    case KNOWN_USABLE -> model.contextWindowTokens() >= 4096;
-                    case UNKNOWN_CONTEXT -> model.contextWindowTokens() <= 0;
-                    case ANY -> true;
-                })
-                .findFirst();
-        return usable.map(model -> new ModelSelection(providerId, model.id()))
-                .orElse(null);
+        return result;
+    }
+
+    private static boolean matches(ModelDefinition model, ContextPreference preference) {
+        return switch (preference) {
+            case KNOWN_USABLE -> model.contextWindowTokens() >= 4096;
+            case UNKNOWN_CONTEXT -> model.contextWindowTokens() <= 0;
+            case ANY -> true;
+        };
     }
 
     /**
@@ -520,69 +686,133 @@ public final class SessionExecutor {
             return;
         }
 
+        String previousFindings = null;
+        int repeatCount = 0;
         for (int cycle = 0; cycle <= maxReworkCycles; cycle++) {
             EvaluationEngine.Evaluation evaluation = runEvaluation(session, task, changes,
                     summary, selection);
-            if (evaluation.accepted()
-                    || evaluation.verdict() == EvaluationEngine.Verdict.INCONCLUSIVE) {
-                // INCONCLUSIVE (including an unavailable evaluator model) degrades to a
-                // soft acceptance with explicit limitations: the deterministic approval
-                // gate remains the backstop. It must never fail otherwise-valid work.
-                boolean inconclusive =
-                        evaluation.verdict() == EvaluationEngine.Verdict.INCONCLUSIVE;
+            if (evaluation.accepted()) {
                 recordVerification(sessionId, changes, evaluation);
-                recordDecision(processService, sessionId,
-                        inconclusive ? "EVALUATION_INCONCLUSIVE" : "EVALUATION_ACCEPTED",
-                        evaluation);
+                recordDecision(processService, sessionId, "EVALUATION_ACCEPTED", evaluation);
                 updateStrategy(processService, strategy, Strategy.COMPLETED,
                         evaluation.verdict() + ": " + evaluation.findings());
+                experienceMemory().recordSuccess(task, summary, evaluation.findings(),
+                        sessionId);
+                recordExperienceOutcomes(sessionId, true);
                 completeAndTransition(sessionId, sessionService, changes, summary,
                         processService, strategy);
                 return;
             }
+            if (evaluation.verdict() == EvaluationEngine.Verdict.INCONCLUSIVE) {
+                // Insufficient evidence: never a successful completion. Record a pending
+                // verification (not a fabricated "verified") and require a human decision,
+                // or fail a task that produced nothing to review.
+                recordVerification(sessionId, changes, evaluation);
+                recordDecision(processService, sessionId, "EVALUATION_INCONCLUSIVE",
+                        evaluation);
+                updateStrategy(processService, strategy, Strategy.FAILED,
+                        "inconclusive evaluation: " + evaluation.findings());
+                if (changes.isEmpty()) {
+                    sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                            "[EVALUATION INCONCLUSIVE] " + evaluation.findings()
+                                    + " (no changes to review)");
+                    sessionService.transition(sessionId, SessionState.FAILED);
+                    experienceMemory().recordFailure(task, evaluation.findings(),
+                            "inconclusive with no changes", sessionId);
+                } else {
+                    sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                            "[EVALUATION INCONCLUSIVE] " + evaluation.findings()
+                                    + " (requires human review)");
+                    sessionService.transition(sessionId, SessionState.WAITING_FOR_APPROVAL);
+                }
+                return;
+            }
             if (evaluation.needsRework() && cycle < maxReworkCycles) {
+                // Stagnation detection: identical repeated findings mean the current
+                // approach is no longer making progress. With a strategy planner this
+                // triggers a decision to change approach; without one it stops.
+                String findings = evaluation.findings();
+                repeatCount = findings != null && findings.equals(previousFindings)
+                        ? repeatCount + 1 : 1;
+                previousFindings = findings;
+                if (repeatCount >= stagnationThreshold && strategyPlanner != null) {
+                    updateStrategy(processService, strategy, Strategy.FAILED,
+                            "stagnation: " + findings);
+                    recordDecision(processService, sessionId, "STAGNATION_DETECTED",
+                            evaluation);
+                    StrategyPlanner.Plan plan = strategyPlanner.plan(sessionId, strategy,
+                            evaluation);
+                    Strategy switched = plan.selected() != null ? plan.selected() : strategy;
+                    recordDecision(processService, sessionId, "STRATEGY_SWITCHED",
+                            evaluation);
+                    eventBus.publish(StandardEvent.of(DCodeEventType.STRATEGY_SWITCHED,
+                            sessionId, "{\"approach\":\""
+                                    + escape(plan.approachInstruction()) + "\"}"));
+                    sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                            "[Stagnation] switching approach -> " + plan.approachInstruction());
+                    ReworkOutcome rework = rework(session, workspace, task, evaluation,
+                            plan.approachInstruction(), selection, role, cancelled,
+                            processService, switched, sessionId);
+                    if (rework.terminal()) {
+                        sessionService.transition(sessionId, rework.terminalState());
+                        return;
+                    }
+                    changes = rework.changes();
+                    strategy = rework.strategy();
+                    summary = rework.summary();
+                    previousFindings = null;
+                    repeatCount = 0;
+                    continue;
+                }
+                if (repeatCount >= stagnationThreshold) {
+                    updateStrategy(processService, strategy, Strategy.FAILED,
+                            "stagnation: " + findings);
+                    recordDecision(processService, sessionId, "STAGNATION_DETECTED",
+                            evaluation);
+                    sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                            "[STAGNATION] " + findings + " (approach not progressing)");
+                    sessionService.transition(sessionId, SessionState.FAILED);
+                    experienceMemory().recordFailure(task, findings, "stagnation",
+                            sessionId);
+                    return;
+                }
                 updateStrategy(processService, strategy, Strategy.FAILED,
                         "rework required: " + evaluation.findings());
-                eu.kalafatic.dcode.core.model.Strategy next = deriveStrategy(processService,
-                        strategy, evaluation);
+                Strategy next;
+                String instruction = null;
+                if (strategyPlanner != null) {
+                    StrategyPlanner.Plan plan = strategyPlanner.plan(sessionId, strategy,
+                            evaluation);
+                    next = plan.selected() != null ? plan.selected()
+                            : deriveStrategy(processService, strategy, evaluation);
+                    instruction = plan.approachInstruction();
+                } else {
+                    next = deriveStrategy(processService, strategy, evaluation);
+                }
                 recordDecision(processService, sessionId, "STRATEGY_ADAPTED", evaluation);
                 sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
                         "[Rework " + (cycle + 1) + "] " + evaluation.findings() + " -> "
-                                + evaluation.recommendedAction());
-                var reworkRun = agentEngine.startRun(sessionId, role,
-                        selection.providerId(), selection.modelId());
-                var reworkOutcome = agentLoop.run(workspace, session,
-                        reworkTask(task, evaluation), selection.providerId(),
-                        selection.modelId(), buildServices(reworkRun.id()), cancelled::get);
-                if (cancelled.get()) {
-                    agentEngine.finishRun(reworkRun.id(), ExecutionState.CANCELLED,
-                            reworkOutcome.summary());
-                    updateStrategy(processService, next, Strategy.FAILED, "cancelled");
-                    sessionService.transition(sessionId, SessionState.CANCELLED);
+                                + (instruction != null ? instruction
+                                        : evaluation.recommendedAction()));
+                ReworkOutcome rework = rework(session, workspace, task, evaluation,
+                        instruction, selection, role, cancelled, processService, next,
+                        sessionId);
+                if (rework.terminal()) {
+                    sessionService.transition(sessionId, rework.terminalState());
                     return;
                 }
-                if (!reworkOutcome.success()) {
-                    agentEngine.finishRun(reworkRun.id(), ExecutionState.FAILED,
-                            reworkOutcome.summary());
-                    updateStrategy(processService, next, Strategy.FAILED,
-                            reworkOutcome.summary());
-                    sessionService.transition(sessionId, SessionState.FAILED);
-                    return;
-                }
-                agentEngine.finishRun(reworkRun.id(), ExecutionState.COMPLETED,
-                        reworkOutcome.summary());
-                changes = changeManager.collectChanges(workspace, sessionId, reworkRun.id());
-                for (var changeSet : changes) {
-                    reviewService.createReview(sessionId, changeSet.id());
-                }
-                strategy = next;
-                summary = reworkOutcome.summary();
+                changes = rework.changes();
+                strategy = rework.strategy();
+                summary = rework.summary();
                 continue;
             }
             // FAIL / BLOCKED / INCONCLUSIVE, or the rework budget is exhausted.
             updateStrategy(processService, strategy, Strategy.FAILED,
                     evaluation.verdict() + ": " + evaluation.findings());
             recordDecision(processService, sessionId, "EVALUATION_REJECTED", evaluation);
+            experienceMemory().recordFailure(task, evaluation.findings(),
+                    evaluation.verdict().name(), sessionId);
+            recordExperienceOutcomes(sessionId, false);
             sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                     "[EVALUATION " + evaluation.verdict() + "] " + evaluation.findings());
             sessionService.transition(sessionId, SessionState.FAILED);
@@ -601,10 +831,43 @@ public final class SessionExecutor {
         var evalRun = agentEngine.startRun(session.getId(), AgentRole.EVALUATOR,
                 selection.providerId(), selection.modelId());
         EvaluationEngine.Evidence evidence = new EvaluationEngine.Evidence(task, summary,
-                buildChangeSummary(changes));
+                buildChangeSummary(changes), buildBuildTestSummary(session.getId()));
+        long startMs = System.currentTimeMillis();
         EvaluationEngine.Evaluation evaluation = evaluationEngine.evaluate(evidence, fallback);
         agentEngine.finishRun(evalRun.id(), ExecutionState.COMPLETED, evaluation.summary());
+        recordModelPerformance(session.getId(), evalRun.id(), AgentRole.EVALUATOR, selection,
+                evaluation.accepted(), evaluation.verdict().name(),
+                System.currentTimeMillis() - startMs, 0, null);
+        eventBus.publish(StandardEvent.of(DCodeEventType.EVALUATION_COMPLETED,
+                session.getId(), "{\"verdict\":\"" + evaluation.verdict() + "\"}"));
         return evaluation;
+    }
+
+    /** Renders persisted build/test evidence for the evaluator. */
+    private String buildBuildTestSummary(String sessionId) {
+        BuildResultService service = buildResultSupplier.get();
+        if (service == null) {
+            return "(no build/test evidence recorded)";
+        }
+        try {
+            List<BuildResult> results = service.listBySession(sessionId);
+            if (results.isEmpty()) {
+                return "(no build/test evidence recorded for this session)";
+            }
+            StringBuilder out = new StringBuilder();
+            for (BuildResult result : results) {
+                out.append("- ").append(result.kind()).append(" [").append(result.outcome())
+                        .append("] repo=").append(result.repositoryId())
+                        .append(" exit=").append(result.exitCode());
+                if (result.command() != null) {
+                    out.append(" cmd=").append(result.command());
+                }
+                out.append('\n');
+            }
+            return out.toString();
+        } catch (RuntimeException e) {
+            return "(build/test evidence unavailable: " + e.getMessage() + ")";
+        }
     }
 
     /** Maps an independent verdict onto the persistent verification store. */
@@ -616,8 +879,8 @@ public final class SessionExecutor {
         }
         VerificationService.Verdict verdict = switch (evaluation.verdict()) {
             case PASS -> VerificationService.Verdict.VERIFIED;
-            case PASS_WITH_LIMITATIONS, INCONCLUSIVE ->
-                    VerificationService.Verdict.VERIFIED_WITH_LIMITATIONS;
+            case PASS_WITH_LIMITATIONS -> VerificationService.Verdict.VERIFIED_WITH_LIMITATIONS;
+            case INCONCLUSIVE -> VerificationService.Verdict.PENDING;
             case NEEDS_REWORK -> VerificationService.Verdict.NEEDS_REWORK;
             case FAIL -> VerificationService.Verdict.FAILED;
             case BLOCKED -> VerificationService.Verdict.BLOCKED;
@@ -646,6 +909,10 @@ public final class SessionExecutor {
                 DCodeLog.warn("execution", "Failed to update process: " + e.getMessage());
             }
         }
+        // Publish the process update before the session transition so durable observers
+        // (event log) capture it ahead of the terminal state change.
+        eventBus.publish(StandardEvent.of(DCodeEventType.PROCESS_UPDATED, sessionId,
+                "{\"state\":\"" + next + "\"}"));
         sessionService.transition(sessionId, next);
         DCodeLog.info("execution", "Session " + sessionId + " finished -> " + next);
     }
@@ -693,6 +960,8 @@ public final class SessionExecutor {
                         evaluation.verdict() + ": " + evaluation.findings(),
                         "Evaluation evidence: " + evaluation.findings(),
                         evaluation.recommendedAction());
+                eventBus.publish(StandardEvent.of(DCodeEventType.DECISION_RECORDED, sessionId,
+                        "{\"kind\":\"" + kind + "\"}"));
             }
         } catch (RuntimeException e) {
             DCodeLog.warn("execution", "Failed to record decision: " + e.getMessage());
@@ -718,12 +987,94 @@ public final class SessionExecutor {
         return out.toString();
     }
 
-    /** Frames the rework task from the evaluator's findings. */
-    private static String reworkTask(String task, EvaluationEngine.Evaluation evaluation) {
+    /** Frames the rework task from the evaluator's findings and the selected approach. */
+    private static String reworkTask(String task, EvaluationEngine.Evaluation evaluation,
+                                     String approachInstruction) {
         return "REWORK REQUESTED. Original task:\n" + task
                 + "\n\nIndependent evaluation findings:\n" + evaluation.findings()
                 + "\n\nRecommended action:\n" + evaluation.recommendedAction()
-                + "\n\nRework the implementation to address these findings, then verify.";
+                + (approachInstruction != null && !approachInstruction.isBlank()
+                        ? "\n\nSelected approach:\n" + approachInstruction : "")
+                + "\n\nRework the implementation to address these findings using the "
+                + "selected approach, then verify.";
+    }
+
+    /** One rework/switch agent execution: runs the loop and returns the outcome. */
+    private record ReworkOutcome(boolean terminal, SessionState terminalState,
+                                 List<ChangeSet> changes, String summary, Strategy strategy) {
+    }
+
+    /** Runs one rework (or strategy-switch) agent and collects its changes. */
+    private ReworkOutcome rework(Session session, Workspace workspace, String task,
+                                 EvaluationEngine.Evaluation evaluation,
+                                 String instruction, ModelSelection selection, AgentRole role,
+                                 AtomicBoolean cancelled, ProcessService processService,
+                                 Strategy nextStrategy, String sessionId) {
+        var reworkRun = agentEngine.startRun(sessionId, role, selection.providerId(),
+                selection.modelId());
+        long startMs = System.currentTimeMillis();
+        var outcome = agentLoop.run(workspace, session, reworkTask(task, evaluation,
+                instruction), selection.providerId(), selection.modelId(),
+                buildServices(reworkRun.id()), cancelled::get);
+        recordModelPerformance(sessionId, reworkRun.id(), role, selection, outcome.success(),
+                null, System.currentTimeMillis() - startMs, outcome.toolCalls(),
+                outcome.error());
+        if (cancelled.get()) {
+            agentEngine.finishRun(reworkRun.id(), ExecutionState.CANCELLED,
+                    outcome.summary());
+            updateStrategy(processService, nextStrategy, Strategy.FAILED, "cancelled");
+            return new ReworkOutcome(true, SessionState.CANCELLED, null, null, null);
+        }
+        if (!outcome.success()) {
+            agentEngine.finishRun(reworkRun.id(), ExecutionState.FAILED, outcome.summary());
+            updateStrategy(processService, nextStrategy, Strategy.FAILED, outcome.summary());
+            return new ReworkOutcome(true, SessionState.FAILED, null, null, null);
+        }
+        agentEngine.finishRun(reworkRun.id(), ExecutionState.COMPLETED, outcome.summary());
+        List<ChangeSet> changes = changeManager.collectChanges(workspace, sessionId,
+                reworkRun.id());
+        for (var changeSet : changes) {
+            reviewSupplier.get().createReview(sessionId, changeSet.id());
+        }
+        recordHandoff(sessionId, nextStrategy != null ? nextStrategy.processId() : null,
+                reworkRun.id(), task, outcome.summary(), changes, "evaluate");
+        return new ReworkOutcome(false, null, changes, outcome.summary(), nextStrategy);
+    }
+
+    /** Records a durable structured handoff at an agent-run boundary (best-effort). */
+    private void recordHandoff(String sessionId, String processId, String agentRunId,
+                               String task, String summary, List<ChangeSet> changes,
+                               String recommendedNextAction) {
+        HandoffService service = handoffSupplier.get();
+        if (service == null) {
+            return;
+        }
+        try {
+            service.record(new Handoff(UUID.randomUUID().toString(), sessionId, processId,
+                    agentRunId, task, null, summary, null, null, changePaths(changes), null,
+                    null, recommendedNextAction, java.time.Instant.now()));
+            eventBus.publish(StandardEvent.of(DCodeEventType.HANDOFF_RECORDED, sessionId,
+                    "{\"agentRunId\":\"" + (agentRunId != null ? agentRunId : "") + "\"}"));
+        } catch (RuntimeException e) {
+            DCodeLog.warn("execution", "Failed to record handoff: " + e.getMessage());
+        }
+    }
+
+    /** Comma-separated changed-file paths for a handoff's modified-files summary. */
+    private static String changePaths(List<ChangeSet> changes) {
+        if (changes == null || changes.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (ChangeSet changeSet : changes) {
+            for (var file : changeSet.files()) {
+                if (out.length() > 0) {
+                    out.append(", ");
+                }
+                out.append(file.path());
+            }
+        }
+        return out.toString();
     }
 
     /**
@@ -748,8 +1099,181 @@ public final class SessionExecutor {
                     .map(p -> p.id()).orElse(null);
             service.recordDecision(processId, sessionId, decisionKind, outcome,
                     "Execution evidence: " + outcome, null);
+            eventBus.publish(StandardEvent.of(DCodeEventType.PROCESS_UPDATED, sessionId,
+                    "{\"state\":\"" + processState + "\",\"decision\":\""
+                            + decisionKind + "\"}"));
         } catch (RuntimeException e) {
             DCodeLog.warn("execution", "Failed to record process outcome: " + e.getMessage());
+        }
+    }
+
+    /** Builds the continuation task for a durable-handoff resume (duplicate-safe). */
+    private static String buildResumeTask(String task, Handoff handoff) {
+        StringBuilder out = new StringBuilder("RESUME REQUESTED. Original objective:\n")
+                .append(task != null && !task.isBlank() ? task : handoff.objective());
+        if (handoff.completedWork() != null && !handoff.completedWork().isBlank()) {
+            out.append("\n\nAlready completed (do not redo):\n").append(handoff.completedWork());
+        }
+        if (handoff.modifiedFiles() != null && !handoff.modifiedFiles().isBlank()) {
+            out.append("\n\nFiles already modified (do not duplicate):\n")
+                    .append(handoff.modifiedFiles());
+        }
+        if (handoff.remainingWork() != null && !handoff.remainingWork().isBlank()) {
+            out.append("\n\nRemaining work:\n").append(handoff.remainingWork());
+        }
+        if (handoff.knownProblems() != null && !handoff.knownProblems().isBlank()) {
+            out.append("\n\nKnown problems to address:\n").append(handoff.knownProblems());
+        }
+        if (handoff.recommendedNextAction() != null
+                && !handoff.recommendedNextAction().isBlank()) {
+            out.append("\n\nRecommended next action:\n").append(handoff.recommendedNextAction());
+        }
+        out.append("\n\nContinue the process from this checkpoint.");
+        return out.toString();
+    }
+
+    /** Returns the (lazily constructed) experience memory over the injected store. */
+    private ExperienceMemory experienceMemory() {
+        if (experienceMemory == null) {
+            experienceMemory = new ExperienceMemory(experienceSupplier, eventBus);
+        }
+        return experienceMemory;
+    }
+
+    /** Records whether the experience retrieved for this session improved the outcome. */
+    private void recordExperienceOutcomes(String sessionId, boolean improved) {
+        List<String> ids = retrievedExperienceIds.remove(sessionId);
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            experienceMemory().recordOutcome(id, improved);
+        }
+    }
+
+    /** Records one model-performance sample (best-effort). */
+    private void recordModelPerformance(String sessionId, String agentRunId, AgentRole role,
+                                        ModelSelection selection, boolean success,
+                                        String evaluationVerdict, long durationMs,
+                                        int toolCalls, String error) {
+        ModelPerformanceService service = modelPerformanceSupplier.get();
+        if (service == null) {
+            return;
+        }
+        try {
+            service.record(new ModelPerformance(UUID.randomUUID().toString(),
+                    selection.providerId(), selection.modelId(), sessionId, agentRunId,
+                    role != null ? role.name() : null, success, evaluationVerdict,
+                    durationMs, toolCalls, error, Instant.now()));
+            eventBus.publish(StandardEvent.of(DCodeEventType.MODEL_PERFORMANCE_RECORDED,
+                    sessionId, "{\"providerId\":\"" + escape(selection.providerId())
+                            + "\",\"modelId\":\"" + escape(selection.modelId())
+                            + "\",\"success\":" + success + "}"));
+        } catch (RuntimeException e) {
+            // performance persistence is best-effort
+        }
+    }
+
+    /** True when the session's model selection was made explicitly by a user/override. */
+    private boolean explicitSelection(Session session) {
+        return taskOverrides.containsKey(session.getId()) || notBlank(session.getProviderId());
+    }
+
+    /**
+     * Ensures the selected model is usable. Explicit selections fail fast (never silently
+     * switched). An auto-resolved selection whose provider is unreachable is substituted
+     * with another enabled provider when one is available.
+     */
+    private ModelSelection ensureUsable(ModelSelection selection, Session session) {
+        if (explicitSelection(session)) {
+            return selection;
+        }
+        try {
+            ConnectionTestResult test = providerRegistry.testConnection(selection.providerId());
+            if (test.success()) {
+                return selection;
+            }
+        } catch (RuntimeException e) {
+            // unknown/unreachable provider: fall through to substitution
+        }
+        ModelSelection substitute = findSubstitute(selection);
+        if (substitute != null) {
+            recordProviderSubstituted(session.getId(), selection, substitute);
+            return substitute;
+        }
+        return selection;
+    }
+
+    /** Finds alternative enabled providers/models with a usable context window, choosing the
+     *  best by observed performance when the adaptive selector is available. */
+    private ModelSelection findSubstitute(ModelSelection failed) {
+        List<ModelSelection> candidates = new java.util.ArrayList<>();
+        try {
+            for (LlmProvider provider : providerRegistry.providers()) {
+                if (provider.providerId().equals(failed.providerId())) {
+                    continue;
+                }
+                if (!providerRegistry.isEnabled(provider.providerId())) {
+                    continue;
+                }
+                ConnectionTestResult test;
+                try {
+                    test = providerRegistry.testConnection(provider.providerId());
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                if (!test.success()) {
+                    continue;
+                }
+                List<ModelDefinition> models;
+                try {
+                    models = providerRegistry.listModels(provider.providerId());
+                } catch (RuntimeException e) {
+                    continue;
+                }
+                Optional<ModelDefinition> usable = models.stream()
+                        .filter(ModelDefinition::available)
+                        .filter(model -> model.contextWindowTokens() >= 4096
+                                || model.contextWindowTokens() <= 0)
+                        .findFirst();
+                if (usable.isPresent()) {
+                    candidates.add(new ModelSelection(provider.providerId(),
+                            usable.get().id()));
+                }
+            }
+        } catch (RuntimeException e) {
+            // no substitute available
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        if (adaptiveModelSelector != null) {
+            ModelSelection best = adaptiveModelSelector.select(candidates);
+            if (best != null) {
+                return best;
+            }
+        }
+        return candidates.get(0);
+    }
+
+    private void recordProviderSubstituted(String sessionId, ModelSelection from,
+                                           ModelSelection to) {
+        eventBus.publish(StandardEvent.of(DCodeEventType.PROVIDER_SUBSTITUTED, sessionId,
+                "{\"from\":\"" + escape(from.providerId()) + "\",\"to\":\""
+                        + escape(to.providerId()) + "\"}"));
+        ProcessService service = processSupplier.get();
+        if (service != null) {
+            try {
+                String processId = service.getProcess(sessionId).map(Process::id).orElse(null);
+                if (processId != null) {
+                    service.recordDecision(processId, sessionId, "PROVIDER_SUBSTITUTED",
+                            "Substituted unavailable provider '" + from.providerId()
+                                    + "' with '" + to.providerId() + "'",
+                            "Unavailable: " + from.providerId(), to.providerId());
+                }
+            } catch (RuntimeException e) {
+                // decision persistence is best-effort
+            }
         }
     }
 

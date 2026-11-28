@@ -78,6 +78,11 @@ public final class EventLog implements AutoCloseable {
         });
     }
 
+    /** The current (most recent) durable sequence for a session, or 0 when none. */
+    public long lastSequence(String sessionId) {
+        return maxSequence(sessionId);
+    }
+
     private long maxSequence(String sessionId) {
         return database.query(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(

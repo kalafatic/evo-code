@@ -3,11 +3,13 @@ package eu.kalafatic.dcode.server;
 import eu.kalafatic.dcode.core.event.DCodeEvent;
 import eu.kalafatic.dcode.core.event.EventBus;
 import eu.kalafatic.dcode.core.log.DCodeLog;
+import eu.kalafatic.dcode.persistence.events.EventLog;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.BlockingQueue;
@@ -19,7 +21,9 @@ import java.util.concurrent.TimeUnit;
  * Server-Sent Events hub: bridges the DCode event bus to HTTP streaming clients.
  *
  * <p>Each connection gets a bounded queue; slow clients drop events rather than block
- * the event bus. The hub is deliberately the only live-event channel of the server.</p>
+ * the event bus. When a durable {@link EventLog} is available, SSE {@code id} fields use the
+ * durable per-session sequence, enabling standard {@code Last-Event-ID} reconnection: the
+ * reconnected client replays the events it missed before resuming the live stream.</p>
  */
 public final class SseHub {
 
@@ -31,14 +35,51 @@ public final class SseHub {
     private final Map<BlockingQueue<String>, String> connections = new ConcurrentHashMap<>();
     private final java.util.concurrent.atomic.AtomicLong eventSequence =
             new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.function.Supplier<EventLog> eventLogSupplier;
 
     public SseHub(EventBus eventBus) {
+        this(eventBus, () -> null);
+    }
+
+    public SseHub(EventBus eventBus, java.util.function.Supplier<EventLog> eventLogSupplier) {
         this.eventBus = Objects.requireNonNull(eventBus, "eventBus");
+        this.eventLogSupplier = eventLogSupplier == null ? () -> null : eventLogSupplier;
         this.subscription = eventBus.subscribe(e -> true, this::broadcast);
     }
 
     /** Opens an SSE stream for one session (all events when sessionId is null). */
     public InputStream open(String sessionId) {
+        return open(sessionId, 0);
+    }
+
+    /**
+     * Opens an SSE stream, first replaying durable events after {@code lastEventId} (standard
+     * SSE {@code Last-Event-ID} reconnection), then continuing with the live stream.
+     */
+    public InputStream open(String sessionId, long lastEventId) {
+        if (lastEventId > 0 && eventLogSupplier != null) {
+            EventLog log = eventLogSupplier.get();
+            if (log != null) {
+                List<EventLog.PersistedEvent> replayed = log.replay(sessionId, lastEventId, 500);
+                if (!replayed.isEmpty()) {
+                    StringBuilder sb = new StringBuilder();
+                    for (EventLog.PersistedEvent event : replayed) {
+                        sb.append(frame(event.sequence(), event.type(), event.dataJson()));
+                    }
+                    byte[] prefix = sb.toString().getBytes(StandardCharsets.UTF_8);
+                    InputStream live = openLive(sessionId);
+                    if (live == null) {
+                        return new java.io.ByteArrayInputStream(prefix);
+                    }
+                    return new java.io.SequenceInputStream(
+                            new java.io.ByteArrayInputStream(prefix), live);
+                }
+            }
+        }
+        return openLive(sessionId);
+    }
+
+    private InputStream openLive(String sessionId) {
         if (connections.size() >= MAX_CONNECTIONS) {
             return null;
         }
@@ -49,19 +90,33 @@ public final class SseHub {
 
     private void broadcast(DCodeEvent event) {
         // Monotonic ids across connections: clients can dedupe on reconnect overlap.
-        long eventId = eventSequence.incrementAndGet();
+        long eventId = resolveEventId(event);
         for (Map.Entry<BlockingQueue<String>, String> entry : connections.entrySet()) {
             String sessionId = entry.getValue();
             if (sessionId != null && !sessionId.equals(event.sessionId())) {
                 continue;
             }
-            String frame = "id: " + eventId + "\n"
-                    + "event: " + event.type().name() + "\n"
-                    + "data: " + event.dataJson().replace("\n", "\\n") + "\n\n";
+            String frame = frame(eventId, event.type().name(), event.dataJson());
             if (!entry.getKey().offer(frame)) {
                 entry.getKey().poll(); // drop oldest; slow client
             }
         }
+    }
+
+    private long resolveEventId(DCodeEvent event) {
+        if (event.sessionId() != null && eventLogSupplier != null) {
+            EventLog log = eventLogSupplier.get();
+            if (log != null) {
+                return log.lastSequence(event.sessionId());
+            }
+        }
+        return eventSequence.incrementAndGet();
+    }
+
+    private static String frame(long id, String type, String data) {
+        return "id: " + id + "\n"
+                + "event: " + type + "\n"
+                + "data: " + (data == null ? "" : data.replace("\n", "\\n")) + "\n\n";
     }
 
     public void close() {

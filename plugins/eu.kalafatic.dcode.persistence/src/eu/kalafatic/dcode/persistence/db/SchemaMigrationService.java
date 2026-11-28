@@ -280,5 +280,263 @@ public final class SchemaMigrationService {
                                 + " ON decisions(process_id, created_at)");
                     }
                 }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 5;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Connect the build_results table (created in V3) to the repository a
+                    // build/test executed against, so verification evidence is attributable
+                    // to a specific repository.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("ALTER TABLE build_results ADD COLUMN repository_id TEXT");
+                        s.execute("CREATE INDEX idx_build_results_repo"
+                                + " ON build_results(session_id, repository_id, started_at)");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 6;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Durable structured handoffs: append-only continuation checkpoints.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE handoffs("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,"
+                                + "process_id TEXT,"
+                                + "agent_run_id TEXT,"
+                                + "objective TEXT NOT NULL DEFAULT '',"
+                                + "state TEXT,"
+                                + "completed_work TEXT,"
+                                + "remaining_work TEXT,"
+                                + "decisions TEXT,"
+                                + "modified_files TEXT,"
+                                + "known_problems TEXT,"
+                                + "constraints TEXT,"
+                                + "recommended_next_action TEXT,"
+                                + "created_at TEXT NOT NULL)");
+                        s.execute("CREATE INDEX idx_handoffs_session"
+                                + " ON handoffs(session_id, created_at)");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 7;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Durable delegated sub-agent executions: the multi-agent execution
+                    // graph (parent/child via parent_agent_run_id, dependencies, ownership).
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE delegations("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,"
+                                + "parent_agent_run_id TEXT,"
+                                + "role TEXT NOT NULL,"
+                                + "task TEXT NOT NULL,"
+                                + "provider_id TEXT,"
+                                + "model_id TEXT,"
+                                + "state TEXT NOT NULL,"
+                                + "dependencies TEXT,"
+                                + "owned_resources TEXT,"
+                                + "result TEXT,"
+                                + "error TEXT,"
+                                + "started_at TEXT,"
+                                + "completed_at TEXT)");
+                        s.execute("CREATE INDEX idx_delegations_session"
+                                + " ON delegations(session_id, started_at)");
+                        s.execute("CREATE INDEX idx_delegations_parent"
+                                + " ON delegations(parent_agent_run_id, started_at)");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 8;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Durable experience memory: validated success patterns and failed
+                    // approaches retrieved before strategy selection.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE experiences("
+                                + "id TEXT PRIMARY KEY,"
+                                + "kind TEXT NOT NULL,"
+                                + "key TEXT NOT NULL DEFAULT '',"
+                                + "content TEXT NOT NULL DEFAULT '',"
+                                + "evidence TEXT,"
+                                + "success INTEGER NOT NULL DEFAULT 0,"
+                                + "verified INTEGER NOT NULL DEFAULT 0,"
+                                + "session_id TEXT,"
+                                + "created_at TEXT NOT NULL)");
+                        s.execute("CREATE INDEX idx_experiences_kind"
+                                + " ON experiences(kind, created_at)");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 9;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Durable model-performance history for adaptive routing/substitution.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE model_performance("
+                                + "id TEXT PRIMARY KEY,"
+                                + "provider_id TEXT NOT NULL,"
+                                + "model_id TEXT NOT NULL,"
+                                + "session_id TEXT,"
+                                + "agent_run_id TEXT,"
+                                + "role TEXT,"
+                                + "success INTEGER NOT NULL DEFAULT 0,"
+                                + "evaluation_verdict TEXT,"
+                                + "duration_ms INTEGER NOT NULL DEFAULT 0,"
+                                + "tool_calls INTEGER NOT NULL DEFAULT 0,"
+                                + "error TEXT,"
+                                + "recorded_at TEXT NOT NULL)");
+                        s.execute("CREATE INDEX idx_model_performance_model"
+                                + " ON model_performance(provider_id, model_id, recorded_at)");
+                        s.execute("CREATE INDEX idx_model_performance_session"
+                                + " ON model_performance(session_id, recorded_at)");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 10;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Experience confidence: how much the observed outcome supports reusing
+                    // this experience item (rises on a good outcome, falls on a bad one).
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("ALTER TABLE experiences ADD COLUMN confidence REAL"
+                                + " NOT NULL DEFAULT 0.5");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 11;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Delegation recovery: persist the delegation's own agent-run id so an
+                    // interrupted delegation can be reconciled against its agent run.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("ALTER TABLE delegations ADD COLUMN agent_run_id TEXT");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 12;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Experience provenance: how the item was established (independently
+                    // evaluated, human-accepted, or merely observed).
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("ALTER TABLE experiences ADD COLUMN provenance TEXT"
+                                + " NOT NULL DEFAULT 'OBSERVED'");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 13;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Evolutionary engineering candidates: independently developed
+                    // solutions with isolated environments, lineage and selection state.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE candidates("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,"
+                                + "process_id TEXT,"
+                                + "round INTEGER NOT NULL DEFAULT 0,"
+                                + "parent_candidate_id TEXT,"
+                                + "strategy_id TEXT,"
+                                + "title TEXT NOT NULL DEFAULT '',"
+                                + "approach TEXT,"
+                                + "worktree_root TEXT,"
+                                + "state TEXT NOT NULL DEFAULT 'PROPOSED',"
+                                + "evaluation TEXT,"
+                                + "created_at TEXT NOT NULL,"
+                                + "updated_at TEXT NOT NULL)");
+                        s.execute("CREATE INDEX idx_candidates_session"
+                                + " ON candidates(session_id, round, created_at)");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 14;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Interactive engineering interventions: user feedback bound to the
+                    // session, candidate, ChangeSet and source revision.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE interventions("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,"
+                                + "kind TEXT NOT NULL DEFAULT 'COMMENT',"
+                                + "content TEXT NOT NULL DEFAULT '',"
+                                + "source_reference TEXT,"
+                                + "target_candidate_id TEXT,"
+                                + "target_change_set_id TEXT,"
+                                + "status TEXT NOT NULL DEFAULT 'RECEIVED',"
+                                + "decision TEXT,"
+                                + "response TEXT,"
+                                + "created_at TEXT NOT NULL,"
+                                + "decided_at TEXT)");
+                        s.execute("CREATE INDEX idx_interventions_session"
+                                + " ON interventions(session_id, created_at)");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 15;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Candidate baseline revision: the source revision a candidate branched
+                    // from, used to detect conflicts during winner integration.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("ALTER TABLE candidates ADD COLUMN baseline_ref TEXT");
+                    }
+                }
             });
 }

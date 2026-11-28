@@ -1,15 +1,17 @@
 package eu.kalafatic.dcode.harness.tools;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.kalafatic.dcode.config.provider.ProviderRegistry;
 import eu.kalafatic.dcode.config.routing.ModelRouter;
-import eu.kalafatic.dcode.config.routing.ModelSelection;
 import eu.kalafatic.dcode.core.event.EventBus;
 import eu.kalafatic.dcode.core.model.AgentRole;
-import eu.kalafatic.dcode.core.model.ExecutionState;
 import eu.kalafatic.dcode.core.service.SessionService;
 import eu.kalafatic.dcode.harness.agent.AgentEngine;
+import eu.kalafatic.dcode.harness.agent.MultiAgentRuntime;
+import eu.kalafatic.dcode.harness.agent.SubagentResultIntegrator;
 import eu.kalafatic.dcode.harness.orchestration.ToolCallingAgentLoop;
 import eu.kalafatic.dcode.harness.tool.Tool;
 import eu.kalafatic.dcode.harness.tool.ToolContext;
@@ -17,50 +19,68 @@ import eu.kalafatic.dcode.harness.tool.ToolDefinition;
 import eu.kalafatic.dcode.harness.tool.ToolResult;
 import eu.kalafatic.dcode.harness.tool.ToolScope;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Dynamic delegation: runs a bounded sub-agent (a distinct role + model, its own execution
- * identity) through the existing native loop and returns a structured result. This is a
- * real multi-agent capability — the specialist does actual work, recorded as its own agent
- * run, and hands a structured result back to the coordinator.
+ * Dynamic delegation through the single {@link MultiAgentRuntime} authority: runs one
+ * bounded sub-agent (a distinct role + model, its own execution identity) or, when a
+ * {@code tasks} array is supplied, several sub-agents concurrently. Returns a structured
+ * result (or an array of results) that the coordinator integrates into its own work.
  */
 public final class DelegateTaskTool implements Tool {
 
-    private final ProviderRegistry providers;
-    private final ModelRouter modelRouter;
-    private final ToolCallingAgentLoop loop;
-    private final AgentEngine agentEngine;
-    private final EventBus eventBus;
-    private final Supplier<SessionService> sessionSupplier;
+    private final MultiAgentRuntime runtime;
+    private final SubagentResultIntegrator integrator;
     private final ObjectMapper mapper = new ObjectMapper();
 
+    /** Backward-compatible constructor: delegation without durable persistence. */
     public DelegateTaskTool(ProviderRegistry providers, ModelRouter modelRouter,
                             ToolCallingAgentLoop loop, AgentEngine agentEngine,
                             EventBus eventBus, Supplier<SessionService> sessionSupplier) {
-        this.providers = providers;
-        this.modelRouter = modelRouter;
-        this.loop = loop;
-        this.agentEngine = agentEngine;
-        this.eventBus = eventBus;
-        this.sessionSupplier = sessionSupplier;
+        this(new MultiAgentRuntime(providers, modelRouter, loop, agentEngine, eventBus,
+                sessionSupplier, () -> null));
+    }
+
+    /** Wired constructor: delegates through the shared runtime (durable delegation store). */
+    public DelegateTaskTool(MultiAgentRuntime runtime) {
+        this(runtime, null);
+    }
+
+    /** Wired constructor with controlled result integration and verification. */
+    public DelegateTaskTool(MultiAgentRuntime runtime, SubagentResultIntegrator integrator) {
+        this.runtime = Objects.requireNonNull(runtime, "runtime");
+        this.integrator = integrator;
     }
 
     @Override
     public ToolDefinition definition() {
         return new ToolDefinition("delegate_task",
-                "Delegate a bounded engineering subtask to a specialist sub-agent with a "
-                        + "distinct role (and optionally a distinct model). Returns a "
-                        + "structured result. Roles: ANALYZER, ARCHITECT, PLANNER, REVIEWER, "
-                        + "TESTER, DOCUMENTER, MAIN.",
+                "Delegate one or more bounded engineering subtasks to specialist sub-agents "
+                        + "with distinct roles (and optionally distinct models). Supply a "
+                        + "single 'task' (plus optional 'role') or a 'tasks' array of "
+                        + "{\"task\",\"role\",\"providerId\",\"modelId\",\"dependencies\","
+                        + "\"ownsFiles\"} to run several subtasks concurrently. Returns a "
+                        + "structured result (or an array of results). Roles: ANALYZER, "
+                        + "ARCHITECT, PLANNER, REVIEWER, TESTER, DOCUMENTER, MAIN.",
                 "{\"type\":\"object\",\"properties\":{"
-                        + "\"task\":{\"type\":\"string\",\"description\":\"bounded subtask instructions\"},"
-                        + "\"role\":{\"type\":\"string\",\"description\":\"agent role, default ANALYZER\"},"
+                        + "\"task\":{\"type\":\"string\"},"
+                        + "\"role\":{\"type\":\"string\"},"
                         + "\"providerId\":{\"type\":\"string\"},"
-                        + "\"modelId\":{\"type\":\"string\"}},"
-                        + "\"required\":[\"task\"]}",
+                        + "\"modelId\":{\"type\":\"string\"},"
+                        + "\"tasks\":{\"type\":\"array\",\"items\":{\"type\":\"object\","
+                        + "\"properties\":{\"task\":{\"type\":\"string\"},"
+                        + "\"role\":{\"type\":\"string\"},"
+                        + "\"providerId\":{\"type\":\"string\"},"
+                        + "\"modelId\":{\"type\":\"string\"},"
+                        + "\"dependencies\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},"
+                        + "\"ownsFiles\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},"
+                        + "\"required\":[\"task\"]}}}"
+                        + "}",
                 false, ToolScope.WORKSPACE);
     }
 
@@ -71,66 +91,160 @@ public final class DelegateTaskTool implements Tool {
 
     @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
+        Object rawTasks = arguments.get("tasks");
+        if (rawTasks instanceof List<?> list && !list.isEmpty()) {
+            return runParallel(context, list);
+        }
         String task = ToolArgs.string(arguments, "task", null);
         if (task == null || task.isBlank()) {
-            return ToolResult.failure("Argument 'task' is required");
+            return ToolResult.failure("Argument 'task' (or a non-empty 'tasks' array) is required");
         }
         AgentRole role = parseRole(ToolArgs.string(arguments, "role", "ANALYZER"));
         String providerId = ToolArgs.string(arguments, "providerId", "");
         String modelId = ToolArgs.string(arguments, "modelId", "");
-
-        ModelSelection selection = resolveModel(role, providerId, modelId);
-        String sessionId = context.session().getId();
-
-        var run = agentEngine.startRun(sessionId, role, selection.providerId(),
-                selection.modelId());
-        Map<String, Object> services = new HashMap<>();
-        services.put("repositoryOperations", context.repositories());
-        if (context.gitAccounts() != null) {
-            services.put("gitAccounts", context.gitAccounts());
-        }
-        services.put("sessionService", sessionSupplier.get());
-        services.put("eventBus", eventBus);
-        services.put("agentRunId", run.id());
-
-        ToolCallingAgentLoop.Outcome outcome;
-        try {
-            outcome = loop.run(context.workspace(), context.session(),
-                    "DELEGATED TASK (" + role + "):\n" + task,
-                    selection.providerId(), selection.modelId(), services,
-                    context.cancellationRequested());
-        } catch (RuntimeException e) {
-            agentEngine.finishRun(run.id(), ExecutionState.FAILED, e.getMessage());
-            return ToolResult.failure("Delegate sub-agent failed: " + e.getMessage());
-        }
-
-        agentEngine.finishRun(run.id(),
-                outcome.success() ? ExecutionState.COMPLETED : ExecutionState.FAILED,
-                outcome.summary());
-
-        ObjectNode result = mapper.createObjectNode();
-        result.put("success", outcome.success());
-        result.put("role", role.name());
-        result.put("runId", run.id());
-        result.put("modelId", selection.modelId());
-        result.put("summary", outcome.summary() != null ? outcome.summary() : "");
-        result.put("toolCalls", outcome.toolCalls());
-        result.put("iterations", outcome.iterations());
-        if (outcome.error() != null) {
-            result.put("error", outcome.error());
-        }
-        return ToolResult.ok(result.toString());
+        List<MultiAgentRuntime.SubTask> tasks = List.of(
+                new MultiAgentRuntime.SubTask(UUID.randomUUID().toString(), task, role,
+                        blank(providerId) ? null : providerId,
+                        blank(modelId) ? null : modelId, List.of(), List.of()));
+        List<MultiAgentRuntime.DelegationResult> results = runtime.run(tasks, of(context));
+        ObjectNode node = resultNode(results.get(0));
+        attachIntegration(context, results, node);
+        return ToolResult.ok(node.toString());
     }
 
-    private ModelSelection resolveModel(AgentRole role, String providerId, String modelId) {
-        if (providerId != null && !providerId.isBlank()) {
-            return new ModelSelection(providerId, modelId);
+    private ToolResult runParallel(ToolContext context, List<?> rawTasks) {
+        List<MultiAgentRuntime.SubTask> tasks = new ArrayList<>();
+        for (Object element : rawTasks) {
+            if (!(element instanceof Map<?, ?> map)) {
+                continue;
+            }
+            String task = str(map.get("task"));
+            if (task == null || task.isBlank()) {
+                continue;
+            }
+            AgentRole role = parseRole(str(map.get("role")));
+            String providerId = str(map.get("providerId"));
+            String modelId = str(map.get("modelId"));
+            List<String> dependencies = stringList(map.get("dependencies"));
+            List<String> ownsFiles = stringList(map.get("ownsFiles"));
+            String id = str(map.get("id"));
+            tasks.add(new MultiAgentRuntime.SubTask(
+                    id == null || id.isBlank() ? UUID.randomUUID().toString() : id,
+                    task, role, blank(providerId) ? null : providerId,
+                    blank(modelId) ? null : modelId, dependencies, ownsFiles));
         }
-        try {
-            return modelRouter.resolve(role);
-        } catch (RuntimeException e) {
-            return modelRouter.defaultModel();
+        if (tasks.isEmpty()) {
+            return ToolResult.failure("No valid subtasks in 'tasks'");
         }
+        List<MultiAgentRuntime.DelegationResult> results = runtime.run(tasks, of(context));
+        ArrayNode array = mapper.createArrayNode();
+        for (MultiAgentRuntime.DelegationResult result : results) {
+            array.add(resultNode(result));
+        }
+        ObjectNode envelope = mapper.createObjectNode();
+        envelope.set("results", array);
+        envelope.put("count", results.size());
+        envelope.put("success", results.stream().allMatch(MultiAgentRuntime.DelegationResult::success));
+        attachIntegration(context, results, envelope);
+        return ToolResult.ok(envelope.toString());
+    }
+
+    /** Reconciles sub-agent-produced file changes into a structured integration report. */
+    private void attachIntegration(ToolContext context,
+                                   List<MultiAgentRuntime.DelegationResult> results,
+                                   ObjectNode node) {
+        if (integrator == null) {
+            return;
+        }
+        SubagentResultIntegrator.IntegrationReport report =
+                integrator.integrate(context.session().getId(), results);
+        ObjectNode integration = node.putObject("integration");
+        integration.put("clean", report.clean());
+        integration.put("changeCount", report.changeCount());
+        ArrayNode conflicts = integration.putArray("conflicts");
+        for (String conflict : report.conflicts()) {
+            conflicts.add(conflict);
+        }
+        ObjectNode produced = integration.putObject("producedFiles");
+        for (Map.Entry<String, List<SubagentResultIntegrator.OwnerRef>> entry
+                : report.producedFiles().entrySet()) {
+            ArrayNode owners = produced.putArray(entry.getKey());
+            for (SubagentResultIntegrator.OwnerRef owner : entry.getValue()) {
+                owners.add(owner.role() != null ? owner.role().name() : "UNKNOWN");
+            }
+        }
+    }
+
+    private ObjectNode resultNode(MultiAgentRuntime.DelegationResult result) {
+        ObjectNode node = mapper.createObjectNode();
+        node.put("success", result.success());
+        node.put("role", result.role() != null ? result.role().name() : "");
+        node.put("runId", result.runId() != null ? result.runId() : "");
+        node.put("modelId", result.modelId() != null ? result.modelId() : "");
+        node.put("summary", result.summary() != null ? result.summary() : "");
+        node.put("toolCalls", result.toolCalls());
+        node.put("iterations", result.iterations());
+        node.put("state", result.state() != null ? result.state() : "");
+        if (result.error() != null) {
+            node.put("error", result.error());
+        }
+        return node;
+    }
+
+    private static MultiAgentRuntime.Context of(ToolContext context) {
+        return new MultiAgentRuntime.Context() {
+            @Override
+            public eu.kalafatic.dcode.core.model.Session session() {
+                return context.session();
+            }
+
+            @Override
+            public eu.kalafatic.dcode.core.model.Workspace workspace() {
+                return context.workspace();
+            }
+
+            @Override
+            public eu.kalafatic.dcode.repositories.service.RepositoryOperations repositories() {
+                return context.repositories();
+            }
+
+            @Override
+            public eu.kalafatic.dcode.config.git.GitAccountManager gitAccounts() {
+                return context.gitAccounts();
+            }
+
+            @Override
+            public java.util.function.BooleanSupplier cancellationRequested() {
+                return context.cancellationRequested();
+            }
+
+            @Override
+            public String parentRunId() {
+                return context.agentRunId();
+            }
+        };
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> stringList(Object value) {
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        List<String> result = new ArrayList<>();
+        for (Object element : list) {
+            if (element != null) {
+                result.add(element.toString());
+            }
+        }
+        return result;
+    }
+
+    private static String str(Object value) {
+        return value == null ? null : value.toString();
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static AgentRole parseRole(String role) {

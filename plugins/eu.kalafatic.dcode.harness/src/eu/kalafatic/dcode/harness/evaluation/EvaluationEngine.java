@@ -57,7 +57,8 @@ public final class EvaluationEngine {
     public record Evidence(
             String goal,
             String implementerSummary,
-            String changeSummary
+            String changeSummary,
+            String buildTestEvidence
     ) {
     }
 
@@ -115,6 +116,8 @@ public final class EvaluationEngine {
         prompt.append("## Implementer summary\n")
                 .append(evidence.implementerSummary()).append("\n\n");
         prompt.append("## Actual changes\n").append(evidence.changeSummary()).append("\n\n");
+        prompt.append("## Build and test evidence\n")
+                .append(evidence.buildTestEvidence()).append("\n\n");
         prompt.append("## Evaluation criteria\n");
         prompt.append("- Is the goal actually achieved, or only claimed?\n");
         prompt.append("- Are requirements met, and are any gaps explicit?\n");
