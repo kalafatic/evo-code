@@ -50,12 +50,13 @@ final class RcpMultiPageEditorChecks {
         assertNotNull(editor, "the main harness editor must open automatically "
                 + "at startup (postStartup) — no manual openEditor call");
 
-        // 2. Pages: Web (initial) + Settings.
+        // 2. Pages: Web (initial), Settings, Control Room.
         final DCodeMultiPageEditor finalEditor = editor;
         workbench.getDisplay().syncExec(() -> {
-            assertEquals(2, finalEditor.pageCount(), "Web + Settings pages");
+            assertEquals(3, finalEditor.pageCount(), "Web + Settings + Control Room pages");
             assertEquals("Web", finalEditor.pageTitle(0), "initial page must be Web");
             assertEquals("Settings", finalEditor.pageTitle(1));
+            assertEquals("Control Room", finalEditor.pageTitle(2));
         });
 
         // 3. The SWT Browser must load the actual web application (readiness wait).
@@ -136,8 +137,8 @@ final class RcpMultiPageEditorChecks {
                 "the main editor must be present after Reset Perspective");
         final DCodeMultiPageEditor finalRestored = restored;
         workbench.getDisplay().syncExec(() -> {
-            assertEquals(2, finalRestored.pageCount(),
-                    "Web + Settings pages after reset");
+            assertEquals(3, finalRestored.pageCount(),
+                    "Web + Settings + Control Room pages after reset");
         });
         long restoredWebDeadline = System.currentTimeMillis() + 30000;
         while (!finalRestored.isWebLoaded()

@@ -30,7 +30,7 @@ class FrontendDeliveryTest {
             "web/js/markdown.js", "web/js/runtimes.js", "web/js/sessions.js",
             "web/js/diff.js",
             "web/css/app.css", "web/settings.html", "web/css/settings.css",
-            "web/help.html",
+            "web/help.html", "web/controlroom.html",
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js");
 
     private static final String BUILD = "web-20261127-r7";

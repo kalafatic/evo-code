@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVO-Code Control Room</title>
+<style>
+:root {
+  --bg: #0f1419; --panel: #161d26; --panel2: #1c2530; --border: #2a3542;
+  --text: #d5dde6; --muted: #8b98a8; --accent: #4da3ff;
+  --ok: #2ecc71; --warn: #f1c40f; --deg: #e67e22; --crit: #e74c3c; --off: #95a5a6; --unk: #7f8c8d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+header { display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+  border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+h1 { font-size: 17px; margin: 0; font-weight: 600; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav a { color: var(--muted); text-decoration: none; font-size: 12.5px; padding: 4px 9px;
+  border-radius: 4px; border: 1px solid transparent; }
+nav a:hover { color: var(--text); border-color: var(--border); }
+.badge { padding: 3px 11px; border-radius: 4px; font-weight: 600; font-size: 13px; }
+.badge.HEALTHY { background: rgba(46,204,113,.16); color: var(--ok); border: 1px solid var(--ok); }
+.badge.DEGRADED { background: rgba(230,126,34,.16); color: var(--deg); border: 1px solid var(--deg); }
+.badge.WARNING { background: rgba(241,196,15,.16); color: var(--warn); border: 1px solid var(--warn); }
+.badge.CRITICAL { background: rgba(231,76,60,.18); color: var(--crit); border: 1px solid var(--crit); }
+.badge.OFFLINE { background: rgba(149,165,166,.16); color: var(--off); border: 1px solid var(--off); }
+.badge.UNKNOWN { background: rgba(127,140,141,.16); color: var(--unk); border: 1px solid var(--unk); }
+.refresh { margin-left: auto; color: var(--muted); font-size: 12px; }
+main { padding: 18px; }
+section { background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+  padding: 16px; margin-bottom: 16px; }
+section h2 { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--accent);
+  text-transform: uppercase; letter-spacing: .4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.metric { background: var(--panel2); border: 1px solid var(--border); border-radius: 5px; padding: 9px 12px; }
+.metric .v { font-size: 20px; font-weight: 600; }
+.metric .k { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
+.explain { background: var(--panel2); border-left: 3px solid var(--deg); padding: 9px 12px;
+  border-radius: 4px; margin-top: 10px; font-size: 12.5px; }
+.explain:empty { display: none; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 10.5px; }
+.pill { padding: 1px 8px; border-radius: 10px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.pill.SELECTED, .pill.COMPLETED { background: rgba(46,204,113,.18); color: var(--ok); }
+.pill.INTEGRATED { background: rgba(77,163,255,.18); color: var(--accent); }
+.pill.REJECTED, .pill.FAILED { background: rgba(231,76,60,.18); color: var(--crit); }
+.pill.INTERRUPTED, .pill.CANCELLED { background: rgba(149,165,166,.18); color: var(--off); }
+.pill.EVALUATED, .pill.RUNNING { background: rgba(241,196,15,.18); color: var(--warn); }
+.pill.PROPOSED, .pill.IMPLEMENTING, .pill.QUEUED { background: rgba(127,140,141,.18); color: var(--unk); }
+.empty { color: var(--muted); font-style: italic; padding: 8px 0; }
+.sev { font-weight: 700; } .sev.HIGH { color: var(--crit); } .sev.MEDIUM { color: var(--warn); } .sev.LOW { color: var(--accent); }
+.bn { border-bottom: 1px solid var(--border); padding: 9px 0; } .bn:last-child { border-bottom: 0; }
+.bn .t { font-weight: 600; } .bn .e, .bn .a { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.conf { display: inline-block; min-width: 44px; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; vertical-align: middle; }
+.conf > i { display: block; height: 100%; background: var(--accent); }
+svg text { fill: var(--text); font-size: 11px; }
+.timeline { font-size: 12.5px; }
+.timeline .row { display: grid; grid-template-columns: 78px 1fr 90px; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.timeline .ts { color: var(--muted); } .timeline .ty { color: var(--accent); font-weight: 600; }
+.linkline { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EVO-Code Control Room</h1>
+  <span id="healthBadge" class="badge UNKNOWN">UNKNOWN</span>
+  <nav>
+    <a href="#live">Live Ops</a><a href="#agents">Agents</a><a href="#evolution">Evolution</a>
+    <a href="#performance">Performance</a><a href="#quality">Quality</a>
+    <a href="#learning">Learning</a><a href="#timeline">Timeline</a>
+  </nav>
+  <span class="refresh" id="refresh">—</span>
+</header>
+<main>
+  <section id="live"><h2>Live Operations</h2>
+    <div class="grid" id="healthGrid"></div>
+    <div class="explain" id="explanations"></div>
+  </section>
+  <section id="agents"><h2>Agent Organization</h2>
+    <div id="agentsView"></div>
+    <div id="delegationsView"></div>
+  </section>
+  <section id="evolution"><h2>Evolution</h2>
+    <div id="evolutionView"></div>
+  </section>
+  <section id="performance"><h2>Performance</h2>
+    <div id="performanceView"></div>
+    <div id="bottlenecks"></div>
+  </section>
+  <section id="quality"><h2>Engineering Quality</h2>
+    <div id="qualityView"></div>
+  </section>
+  <section id="learning"><h2>Learning</h2>
+    <div id="experience"></div>
+  </section>
+  <section id="timeline"><h2>Event Timeline</h2>
+    <div id="timelineView"></div>
+  </section>
+</main>
+<script>
+(function () {
+  var apiBase = window.location.origin + '/api/v1/controlroom';
+
+  function badge(state) {
+    var el = document.getElementById('healthBadge');
+    el.textContent = state; el.className = 'badge ' + state;
+  }
+  function esc(s) { return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function pill(state) { return '<span class="pill ' + state + '">' + state + '</span>'; }
+
+  function get(path) { return fetch(apiBase + path).then(function (r) {
+    if (!r.ok) throw new Error(r.status); return r.json(); }); }
+
+  function healthGrid(h) {
+    var m = [['activeSessions','Sessions'],['activeAgents','Agents'],['activeDelegations','Delegations'],
+      ['activeRounds','Rounds'],['implementingCandidates','Implementing'],['evaluatingCandidates','Awaiting Eval'],
+      ['runningProcesses','Processes'],['failedSessions','Failed'],['usableProviders','Providers']];
+    document.getElementById('healthGrid').innerHTML = m.map(function (x) {
+      var v = (h[x[0]] === undefined || h[x[0]] === null) ? '—' : h[x[0]];
+      return '<div class="metric"><div class="v">' + v + '</div><div class="k">' + x[1] + '</div></div>';
+    }).join('');
+    var ex = document.getElementById('explanations');
+    ex.innerHTML = (h.explanations && h.explanations.length)
+      ? '<strong>Why ' + h.state + ':</strong> ' + h.explanations.map(esc).join('; ') : '';
+  }
+
+  function agentsView(a) {
+    if (!a || !a.agents || !a.agents.length)
+      return '<div class="empty">No agent activity recorded.</div>';
+    var html = '<table><thead><tr><th>Role</th><th>Session</th><th>State</th><th>Model</th>'
+      + '<th>Duration</th><th>Summary</th></tr></thead><tbody>';
+    a.agents.forEach(function (g) {
+      var dur = g.durationMs >= 0 ? (g.durationMs / 1000).toFixed(1) + 's'
+        : (g.state === 'RUNNING' ? 'running' : '—');
+      html += '<tr><td>' + esc(g.role) + '</td><td>' + esc(g.sessionId) + '</td>'
+        + '<td>' + pill(g.state) + '</td><td>' + esc(g.providerId + '/' + g.modelId) + '</td>'
+        + '<td>' + dur + '</td><td>' + esc(g.summary) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    if (a.links && a.links.length) {
+      html += '<div style="margin-top:10px"><div class="k" style="color:var(--muted)">'
+        + 'DELEGATIONS</div>';
+      a.links.forEach(function (l) {
+        html += '<div class="linkline">' + esc(l.parent) + ' → ' + esc(l.child)
+          + ' (' + esc(l.role) + ', ' + esc(l.state) + ')</div>';
+      });
+      html += '</div>';
+    }
+    return html;
+  }
+
+  function evolutionView(cands) {
+    if (!cands || !cands.length) return '<div class="empty">No candidates yet.</div>';
+    // Group by round.
+    var rounds = {};
+    cands.forEach(function (c) { (rounds[c.round] = rounds[c.round] || []).push(c); });
+    var roundKeys = Object.keys(rounds).map(Number).sort(function (a, b) { return a - b; });
+    var w = 900, h = Math.max(120, roundKeys.length * 150);
+    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto">';
+    var y = 20;
+    roundKeys.forEach(function (r) {
+      svg += '<text x="8" y="' + (y + 12) + '" fill="#4da3ff">Round ' + r + '</text>';
+      var cs = rounds[r];
+      var gap = w / (cs.length + 1);
+      cs.forEach(function (c, i) {
+        var cx = gap * (i + 1), cy = y + 40;
+        var col = {SELECTED:'#2ecc71', INTEGRATED:'#4da3ff', REJECTED:'#e74c3c',
+          INTERRUPTED:'#95a5a6', EVALUATED:'#f1c40f', PROPOSED:'#7f8c8d',
+          IMPLEMENTING:'#7f8c8d'}[c.state] || '#7f8c8d';
+        // parent edge
+        if (c.parentCandidateId) {
+          cands.forEach(function (p) { if (p.id === c.parentCandidateId) {
+            svg += '<line x1="' + (gap * (cands.indexOf(p) + 1)) + '" y1="' + (y - 20)
+              + '" x2="' + cx + '" y2="' + cy + '" stroke="#2a3542"/>'; } });
+        }
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="' + col + '"/>';
+        svg += '<text x="' + cx + '" y="' + (cy + 22) + '" text-anchor="middle">'
+          + esc(c.title || c.id.slice(0,8)) + '</text>';
+        svg += '<text x="' + cx + '" y="' + (cy + 34) + '" text-anchor="middle" fill="#8b98a8">'
+          + esc(c.state) + '</text>';
+      });
+      y += 150;
+    });
+    svg += '</svg>';
+    // Detail table.
+    var html = svg + '<table style="margin-top:12px"><thead><tr><th>Round</th><th>Candidate</th>'
+      + '<th>State</th><th>Approach</th><th>Evaluation</th></tr></thead><tbody>';
+    cands.forEach(function (c) {
+      html += '<tr><td>' + c.round + '</td><td>' + esc(c.title || c.id) + '</td>'
+        + '<td>' + pill(c.state) + '</td><td>' + esc(c.approach || '') + '</td>'
+        + '<td>' + esc(c.evaluation || '') + '</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  function performanceView(p) {
+    if (!p || !p.length) return '<div class="empty">No model-performance records yet.</div>';
+    var html = '<table><thead><tr><th>Model</th><th>Samples</th><th>Success</th>'
+      + '<th>Avg Duration</th></tr></thead><tbody>';
+    p.forEach(function (m) {
+      var pct = Math.round(m.successRate * 100);
+      html += '<tr><td>' + esc(m.providerId + '/' + m.modelId) + '</td><td>' + m.samples + '</td>'
+        + '<td><span class="conf"><i style="width:' + pct + '%"></i></span> ' + pct + '%</td>'
+        + '<td>' + (m.avgDurationMs / 1000).toFixed(1) + 's</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  function qualityView(q) {
+    if (!q.available) return '<div class="empty">Build/test telemetry unavailable.</div>';
+    var html = '<div class="grid">'
+      + '<div class="metric"><div class="v">' + q.total + '</div><div class="k">Runs</div></div>'
+      + '<div class="metric"><div class="v" style="color:var(--ok)">' + q.passed + '</div><div class="k">Passed</div></div>'
+      + '<div class="metric"><div class="v" style="color:var(--crit)">' + q.failed + '</div><div class="k">Failed</div></div>'
+      + '<div class="metric"><div class="v">' + (q.avgDurationMs / 1000).toFixed(1) + 's</div><div class="k">Avg</div></div>'
+      + '</div><div class="linkline" style="margin-top:10px">Latest: ' + esc(q.latestKind)
+      + ' → ' + esc(q.latestOutcome) + '</div>';
+    return html;
+  }
+
+  function bottlenecksView(items) {
+    if (!items || !items.length) return '<div class="empty">No bottlenecks detected.</div>';
+    var html = '<h2 style="margin-top:14px">Bottlenecks</h2>';
+    items.forEach(function (b) {
+      html += '<div class="bn"><span class="sev ' + b.severity + '">[' + b.severity + ']</span> '
+        + '<span class="t">' + esc(b.component) + '</span><div class="e">' + esc(b.evidence)
+        + '</div><div class="a">Action: ' + esc(b.action) + '</div></div>';
+    });
+    return html;
+  }
+
+  function experienceView(items) {
+    if (!items || !items.length) return '<div class="empty">No experience recorded yet.</div>';
+    var html = '<table><thead><tr><th>Kind</th><th>Key</th><th>Verified</th><th>Provenance</th>'
+      + '<th>Confidence</th></tr></thead><tbody>';
+    items.forEach(function (e) {
+      var pct = Math.round((e.confidence || 0) * 100);
+      html += '<tr><td>' + esc(e.kind) + '</td><td>' + esc(e.key) + '</td><td>'
+        + (e.verified ? 'yes' : 'no') + '</td><td>' + esc(e.provenance || '') + '</td>'
+        + '<td><span class="conf"><i style="width:' + pct + '%"></i></span> ' + pct + '%</td></tr>';
+    });
+    return html + '</tbody></table>'
+      + '<div class="linkline" style="margin-top:8px">Retrieval is shown as correlation, '
+      + 'not proven causal influence.</div>';
+  }
+
+  function timelineView(items) {
+    if (!items || !items.length) return '<div class="empty">No durable events recorded.</div>';
+    var html = '<div class="timeline">';
+    items.forEach(function (e) {
+      html += '<div class="row"><span class="ts">' + esc((e.timestamp || '').slice(11,19))
+        + '</span><span class="ty">' + esc(e.type) + '</span><span class="ts">'
+        + esc(e.sessionId || '') + '</span></div>';
+    });
+    return html + '</div>';
+  }
+
+  function refresh() {
+    get('/health').then(function (h) { badge(h.state || 'UNKNOWN'); healthGrid(h); })
+      .catch(function () { badge('OFFLINE');
+        document.getElementById('healthGrid').innerHTML = '<div class="empty">Health unavailable.</div>'; });
+    get('/agents').then(function (a) {
+      document.getElementById('agentsView').innerHTML = agentsView(a);
+    }).catch(function () { document.getElementById('agentsView').innerHTML =
+      '<div class="empty">Agent data unavailable.</div>'; });
+    get('/candidates').then(function (c) {
+      document.getElementById('evolutionView').innerHTML = evolutionView(c || []);
+    }).catch(function () { document.getElementById('evolutionView').innerHTML =
+      '<div class="empty">Candidate data unavailable.</div>'; });
+    get('/performance').then(function (p) {
+      document.getElementById('performanceView').innerHTML = performanceView(p || []);
+    }).catch(function () { document.getElementById('performanceView').innerHTML =
+      '<div class="empty">Performance data unavailable.</div>'; });
+    get('/bottlenecks').then(function (b) {
+      document.getElementById('bottlenecks').innerHTML = bottlenecksView(b || []);
+    }).catch(function () { document.getElementById('bottlenecks').innerHTML = ''; });
+    get('/quality').then(function (q) {
+      document.getElementById('qualityView').innerHTML = qualityView(q);
+    }).catch(function () { document.getElementById('qualityView').innerHTML =
+      '<div class="empty">Quality data unavailable.</div>'; });
+    get('/experience').then(function (e) {
+      document.getElementById('experience').innerHTML = experienceView(e || []);
+    }).catch(function () { document.getElementById('experience').innerHTML =
+      '<div class="empty">Experience data unavailable.</div>'; });
+    get('/timeline').then(function (t) {
+      document.getElementById('timelineView').innerHTML = timelineView(t || []);
+    }).catch(function () { document.getElementById('timelineView').innerHTML =
+      '<div class="empty">Timeline unavailable.</div>'; });
+    document.getElementById('refresh').textContent = 'updated ' + new Date().toLocaleTimeString();
+  }
+  refresh();
+  setInterval(refresh, 5000);
+})();
+</script>
+</body>
+</html>

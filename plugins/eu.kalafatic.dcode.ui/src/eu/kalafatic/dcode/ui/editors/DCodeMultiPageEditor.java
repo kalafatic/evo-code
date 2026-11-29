@@ -80,6 +80,9 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
     private Browser settingsBrowser;
     private boolean settingsLoaded;
 
+    private Browser controlRoomBrowser;
+    private boolean controlRoomLoaded;
+
     @Override
     protected void createPages() {
         Ui.log("info", "Creating the harness editor pages (Web + Settings)…");
@@ -127,6 +130,11 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
         addPage(settingsComposite);
         setPageText(1, "Settings");
 
+        Composite controlRoomComposite = new Composite(getContainer(), SWT.NONE);
+        controlRoomComposite.setLayout(new GridLayout(1, false));
+        addPage(controlRoomComposite);
+        setPageText(2, "Control Room");
+
         setActivePage(0);
         connectWebApplication();
         installBackendTracking();
@@ -162,6 +170,21 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
                 Label fallback = new Label(parent, SWT.WRAP);
                 fallback.setLayoutData(new GridData(GridData.FILL_BOTH));
                 fallback.setText("The settings page needs WebKit (SWT Browser).\n"
+                        + error.getMessage());
+            }
+            parent.layout(true, true);
+        } else if (newPageIndex == 2 && !controlRoomLoaded && controlRoomBrowser == null) {
+            controlRoomLoaded = true;
+            Composite parent = (Composite) getControl(2);
+            try {
+                controlRoomBrowser = new Browser(parent, SWT.NONE);
+                controlRoomBrowser.setJavascriptEnabled(true);
+                controlRoomBrowser.setLayoutData(new GridData(GridData.FILL_BOTH));
+                loadControlRoomPage();
+            } catch (org.eclipse.swt.SWTError | RuntimeException error) {
+                Label fallback = new Label(parent, SWT.WRAP);
+                fallback.setLayoutData(new GridData(GridData.FILL_BOTH));
+                fallback.setText("The Control Room needs WebKit (SWT Browser).\n"
                         + error.getMessage());
             }
             parent.layout(true, true);
@@ -357,6 +380,41 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
                 }
             }
             async(() -> settingsDiag = "settings page not reachable");
+        });
+    }
+
+    /**
+     * The Control Room is a read-only observability page served by the same backend; it
+     * loads over HTTP once the origin is known (bounded wait, UI thread navigation).
+     */
+    private void loadControlRoomPage() {
+        long generation = readinessGeneration.incrementAndGet();
+        readinessExecutor.execute(() -> {
+            for (int attempt = 1; attempt <= READINESS_ATTEMPTS && !disposed
+                    && generation == readinessGeneration.get(); attempt++) {
+                String base = resolvedWebUrl != null ? resolvedWebUrl
+                        : RuntimeConnection.instance().webBaseUrl();
+                if (base != null && !base.isBlank()) {
+                    String url = normalize(base) + "controlroom.html";
+                    if (frontendReachable(url)) {
+                        final String target = url;
+                        async(() -> {
+                            if (!disposed && controlRoomBrowser != null
+                                    && !controlRoomBrowser.isDisposed()
+                                    && generation == readinessGeneration.get()) {
+                                controlRoomBrowser.setUrl(target);
+                            }
+                        });
+                        return;
+                    }
+                }
+                try {
+                    Thread.sleep(READINESS_INTERVAL_MILLIS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
         });
     }
 
@@ -565,6 +623,9 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
         }
         if (settingsBrowser != null && !settingsBrowser.isDisposed()) {
             settingsBrowser.dispose();
+        }
+        if (controlRoomBrowser != null && !controlRoomBrowser.isDisposed()) {
+            controlRoomBrowser.dispose();
         }
         if (errorColor != null && !errorColor.isDisposed()) {
             errorColor.dispose();

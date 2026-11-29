@@ -118,6 +118,25 @@ public final class ServerActivator implements BundleActivator {
                         eventBus));
         api.setCandidateSupplier(() -> services.get(
                 eu.kalafatic.dcode.core.service.CandidateService.class));
+        eu.kalafatic.dcode.server.ControlRoomService controlRoom =
+                new eu.kalafatic.dcode.server.ControlRoomService(sessionSupplier,
+                        workspaceSupplier,
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.ExecutionAuditService.class),
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.DelegationService.class),
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.CandidateService.class),
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.ExperienceService.class),
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.ModelPerformanceService.class),
+                        () -> services.get(
+                                eu.kalafatic.dcode.core.service.BuildResultService.class),
+                        providers);
+        api.setControlRoom(controlRoom);
+        controlRoom.setEventLogSupplier(() -> services.get(
+                eu.kalafatic.dcode.persistence.events.EventLog.class));
 
         // Graceful shutdown via POST /api/v1/server/shutdown (the thin CLI `stop`).
         api.setShutdownAction(() -> {

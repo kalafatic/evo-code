@@ -92,6 +92,7 @@ public final class DCodeApi {
             () -> null;
     private java.util.function.Supplier<eu.kalafatic.dcode.core.service.CandidateService> candidateSupplier =
             () -> null;
+    private ControlRoomService controlRoom;
     private volatile int httpPortActual;
     private volatile String httpPortBindAddress = "";
     private volatile Runnable shutdownAction;
@@ -318,6 +319,11 @@ public final class DCodeApi {
         this.candidateSupplier = supplier == null ? () -> null : supplier;
     }
 
+    /** Injects the read-only Control Room observability service. */
+    public void setControlRoom(ControlRoomService controlRoom) {
+        this.controlRoom = controlRoom;
+    }
+
     /** Opens an SSE stream for one session (or all events when sessionId is null). */
     public InputStream openEventStream(String sessionId) {
         return sseHub.open(sessionId);
@@ -393,6 +399,9 @@ public final class DCodeApi {
                 }
                 return payload(requireGet(method, tools()));
             }
+            if (parts.length >= 2 && parts[1].equals("controlroom")) {
+                return payload(handleControlRoom(method, parts));
+            }
             throw new NotFoundException("Unknown route: " + path);
         } catch (NotFoundException e) {
             return errorPayload(404, "NOT_FOUND", e.getMessage(), false);
@@ -406,6 +415,42 @@ public final class DCodeApi {
             return errorPayload(500, "INTERNAL_ERROR", e.getClass().getSimpleName() + ": "
                     + e.getMessage(), false);
         }
+    }
+
+    // ---- control room (read-only observability) ----
+
+    private String handleControlRoom(String method, String[] parts) {
+        if (!method.equals("GET")) {
+            throw new NotFoundException("Use GET");
+        }
+        if (controlRoom == null) {
+            throw new IllegalStateException("Control Room observability is not available");
+        }
+        if (parts.length == 3 && parts[2].equals("health")) {
+            return controlRoom.healthJson();
+        }
+        if (parts.length == 3 && parts[2].equals("candidates")) {
+            return controlRoom.candidatesJson();
+        }
+        if (parts.length == 3 && parts[2].equals("bottlenecks")) {
+            return controlRoom.bottlenecksJson();
+        }
+        if (parts.length == 3 && parts[2].equals("experience")) {
+            return controlRoom.experienceJson();
+        }
+        if (parts.length == 3 && parts[2].equals("agents")) {
+            return controlRoom.agentsJson();
+        }
+        if (parts.length == 3 && parts[2].equals("quality")) {
+            return controlRoom.qualityJson();
+        }
+        if (parts.length == 3 && parts[2].equals("performance")) {
+            return controlRoom.performanceJson();
+        }
+        if (parts.length == 3 && parts[2].equals("timeline")) {
+            return controlRoom.timelineJson(200);
+        }
+        throw new NotFoundException("Unknown route segment");
     }
 
     // ---- workspaces ----

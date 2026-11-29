@@ -83,6 +83,26 @@ public final class EventLog implements AutoCloseable {
         return maxSequence(sessionId);
     }
 
+    /** The most recent events across all sessions, newest first (bounded global timeline). */
+    public List<PersistedEvent> recent(int limit) {
+        return database.query(connection -> {
+            List<PersistedEvent> result = new ArrayList<>();
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT * FROM events ORDER BY timestamp DESC, sequence DESC LIMIT ?")) {
+                statement.setInt(1, Math.min(Math.max(limit, 1), 500));
+                try (ResultSet rs = statement.executeQuery()) {
+                    while (rs.next()) {
+                        result.add(new PersistedEvent(rs.getString("id"),
+                                rs.getString("session_id"), rs.getString("type"),
+                                rs.getLong("sequence"), Instant.parse(rs.getString("timestamp")),
+                                rs.getString("data_json")));
+                    }
+                }
+            }
+            return result;
+        });
+    }
+
     private long maxSequence(String sessionId) {
         return database.query(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(
