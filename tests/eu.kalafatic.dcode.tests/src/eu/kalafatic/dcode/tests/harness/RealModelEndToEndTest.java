@@ -1,6 +1,8 @@
 package eu.kalafatic.dcode.tests.harness;
 
 import eu.kalafatic.dcode.config.model.ModelDefinition;
+import eu.kalafatic.dcode.config.provider.ChatMessage;
+import eu.kalafatic.dcode.config.provider.ChatRequest;
 import eu.kalafatic.dcode.config.provider.DefaultProviderRegistry;
 import eu.kalafatic.dcode.config.provider.OllamaProvider;
 import eu.kalafatic.dcode.config.routing.DefaultModelRouter;
@@ -74,6 +76,12 @@ class RealModelEndToEndTest {
                         .filter(m -> m.contextWindowTokens() >= 4096)
                         .findFirst().orElse(null));
         Assumptions.assumeTrue(model != null, "no usable local coding model; real-model test skipped");
+        // Pre-probe: the TCP port may be open while the model is still loading or stuck.
+        // Skip (reporting the limitation) rather than fail when the external model does
+        // not respond within a bounded time.
+        Assumptions.assumeTrue(modelResponds(model.id()),
+                "local model '" + model.id() + "' did not respond within 20s; "
+                        + "skipping real-model test (external model unavailable or too slow)");
 
         Path root = temp.resolve("ws");
         Files.createDirectories(root);
@@ -125,6 +133,19 @@ class RealModelEndToEndTest {
                 .filter(c -> c != null && !c.isBlank())
                 .findFirst().orElse("");
         assertFalse(assistant.isBlank(), "the real model must produce a non-empty answer");
+    }
+
+    /** Bounded probe: true when the local model answers a trivial prompt within 20s. */
+    private static boolean modelResponds(String modelId) {
+        try {
+            OllamaProvider probe = new OllamaProvider("ollama-probe", "Ollama probe",
+                    OllamaProvider.DEFAULT_BASE_URL, java.time.Duration.ofSeconds(20));
+            var response = probe.complete(new ChatRequest(modelId,
+                    java.util.List.of(ChatMessage.user("Say ok")), 0.0, 4));
+            return response.content() != null && !response.content().isBlank();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static SessionState awaitTerminal(InMemorySessionService sessions, String id,

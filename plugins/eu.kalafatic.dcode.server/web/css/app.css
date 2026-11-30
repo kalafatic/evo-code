@@ -116,6 +116,25 @@ body { display: flex; flex-direction: column; }
     white-space: nowrap;
 }
 .topbar-right { display: flex; align-items: center; gap: var(--evo-ctl-gap); }
+.top-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.top-field-label {
+    color: var(--fg-2); font-size: 10.5px; text-transform: uppercase;
+    letter-spacing: 0.4px; white-space: nowrap;
+}
+.top-select {
+    background: var(--bg-1); color: var(--fg-0); border: 1px solid var(--border-strong);
+    border-radius: 4px; height: 24px; font-family: var(--mono); font-size: 12px;
+    padding: 0 6px; max-width: 260px; min-width: 120px; text-overflow: ellipsis;
+}
+.top-select:focus { outline: 1px solid var(--accent); }
+.top-status { font-family: var(--mono); font-size: 11px; color: var(--fg-2); white-space: nowrap; }
+.top-status.ok { color: var(--green); }
+.top-status.warn { color: var(--yellow); }
+.top-status.err { color: var(--red); }
+.provider-problem p { margin: 0 0 10px; line-height: 1.5; }
+.provider-problem .why { color: var(--red); }
+.provider-problem .hint { color: var(--fg-2); font-size: 12.5px; }
+.provider-problem code { font-family: var(--mono); font-size: 12px; }
 .conn { font-size: 12px; color: var(--fg-2); }
 .conn-connected { color: var(--green); }
 .conn-reconnecting { color: var(--yellow); }

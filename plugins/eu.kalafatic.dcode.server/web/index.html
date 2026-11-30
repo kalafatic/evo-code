@@ -15,9 +15,19 @@
         <span class="brand-sub">Darwin Code</span>
     </div>
     <div class="topbar-center">
-        <span id="top-workspace" class="top-item">no workspace</span>
-        <span id="top-session" class="top-item">no session</span>
-        <span id="top-runtime" class="top-item">no default runtime</span>
+        <label class="top-field" title="Active workspace (working repositories)">
+            <span class="top-field-label">workspace</span>
+            <select id="top-workspace" class="top-select"></select>
+        </label>
+        <label class="top-field" title="Inference runtime">
+            <span class="top-field-label">runtime</span>
+            <select id="top-runtime" class="top-select"></select>
+        </label>
+        <label class="top-field" title="Model">
+            <span class="top-field-label">model</span>
+            <select id="top-model" class="top-select"></select>
+        </label>
+        <span id="top-runtime-status" class="top-status" title="Selected runtime reachability">—</span>
     </div>
     <div class="topbar-right">
         <span id="frontend-build" class="build-badge" title="Frontend revision">web r7</span>
@@ -95,6 +105,7 @@
     <span id="sb-application" class="sb-item">DCODE</span>
     <span id="sb-version" class="sb-item">—</span>
     <span id="sb-connection" class="sb-item">offline</span>
+    <span id="sb-session" class="sb-item">no session</span>
     <span class="spacer"></span>
     <span id="sb-build" class="sb-item">web r7</span>
 </footer>

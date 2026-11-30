@@ -286,12 +286,15 @@ window.DCodeChat = (function () {
         function pickDefaultRuntime(runtimes) {
             const enabled = runtimes.filter((r) => r.enabled);
             if (!enabled.length) { return null; }
-            const byId = (id) => enabled.find((r) => r.id === id);
-            // Prefer a real chat runtime over the native protocol-test runtime.
-            return byId('enr-openai') || byId('ollama')
-                || enabled.find((r) => r.id !== 'enr')
-                || enabled.find((r) => r.default)
-                || enabled[0];
+            // Prefer a runtime that is actually reachable (so model discovery works),
+            // then the server default, then a chat-capable runtime. Never prefer a known
+            // unreachable/native protocol-test runtime when a reachable one exists.
+            const reachable = enabled.filter((r) => r.status && r.status.reachable);
+            const pool = reachable.length ? reachable : enabled;
+            return pool.find((r) => r.default)
+                || pool.find((r) => r.id === 'ollama')
+                || pool.find((r) => r.id !== 'enr')
+                || pool[0];
         }
 
         const SELECTION_KEY = 'dcode.chat.selection.v1';
@@ -359,7 +362,12 @@ window.DCodeChat = (function () {
                 })
                 .catch((e) => {
                     DCodeApp.logConsole('error', e.message);
-                    showModelHint('Could not load models for this runtime.');
+                    showModelHint('Could not load models for this runtime: '
+                        + (e.message || 'unreachable') + ' — check the runtime.');
+                    if (window.DCodeApp && window.DCodeApp.providerProblem) {
+                        window.DCodeApp.providerProblem(runtimeSelect.value,
+                            e.message || 'no response');
+                    }
                 });
         }
 

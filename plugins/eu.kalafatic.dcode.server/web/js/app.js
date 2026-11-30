@@ -38,6 +38,7 @@ window.DCodeApp = (function () {
         wireBottomTabs();
         wireConsoleControls();
         wireChat();
+        initTopbarControls();
         renderView('workspace');
         applyAuth();
         const build = document.getElementById('frontend-build');
@@ -124,7 +125,7 @@ window.DCodeApp = (function () {
                     + ' ' + identity.version);
                 logConsole('info', 'Loading workspaces and runtimes.');
                 renderView(state.view);
-                refreshRuntimeChip();
+                refreshTopbarControls();
                 // Make the chat immediately discoverable: the first time the backend
                 // becomes ready with no tab open, show the Chat tab.
                 if (!state.activeTab) {
@@ -393,7 +394,7 @@ window.DCodeApp = (function () {
         } else if (view === 'activity') {
             renderActivity(content);
         }
-        refreshRuntimeChip();
+        refreshTopbarControls();
     }
 
     /** Opens (or focuses) the prominent Chat tab in the main work area. */
@@ -429,24 +430,116 @@ window.DCodeApp = (function () {
         }
     }
 
-    /** Top-bar indicator of the default runtime (shared state, server-authoritative). */
-    function refreshRuntimeChip() {
-        if (state.connection !== 'READY') {
-            return;
-        }
-        DCodeApi.get('/api/v1/runtimes').then((runtimes) => {
-            const el = document.getElementById('top-runtime');
-            if (!runtimes || !runtimes.length) {
-                el.textContent = 'no runtimes';
+    /** Wires the interactive first-row selectors (workspace / runtime / model). */
+    function initTopbarControls() {
+        const wsSel = document.getElementById('top-workspace');
+        const rtSel = document.getElementById('top-runtime');
+        const mdSel = document.getElementById('top-model');
+        if (!wsSel || !rtSel || !mdSel) { return; }
+        wsSel.onchange = () => {
+            const ws = (state.workspaces || []).find((w) => w.id === wsSel.value);
+            if (ws) { openWorkspace(ws); }
+        };
+        rtSel.onchange = () => {
+            const rt = (state.runtimes || []).find((r) => r.id === rtSel.value);
+            if (rt && rt.status && rt.status.healthy === false) {
+                showProviderProblem(rt.id, rt.status.message || 'runtime reports not running');
+            }
+            loadTopModels(rtSel.value, true);
+        };
+        mdSel.onchange = () => {
+            const runtimeId = rtSel.value;
+            const modelId = mdSel.value;
+            if (!runtimeId || !modelId) { return; }
+            DCodeApi.post('/api/v1/runtimes/' + runtimeId + '/default',
+                { modelId: modelId }).catch(() => {});
+            try {
+                localStorage.setItem('dcode.chat.selection.v1',
+                    JSON.stringify({ runtimeId: runtimeId, modelId: modelId }));
+            } catch (e) { /* storage unavailable */ }
+            logConsole('info', 'Selected model ' + modelId + ' on runtime ' + runtimeId);
+        };
+    }
+
+    /** Populates the first-row selectors from the server-authoritative state. */
+    function refreshTopbarControls() {
+        if (state.connection !== 'READY') { return; }
+        const wsSel = document.getElementById('top-workspace');
+        const rtSel = document.getElementById('top-runtime');
+        if (!wsSel || !rtSel) { return; }
+        DCodeApi.get('/api/v1/workspaces').then((workspaces) => {
+            state.workspaces = workspaces || [];
+            wsSel.innerHTML = '';
+            if (!state.workspaces.length) {
+                wsSel.appendChild(new Option('(no workspaces)', ''));
                 return;
             }
-            const def = runtimes.find((runtime) => runtime.default) || null;
-            const reachable = runtimes.filter((runtime) =>
-                runtime.status && runtime.status.reachable).length;
-            el.textContent = 'runtime: '
-                + (def ? def.name + ' ★' : '(none)')
-                + ' · ' + reachable + '/' + runtimes.length + ' reachable';
+            state.workspaces.forEach((w) => wsSel.appendChild(new Option(w.name, w.id)));
+            const active = state.workspace
+                || state.workspaces.find((w) => w.id === wsSel.value)
+                || state.workspaces[0];
+            wsSel.value = active.id;
         }).catch(() => {});
+        DCodeApi.get('/api/v1/runtimes').then((runtimes) => {
+            state.runtimes = runtimes || [];
+            rtSel.innerHTML = '';
+            if (!state.runtimes.length) {
+                rtSel.appendChild(new Option('(no runtimes)', ''));
+                return;
+            }
+            state.runtimes.forEach((r) => {
+                const dot = r.status && r.status.reachable ? ' \u25CF' : '';
+                rtSel.appendChild(new Option(r.name + dot, r.id));
+            });
+            const def = state.runtimes.find((r) => r.default) || state.runtimes[0];
+            rtSel.value = def.id;
+            loadTopModels(def.id, true);
+        }).catch(() => {});
+    }
+
+    /** Loads the model list for one runtime into the first-row model selector. */
+    function loadTopModels(runtimeId, autoSelect) {
+        const mdSel = document.getElementById('top-model');
+        const status = document.getElementById('top-runtime-status');
+        if (!mdSel) { return; }
+        mdSel.innerHTML = '';
+        if (!runtimeId) { return; }
+        if (status) { status.textContent = '…'; status.className = 'top-status'; }
+        return DCodeApi.get('/api/v1/runtimes/' + runtimeId + '/models').then((models) => {
+            const list = (models || []).filter((m) => m.available !== false);
+            list.forEach((m) => mdSel.appendChild(new Option(m.id, m.id)));
+            if (!list.length) { mdSel.appendChild(new Option('(no models)', '')); }
+            else if (autoSelect) { mdSel.selectedIndex = 0; }
+            const rt = (state.runtimes || []).find((r) => r.id === runtimeId);
+            const healthy = rt && rt.status ? rt.status.healthy !== false : true;
+            if (status) {
+                if (healthy) {
+                    status.textContent = list.length + ' model(s)';
+                    status.className = 'top-status ok';
+                } else {
+                    status.textContent = 'not running';
+                    status.className = 'top-status warn';
+                    status.title = (rt && rt.status && rt.status.message) || 'runtime reports not running';
+                }
+            }
+        }).catch((e) => {
+            mdSel.appendChild(new Option('(models unavailable)', ''));
+            if (status) { status.textContent = 'unreachable'; status.className = 'top-status err'; }
+            logConsole('error', 'Model discovery failed for runtime ' + runtimeId
+                + ': ' + (e.message || e));
+            showProviderProblem(runtimeId, e.message || String(e));
+        });
+    }
+
+    /** Explains why a selected runtime is unusable and offers retry / settings. */
+    function showProviderProblem(runtimeId, message) {
+        const runtime = (state.runtimes || []).find((r) => r.id === runtimeId);
+        openModal('provider-problem', {
+            name: runtime ? runtime.name : runtimeId,
+            endpoint: runtime ? runtime.endpoint : '',
+            message: message || 'no response',
+            runtimeId: runtimeId
+        });
     }
 
     function renderActivity(container) {
@@ -500,14 +593,15 @@ window.DCodeApp = (function () {
 
     function openWorkspace(workspace) {
         state.workspace = workspace;
-        document.getElementById('top-workspace').textContent = 'workspace: ' + workspace.name;
+        const wsSel = document.getElementById('top-workspace');
+        if (wsSel && workspace) { wsSel.value = workspace.id; }
     }
 
     function openSession(session) {
         state.session = session;
         state.activeSession = session;
-        document.getElementById('top-session').textContent = 'session: '
-            + (session.title || session.id);
+        const sb = document.getElementById('sb-session');
+        if (sb) { sb.textContent = session.title || session.id; }
         setConnectionStatus('reconnecting', 'connecting to session');
         DCodeSse.connect(session.id, onSessionEvent, setConnectionStatus);
         openTab('session:' + session.id, 'Session — ' + (session.title || session.id),
@@ -779,6 +873,33 @@ window.DCodeApp = (function () {
     }
 
     function buildModal(kind, modal, overlay, payload) {
+        if (kind === 'provider-problem') {
+            modalTitle(modal, 'Runtime not ready', overlay);
+            const body = modalBody(modal);
+            const info = document.createElement('div');
+            info.className = 'provider-problem';
+            info.innerHTML = '<p><strong>' + escapeHtml(payload.name || '')
+                + '</strong>' + (payload.endpoint ? ' &middot; <code>'
+                    + escapeHtml(payload.endpoint) + '</code>' : '') + '</p>'
+                + '<p class="why"><strong>Why:</strong> ' + escapeHtml(payload.message || 'no response')
+                + '</p>'
+                + '<p class="hint">The provider may not be started, may have no model loaded, '
+                + 'or may be unreachable. Start it (for example launch ENR or Ollama and load a '
+                + 'model), then Retry. You can also choose another runtime in the top bar, or '
+                + 'open Settings to review the runtime configuration.</p>';
+            body.appendChild(info);
+            modalActions(modal, [{
+                label: 'Retry', primary: true,
+                action: () => { overlay.remove(); loadTopModels(payload.runtimeId, true); }
+            }, {
+                label: 'Open Settings',
+                action: () => { overlay.remove(); window.location.href = 'settings.html'; }
+            }, {
+                label: 'Close',
+                action: () => overlay.remove()
+            }]);
+            return;
+        }
         if (kind === 'auth') {
             modalTitle(modal, 'Server token', overlay);
             const body = modalBody(modal);
@@ -1101,11 +1222,12 @@ window.DCodeApp = (function () {
         onToolResult,
         setConnectionStatus,
         recheckConnection,
+        providerProblem: showProviderProblem,
         renderRuntimesNow: () => {
             if (state.view === 'runtimes') {
                 DCodeRuntimes.renderRuntimes(document.getElementById('left-content'));
             }
-            refreshRuntimeChip();
+            refreshTopbarControls();
         },
         get connectionState() { return state.connection; },
         get activeSession() { return state.activeSession; },

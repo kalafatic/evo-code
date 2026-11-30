@@ -35,6 +35,28 @@ class FrontendDeliveryTest {
 
     private static final String BUILD = "web-20261127-r7";
 
+    @Test
+    void firstRowSelectorsAndProviderPopupAreDelivered() throws Exception {
+        var bundle = FrameworkUtil.getBundle(DCodeApi.class);
+        assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
+        String index = readBundle(bundle, "web/index.html");
+        assertTrue(index.contains("id=\"top-workspace\""), "index must expose a workspace selector");
+        assertTrue(index.contains("id=\"top-runtime\""), "index must expose a runtime selector");
+        assertTrue(index.contains("id=\"top-model\""), "index must expose a model selector");
+        String app = readBundle(bundle, "web/js/app.js");
+        assertTrue(app.contains("provider-problem"), "app must support the provider-problem modal");
+        assertTrue(app.contains("showProviderProblem"), "app must expose the provider popup");
+        String chat = readBundle(bundle, "web/js/chat.js");
+        assertTrue(chat.contains("providerProblem"), "chat must surface provider problems");
+    }
+
+    private static String readBundle(org.osgi.framework.Bundle bundle, String file)
+            throws Exception {
+        try (InputStream in = bundle.getEntry(file).openStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
     private Path sourceRoot() {
         Path module = Path.of("").toAbsolutePath();
         for (Path candidate : List.of(
