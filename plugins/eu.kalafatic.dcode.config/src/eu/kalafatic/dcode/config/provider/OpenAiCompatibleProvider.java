@@ -212,7 +212,16 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
         for (ChatMessage message : request.messages()) {
             ObjectNode entry = messages.addObject();
             entry.put("role", message.role().name().toLowerCase());
-            entry.put("content", message.content());
+            if (message.hasImages()) {
+                ArrayNode content = entry.putArray("content");
+                content.addObject().put("type", "text").put("text", message.content());
+                for (String image : message.images()) {
+                    content.addObject().put("type", "image_url")
+                            .putObject("image_url").put("url", image);
+                }
+            } else {
+                entry.put("content", message.content());
+            }
         }
         if (request.temperature() > 0) {
             body.put("temperature", request.temperature());

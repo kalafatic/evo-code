@@ -282,6 +282,10 @@ public final class OllamaProvider implements RuntimeAdapter {
             ObjectNode entry = messages.addObject();
             entry.put("role", message.role().name().toLowerCase());
             entry.put("content", message.content());
+            if (message.hasImages()) {
+                ArrayNode images = entry.putArray("images");
+                message.images().forEach(images::add);
+            }
         }
         return body;
     }

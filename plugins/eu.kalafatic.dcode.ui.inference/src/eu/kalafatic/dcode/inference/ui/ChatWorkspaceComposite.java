@@ -1,11 +1,14 @@
 package eu.kalafatic.dcode.inference.ui;
 
 import eu.kalafatic.dcode.inference.ui.model.MessageKind;
+import eu.kalafatic.dcode.inference.ui.model.AnchoredComment;
+import eu.kalafatic.dcode.inference.ui.model.QuoteSelection;
 import eu.kalafatic.dcode.inference.ui.model.SearchResult;
 import eu.kalafatic.dcode.inference.ui.model.SelectOption;
 import eu.kalafatic.dcode.inference.ui.model.SelectorSpec;
 import eu.kalafatic.dcode.inference.ui.model.SessionInfo;
 import eu.kalafatic.dcode.inference.ui.model.StatusKind;
+import org.eclipse.jface.dialogs.InputDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.SashForm;
 import org.eclipse.swt.graphics.Color;
@@ -16,6 +19,7 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The complete inference workspace: configuration toolbar, conversation with streaming
@@ -112,6 +116,38 @@ public final class ChatWorkspaceComposite implements ChatWorkspaceUi {
 
         this.conversation = new ConversationPanel(main, markdown);
         conversation.control().setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+        conversation.setSelectionListener(new ConversationPanel.SelectionListener() {
+            @Override
+            public void onQuote(String messageId, String sourceType, String selectedText,
+                                int startOffset, int endOffset, String contextBefore,
+                                String contextAfter) {
+                composer.addQuote(new QuoteSelection("q-" + UUID.randomUUID(),
+                        selectedText, sourceType, messageId, startOffset, endOffset,
+                        contextBefore, contextAfter, composer.nextOrder()));
+                updateStatus("Quote added \u2014 submit it with your next prompt");
+            }
+
+            @Override
+            public void onComment(String messageId, String sourceType, String selectedText,
+                                  int startOffset, int endOffset, String contextBefore,
+                                  String contextAfter) {
+                InputDialog dialog = new InputDialog(parent.getShell(), "Comment",
+                        "Comment on the selected text:\n\n"
+                                + shorten(selectedText, 300), "", value -> {
+                                    if (value == null || value.isBlank()) {
+                                        return "Enter a comment or cancel";
+                                    }
+                                    return null;
+                                });
+                if (dialog.open() != org.eclipse.jface.window.Window.OK) {
+                    return;
+                }
+                composer.addComment(new AnchoredComment("c-" + UUID.randomUUID(),
+                        dialog.getValue().strip(), "", messageId, selectedText,
+                        composer.nextOrder()));
+                updateStatus("Comment added \u2014 submit it with your next prompt");
+            }
+        });
 
         this.search = new SearchPanel(main, backend::runSearch);
 
@@ -124,6 +160,13 @@ public final class ChatWorkspaceComposite implements ChatWorkspaceUi {
             @Override
             public void onSendTask(String text, List<String> attachmentPaths) {
                 backend.runTask(text, attachmentPaths);
+            }
+
+            @Override
+            public void onSendStructured(String text, List<QuoteSelection> quotes,
+                                         List<AnchoredComment> comments,
+                                         List<String> attachmentPaths, boolean task) {
+                backend.sendStructured(text, quotes, comments, attachmentPaths, task);
             }
 
             @Override
@@ -214,6 +257,17 @@ public final class ChatWorkspaceComposite implements ChatWorkspaceUi {
     }
 
     @Override
+    public void addMessage(MessageKind kind, String author, String content,
+                           String messageId) {
+        UiThread.async(() -> conversation.addMessage(kind, author, content, messageId));
+    }
+
+    @Override
+    public void restorePendingInput() {
+        UiThread.async(composer::restoreLast);
+    }
+
+    @Override
     public String addStreamingMessage(MessageKind kind, String author) {
         if (Display.getCurrent() != null) {
             return conversation.addStreamingMessage(kind, author);
@@ -231,6 +285,16 @@ public final class ChatWorkspaceComposite implements ChatWorkspaceUi {
     @Override
     public void finishStreaming(String entryId, String content) {
         UiThread.async(() -> conversation.finishStreaming(entryId, content));
+    }
+
+    @Override
+    public void finishStreaming(String entryId, String content, String messageId) {
+        UiThread.async(() -> conversation.finishStreaming(entryId, content, messageId));
+    }
+
+    @Override
+    public void remapSourceIds(java.util.Map<String, String> mapping) {
+        UiThread.async(() -> composer.remapSourceIds(mapping));
     }
 
     @Override
@@ -271,6 +335,16 @@ public final class ChatWorkspaceComposite implements ChatWorkspaceUi {
     private void syncSearchVisibility() {
         String selected = toolbar.selectedOption(SEARCH_SELECTOR);
         search.setVisiblePanel(selected != null && !SEARCH_DISABLED.equals(selected));
+    }
+
+    private void updateStatus(String text) {
+        setStatus(text, StatusKind.INFO);
+    }
+
+    private static String shorten(String text, int max) {
+        String singleLine = text == null ? "" : text.replace('\n', ' ');
+        return singleLine.length() <= max ? singleLine
+                : singleLine.substring(0, max) + "\u2026";
     }
 
     /** Disposes presentation resources. */

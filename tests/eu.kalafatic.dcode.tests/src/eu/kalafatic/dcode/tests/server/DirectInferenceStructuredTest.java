@@ -1,0 +1,193 @@
+package eu.kalafatic.dcode.tests.server;
+
+import eu.kalafatic.dcode.config.model.ModelDefinition;
+import eu.kalafatic.dcode.config.provider.ChatRequest;
+import eu.kalafatic.dcode.config.provider.ChatResponse;
+import eu.kalafatic.dcode.config.provider.ConnectionTestResult;
+import eu.kalafatic.dcode.config.runtime.DefaultRuntimeRegistry;
+import eu.kalafatic.dcode.config.runtime.RuntimeAdapter;
+import eu.kalafatic.dcode.config.runtime.RuntimeRegistration;
+import eu.kalafatic.dcode.config.runtime.RuntimeType;
+import eu.kalafatic.dcode.core.config.CoreConfiguration;
+import eu.kalafatic.dcode.core.config.InMemoryConfigurationService;
+import eu.kalafatic.dcode.core.event.InMemoryEventBus;
+import eu.kalafatic.dcode.core.lifecycle.DefaultDCodeLifecycle;
+import eu.kalafatic.dcode.core.model.MessageRole;
+import eu.kalafatic.dcode.core.model.RepositoryAccessPolicy;
+import eu.kalafatic.dcode.core.model.RepositoryRef;
+import eu.kalafatic.dcode.core.model.SessionState;
+import eu.kalafatic.dcode.core.model.WorkspaceMode;
+import eu.kalafatic.dcode.core.service.SessionService;
+import eu.kalafatic.dcode.harness.context.StructuredInputJson;
+import eu.kalafatic.dcode.harness.session.InMemorySessionService;
+import eu.kalafatic.dcode.harness.tool.DefaultToolRegistry;
+import eu.kalafatic.dcode.repositories.service.InMemoryWorkspaceService;
+import eu.kalafatic.dcode.server.DCodeApi;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Direct inference (the chat tab) accepts the structured contract, delivers the
+ * canonical context to the actual runtime adapter, and persists both turns when the
+ * request is bound to a session.
+ */
+class DirectInferenceStructuredTest {
+
+    @TempDir
+    Path temp;
+
+    private InMemorySessionService sessions;
+    private InMemoryWorkspaceService workspaces;
+    private DCodeApi api;
+    private CapturingRuntime runtime;
+    private String sessionId;
+
+    @BeforeEach
+    void setUp() {
+        InMemoryEventBus bus = new InMemoryEventBus(null, t -> {});
+        workspaces = new InMemoryWorkspaceService(bus);
+        var workspace = workspaces.createWorkspace("chat", WorkspaceMode.LOCAL,
+                temp.resolve("ws").toString());
+        workspaces.addRepository(workspace.id(), new RepositoryRef("r1", "repo",
+                temp.resolve("repo").toString(), null, "master",
+                RepositoryAccessPolicy.READ_WRITE, Instant.now()));
+        sessions = new InMemorySessionService(bus, workspaces);
+
+        DefaultRuntimeRegistry runtimes = new DefaultRuntimeRegistry();
+        runtime = new CapturingRuntime();
+        runtimes.register(RuntimeRegistration.of("fake", "Fake", RuntimeType.OLLAMA,
+                "http://fake.local"), runtime);
+        runtimes.setDefault("fake", "fake-model");
+
+        CoreConfiguration configuration = CoreConfiguration.defaults(temp.resolve("home"));
+        api = new DCodeApi(() -> sessions, () -> workspaces,
+                () -> new eu.kalafatic.dcode.harness.change.InMemoryReviewService(),
+                runtimes, runtimes, new DefaultToolRegistry(), null,
+                new DefaultDCodeLifecycle(),
+                new InMemoryConfigurationService(configuration), bus);
+        sessionId = sessions.createSession(new SessionService.CreateSessionRequest(
+                "chat", workspace.id(), "fake", "fake-model", null, null)).getId();
+    }
+
+    @Test
+    void structuredDirectChatReachesProviderAndPersistsBothTurns() throws Exception {
+        String body = """
+                {"runtimeId":"fake","model":"fake-model","sessionId":"%s",
+                 "messages":[],
+                 "text":"Review the implementation",
+                 "quotes":[{"id":"q1","text":"quoted evidence","sourceType":"assistant",
+                   "sourceMessageId":"m1","startOffset":1,"endOffset":16}],
+                 "comments":[{"id":"c1","text":"explain this","quoteId":"q1",
+                   "sourceMessageId":"m1","selectedText":"quoted evidence"}]}
+                """.formatted(sessionId);
+
+        String sse = readStream(api.openInferenceStream(body));
+
+        String modelFacing = runtime.lastRequest.messages().stream()
+                .map(message -> message.content())
+                .reduce("", (a, b) -> a + "\n" + b);
+        assertTrue(modelFacing.contains("USER REQUEST:"));
+        assertTrue(modelFacing.contains("Review the implementation"));
+        assertTrue(modelFacing.contains("QUOTED CONTEXT (1):"));
+        assertTrue(modelFacing.contains("Quote ID: q1"));
+        assertTrue(modelFacing.contains("USER COMMENTS (1):"));
+        assertTrue(modelFacing.contains("Comment ID: c1 (on quote q1)"));
+        assertTrue(sse.contains("event: done"), sse);
+        assertTrue(sse.contains("\"messageId\""),
+                "the done frame must echo the durable assistant message id");
+
+        var messages = sessions.listMessages(sessionId);
+        var user = messages.stream().filter(message -> message.role() == MessageRole.USER)
+                .findFirst().orElseThrow();
+        assertTrue(user.hasMetadata());
+        var persisted = StructuredInputJson.parseMetadata(user.metadataJson());
+        assertEquals("q1", persisted.quotes().get(0).id());
+        assertEquals("c1", persisted.comments().get(0).id());
+        assertEquals("Review the implementation", persisted.text());
+        var assistant = messages.stream()
+                .filter(message -> message.role() == MessageRole.ASSISTANT)
+                .findFirst().orElseThrow();
+        assertEquals("fake answer", assistant.content());
+    }
+
+    @Test
+    void plainDirectChatStillPersistsWithoutStructuredMetadata() throws Exception {
+        String body = """
+                {"runtimeId":"fake","model":"fake-model","sessionId":"%s",
+                 "messages":[],"text":"hello"}
+                """.formatted(sessionId);
+        readStream(api.openInferenceStream(body));
+
+        var user = sessions.listMessages(sessionId).stream()
+                .filter(message -> message.role() == MessageRole.USER)
+                .findFirst().orElseThrow();
+        assertEquals("hello", user.content());
+        assertEquals("", user.metadataJson());
+        assertFalse(user.hasMetadata());
+        assertTrue(runtime.lastRequest.messages().stream()
+                .anyMatch(message -> message.content().contains("hello")));
+    }
+
+    private static String readStream(InputStream stream) throws Exception {
+        try (stream) {
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /** Runtime adapter capturing the exact model-facing request. */
+    private static final class CapturingRuntime implements RuntimeAdapter {
+        private volatile ChatRequest lastRequest;
+
+        @Override
+        public String id() {
+            return "fake";
+        }
+
+        @Override
+        public RuntimeType type() {
+            return RuntimeType.OLLAMA;
+        }
+
+        @Override
+        public String endpoint() {
+            return "http://fake.local";
+        }
+
+        @Override
+        public String displayName() {
+            return "Fake runtime";
+        }
+
+        @Override
+        public boolean isLocal() {
+            return true;
+        }
+
+        @Override
+        public List<ModelDefinition> listModels() {
+            return List.of(new ModelDefinition("fake-model", "Fake", "fake", 4096, true));
+        }
+
+        @Override
+        public ConnectionTestResult testConnection() {
+            return ConnectionTestResult.ok("fake runtime");
+        }
+
+        @Override
+        public ChatResponse complete(ChatRequest request) {
+            this.lastRequest = request;
+            return new ChatResponse("fake answer", "stop", 1, 1);
+        }
+    }
+}

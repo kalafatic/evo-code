@@ -17,6 +17,8 @@ import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.MenuItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +42,18 @@ public final class ConversationPanel {
     private final List<Entry> entries = new ArrayList<>();
     private Entry streaming;
     private int counter;
+    private SelectionListener selectionListener;
+
+    /** Receives quote/comment requests for an exact selection in a message. */
+    public interface SelectionListener {
+        void onQuote(String messageId, String sourceType, String selectedText,
+                     int startOffset, int endOffset, String contextBefore,
+                     String contextAfter);
+
+        void onComment(String messageId, String sourceType, String selectedText,
+                       int startOffset, int endOffset, String contextBefore,
+                       String contextAfter);
+    }
 
     private final Color userColor;
     private final Color assistantColor;
@@ -95,7 +109,13 @@ public final class ConversationPanel {
     }
 
     public void addMessage(MessageKind kind, String author, String content) {
-        Entry entry = createEntry(kind, author, false);
+        addMessage(kind, author, content, null);
+    }
+
+    /** Appends one message with a durable id (used for source references). */
+    public void addMessage(MessageKind kind, String author, String content,
+                           String messageId) {
+        Entry entry = createEntry(kind, author, false, messageId);
         entry.setContent(content);
         maybeAutoscroll();
     }
@@ -105,10 +125,15 @@ public final class ConversationPanel {
             streaming.finished = true;
             streaming = null;
         }
-        Entry entry = createEntry(kind, author, true);
+        Entry entry = createEntry(kind, author, true, null);
         streaming = entry;
         maybeAutoscroll();
         return entry.id;
+    }
+
+    /** Installs the quote/comment selection actions for rendered messages. */
+    public void setSelectionListener(SelectionListener listener) {
+        this.selectionListener = listener;
     }
 
     public void appendToStreaming(String entryId, String delta) {
@@ -121,9 +146,17 @@ public final class ConversationPanel {
     }
 
     public void finishStreaming(String entryId, String content) {
+        finishStreaming(entryId, content, null);
+    }
+
+    /** Finishes a streaming entry and, when available, pins its durable message id. */
+    public void finishStreaming(String entryId, String content, String messageId) {
         Entry entry = find(entryId);
         if (entry == null) {
             return;
+        }
+        if (messageId != null && !messageId.isBlank()) {
+            entry.messageId = messageId;
         }
         entry.setContent(content == null ? entry.raw.toString() : content);
         entry.finished = true;
@@ -158,7 +191,7 @@ public final class ConversationPanel {
 
     /** Compact single-line status entry. */
     public void addStatusEntry(String text, StatusKind kind) {
-        Entry entry = createEntry(MessageKind.STATUS, null, false);
+        Entry entry = createEntry(MessageKind.STATUS, null, false, null);
         entry.setStatusText(text, kind);
         maybeAutoscroll();
     }
@@ -174,8 +207,10 @@ public final class ConversationPanel {
         return null;
     }
 
-    private Entry createEntry(MessageKind kind, String author, boolean streamingEntry) {
-        Entry entry = new Entry("e" + (counter++), kind, author);
+    private Entry createEntry(MessageKind kind, String author, boolean streamingEntry,
+                              String messageId) {
+        Entry entry = new Entry("e" + (counter++), kind, author,
+                messageId == null || messageId.isBlank() ? "e" + counter : messageId);
         entry.row = new Composite(content, SWT.NONE);
         GridLayout rowLayout = new GridLayout(1, false);
         rowLayout.marginHeight = 0;
@@ -241,9 +276,53 @@ public final class ConversationPanel {
             if (streamingEntry) {
                 entry.text.setForeground(chipColor(kind));
             }
+            installSelectionMenu(entry);
         }
         entries.add(entry);
         return entry;
+    }
+
+    /**
+     * Adds Quote/Comment actions to a message's context menu. Actions are enabled only
+     * for a non-empty selection; ordinary selection/copy behavior is untouched.
+     */
+    private void installSelectionMenu(Entry entry) {
+        Menu menu = new Menu(entry.text);
+        MenuItem quote = new MenuItem(menu, SWT.PUSH);
+        quote.setText("Quote selection");
+        MenuItem comment = new MenuItem(menu, SWT.PUSH);
+        comment.setText("Comment on selection");
+        menu.addListener(SWT.Show, event -> {
+            boolean selected = entry.text.getSelectionCount() > 0;
+            quote.setEnabled(selected);
+            comment.setEnabled(selected);
+        });
+        quote.addListener(SWT.Selection, event -> fireSelection(entry, true));
+        comment.addListener(SWT.Selection, event -> fireSelection(entry, false));
+        entry.text.setMenu(menu);
+    }
+
+    private void fireSelection(Entry entry, boolean quote) {
+        if (selectionListener == null) {
+            return;
+        }
+        String selected = entry.text.getSelectionText();
+        if (selected == null || selected.isBlank()) {
+            return;
+        }
+        String raw = entry.raw.toString();
+        String trimmed = selected.strip();
+        int start = raw.indexOf(trimmed);
+        int end = start >= 0 ? start + trimmed.length() : -1;
+        String before = start >= 0 ? raw.substring(Math.max(0, start - 80), start) : "";
+        String after = end >= 0 ? raw.substring(end, Math.min(raw.length(), end + 80)) : "";
+        if (quote) {
+            selectionListener.onQuote(entry.messageId, entry.kind.name(), selected,
+                    start, end, before, after);
+        } else {
+            selectionListener.onComment(entry.messageId, entry.kind.name(), selected,
+                    start, end, before, after);
+        }
     }
 
     private String chipText(MessageKind kind) {
@@ -340,16 +419,18 @@ public final class ConversationPanel {
         final String id;
         final MessageKind kind;
         final String author;
+        String messageId;
         Composite row;
         StyledText text;
         Label label;
         final StringBuilder raw = new StringBuilder();
         boolean finished;
 
-        Entry(String id, MessageKind kind, String author) {
+        Entry(String id, MessageKind kind, String author, String messageId) {
             this.id = id;
             this.kind = kind;
             this.author = author;
+            this.messageId = messageId == null ? id : messageId;
         }
 
         void setContent(String content) {

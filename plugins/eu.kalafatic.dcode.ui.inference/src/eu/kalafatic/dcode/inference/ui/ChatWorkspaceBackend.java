@@ -1,5 +1,8 @@
 package eu.kalafatic.dcode.inference.ui;
 
+import eu.kalafatic.dcode.inference.ui.model.AnchoredComment;
+import eu.kalafatic.dcode.inference.ui.model.QuoteSelection;
+
 import java.util.List;
 
 /**
@@ -23,6 +26,34 @@ public interface ChatWorkspaceBackend {
 
     /** Sends the prompt (plus optional local file attachments) for execution. */
     void sendMessage(String text, List<String> attachmentPaths);
+
+    /**
+     * Sends one structured user turn: prompt text, quoted selections, anchored comments
+     * and attachment paths in a single logical submission. Products that have not yet
+     * adopted the structured contract keep the default implementation, which preserves
+     * the legacy prompt path and renders the context explicitly (never silently
+     * discarding it).
+     */
+    default void sendStructured(String text, List<QuoteSelection> quotes,
+                                List<AnchoredComment> comments,
+                                List<String> attachmentPaths) {
+        sendStructured(text, quotes, comments, attachmentPaths, false);
+    }
+
+    /**
+     * Sends one structured user turn, optionally as a coding task. The default keeps the
+     * legacy behavior and renders the context explicitly.
+     */
+    default void sendStructured(String text, List<QuoteSelection> quotes,
+                                List<AnchoredComment> comments,
+                                List<String> attachmentPaths, boolean task) {
+        String prompt = StructuredPrompt.render(text, quotes, comments);
+        if (task) {
+            runTask(prompt, attachmentPaths);
+        } else {
+            sendMessage(prompt, attachmentPaths);
+        }
+    }
 
     /** Stops the current generation/execution. Idempotent. */
     void stopGeneration();

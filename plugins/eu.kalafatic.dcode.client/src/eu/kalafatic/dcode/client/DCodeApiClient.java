@@ -252,6 +252,84 @@ public final class DCodeApiClient {
         return post("/api/v1/sessions/" + sessionId + "/cancel", mapper.createObjectNode());
     }
 
+    /** Uploads one attachment; returns the durable attachment metadata. */
+    public CompletableFuture<JsonNode> uploadAttachment(String sessionId, String filename,
+                                                        String mimeType, byte[] content) {
+        ObjectNode body = mapper.createObjectNode();
+        if (sessionId != null && !sessionId.isBlank()) {
+            body.put("sessionId", sessionId);
+        }
+        body.put("filename", filename);
+        if (mimeType != null && !mimeType.isBlank()) {
+            body.put("mimeType", mimeType);
+        }
+        body.put("contentBase64", java.util.Base64.getEncoder().encodeToString(content));
+        return post("/api/v1/attachments", body);
+    }
+
+    /**
+     * Submits one structured user turn (text, quotes, comments and attachment ids) as a
+     * single task. The backend assembles the canonical context and persists the
+     * structure with the conversation.
+     */
+    public CompletableFuture<JsonNode> startStructuredTask(String sessionId, String text,
+                                                           java.util.List<eu.kalafatic.dcode.core.model.ContextQuote> quotes,
+                                                           java.util.List<eu.kalafatic.dcode.core.model.ContextComment> comments,
+                                                           java.util.List<String> attachmentIds,
+                                                           String providerId, String modelId,
+                                                           String agentId, String profileId) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("text", text == null ? "" : text);
+        if (quotes != null) {
+            ArrayNode array = body.putArray("quotes");
+            for (var quote : quotes) {
+                ObjectNode node = array.addObject();
+                node.put("id", quote.id());
+                node.put("text", quote.text());
+                node.put("sourceType", quote.sourceType());
+                node.put("sourceMessageId", quote.sourceMessageId());
+                node.put("startOffset", quote.startOffset());
+                node.put("endOffset", quote.endOffset());
+                node.put("contextBefore", quote.contextBefore());
+                node.put("contextAfter", quote.contextAfter());
+                node.put("order", quote.order());
+            }
+        }
+        if (comments != null) {
+            ArrayNode array = body.putArray("comments");
+            for (var comment : comments) {
+                ObjectNode node = array.addObject();
+                node.put("id", comment.id());
+                node.put("text", comment.text());
+                node.put("quoteId", comment.quoteId());
+                node.put("sourceMessageId", comment.sourceMessageId());
+                node.put("selectedText", comment.selectedText());
+                node.put("order", comment.order());
+            }
+        }
+        if (attachmentIds != null) {
+            ArrayNode array = body.putArray("attachments");
+            for (String id : attachmentIds) {
+                if (id != null && !id.isBlank()) {
+                    array.addObject().put("id", id);
+                }
+            }
+        }
+        if (providerId != null && !providerId.isBlank()) {
+            body.put("providerId", providerId);
+        }
+        if (modelId != null && !modelId.isBlank()) {
+            body.put("modelId", modelId);
+        }
+        if (agentId != null && !agentId.isBlank()) {
+            body.put("agentId", agentId);
+        }
+        if (profileId != null && !profileId.isBlank()) {
+            body.put("profileId", profileId);
+        }
+        return post("/api/v1/sessions/" + sessionId + "/start", body);
+    }
+
     public CompletableFuture<JsonNode> messages(String sessionId) {
         return get("/api/v1/sessions/" + sessionId + "/messages");
     }

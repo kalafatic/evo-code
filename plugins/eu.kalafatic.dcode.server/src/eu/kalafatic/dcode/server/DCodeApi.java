@@ -16,26 +16,35 @@ import eu.kalafatic.dcode.config.runtime.RuntimeInfo;
 import eu.kalafatic.dcode.config.runtime.RuntimeRegistration;
 import eu.kalafatic.dcode.config.runtime.RuntimeRegistry;
 import eu.kalafatic.dcode.config.runtime.RuntimeType;
+import eu.kalafatic.dcode.config.runtime.StreamResult;
 import eu.kalafatic.dcode.core.config.ConfigurationService;
 import eu.kalafatic.dcode.core.event.DCodeEvent;
 import eu.kalafatic.dcode.core.event.EventBus;
 import eu.kalafatic.dcode.core.lifecycle.DCodeLifecycle;
 import eu.kalafatic.dcode.core.model.AgentRole;
+import eu.kalafatic.dcode.core.model.ContentAttachment;
 import eu.kalafatic.dcode.core.model.MessageRole;
 import eu.kalafatic.dcode.core.model.RepositoryAccessPolicy;
 import eu.kalafatic.dcode.core.model.RepositoryRef;
+import eu.kalafatic.dcode.core.model.StructuredInput;
+import eu.kalafatic.dcode.core.model.StructuredInputAssembler;
 import eu.kalafatic.dcode.core.model.WorkspaceMode;
+import eu.kalafatic.dcode.core.service.AttachmentService;
 import eu.kalafatic.dcode.core.service.ReviewService;
 import eu.kalafatic.dcode.core.service.SessionService;
 import eu.kalafatic.dcode.core.service.WorkspaceService;
+import eu.kalafatic.dcode.harness.context.StructuredInputJson;
 import eu.kalafatic.dcode.harness.execution.SessionExecutor;
 import eu.kalafatic.dcode.harness.tool.ToolRegistry;
 import fi.iki.elonen.NanoHTTPD;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -50,7 +59,7 @@ public final class DCodeApi {
 
     /** Frontend revision the web UI reports; must match web/js/api.js
      *  DCODE_FRONTEND_BUILD (asserted by FrontendDeliveryTest). */
-    public static final String FRONTEND_VERSION = "web-20261127-r7";
+    public static final String FRONTEND_VERSION = "web-20261130-r1";
 
     private final Supplier<SessionService> sessionSupplier;
     private final Supplier<WorkspaceService> workspaceSupplier;
@@ -92,6 +101,7 @@ public final class DCodeApi {
             () -> null;
     private java.util.function.Supplier<eu.kalafatic.dcode.core.service.CandidateService> candidateSupplier =
             () -> null;
+    private java.util.function.Supplier<AttachmentService> attachmentSupplier = () -> null;
     private ControlRoomService controlRoom;
     private volatile int httpPortActual;
     private volatile String httpPortBindAddress = "";
@@ -319,6 +329,11 @@ public final class DCodeApi {
         this.candidateSupplier = supplier == null ? () -> null : supplier;
     }
 
+    /** Injects the durable attachment authority (structured inference input). */
+    public void setAttachmentSupplier(Supplier<AttachmentService> supplier) {
+        this.attachmentSupplier = supplier == null ? () -> null : supplier;
+    }
+
     /** Injects the read-only Control Room observability service. */
     public void setControlRoom(ControlRoomService controlRoom) {
         this.controlRoom = controlRoom;
@@ -362,6 +377,9 @@ public final class DCodeApi {
             }
             if (parts.length >= 2 && parts[1].equals("sessions")) {
                 return payload(handleSessions(method, parts, session));
+            }
+            if (parts.length >= 2 && parts[1].equals("attachments")) {
+                return payload(handleAttachments(method, parts, session));
             }
             if (parts.length >= 2 && parts[1].equals("profiles")) {
                 return payload(handleProfiles(method, parts, session));
@@ -594,16 +612,31 @@ public final class DCodeApi {
                 throw new IllegalStateException("Execution engine is not available");
             }
             JsonNode body = parseBody(session);
-            String task = body.path("task").asText(null);
-            if (task == null || task.isBlank()) {
-                throw new IllegalArgumentException("Field 'task' is required");
-            }
             String providerId = body.path("providerId").asText(null);
             String modelId = body.path("modelId").asText(null);
             eu.kalafatic.dcode.core.model.Session target = requireSession(sessions, parts[2]);
             bindAgentIfChanged(target, body.path("agentId").asText(null));
             bindProfileIfChanged(target, body.path("profileId").asText(null));
-            sessionExecutor.submit(parts[2], task, providerId, modelId);
+            if (hasContextFields(body)) {
+                StructuredInput input = StructuredInputJson.parse(body.toString());
+                StructuredInput resolved = new StructuredInput(input.text(),
+                        resolveAttachments(input.attachments(), parts[2]),
+                        input.quotes(), input.comments());
+                if (resolved.isEmpty()) {
+                    throw new IllegalArgumentException("The submission is empty: enter a "
+                            + "prompt or add a quote, comment or attachment");
+                }
+                sessionExecutor.submit(parts[2], resolved, providerId, modelId);
+            } else {
+                String task = body.path("task").asText(null);
+                if (task == null || task.isBlank()) {
+                    task = body.path("text").asText(null);
+                }
+                if (task == null || task.isBlank()) {
+                    throw new IllegalArgumentException("Field 'task' or 'text' is required");
+                }
+                sessionExecutor.submit(parts[2], task, providerId, modelId);
+            }
             return ok(statusNode("accepted", "Execution submitted"));
         }
         if (parts.length == 4 && parts[3].equals("cancel") && method.equals("POST")) {
@@ -629,6 +662,13 @@ public final class DCodeApi {
                 node.put("content", message.content());
                 node.put("sequence", message.sequence());
                 node.put("timestamp", message.timestamp().toString());
+                if (message.hasMetadata()) {
+                    try {
+                        node.set("metadata", mapper.readTree(message.metadataJson()));
+                    } catch (IOException e) {
+                        node.put("metadata", message.metadataJson());
+                    }
+                }
             }
             return ok(array);
         }
@@ -708,9 +748,169 @@ public final class DCodeApi {
         throw new NotFoundException("Unknown route segment");
     }
 
+    // ---- attachments ----
+
+    /**
+     * Attachment upload/read/delete. Uploads are JSON ({@code filename},
+     * {@code mimeType}, {@code contentBase64}, optional {@code sessionId}); the browser
+     * validates size before reading, so arbitrary large files are never loaded.
+     */
+    private String handleAttachments(String method, String[] parts,
+                                     NanoHTTPD.IHTTPSession session) throws IOException {
+        AttachmentService attachments = requireAttachments();
+        if (parts.length == 2 && method.equals("POST")) {
+            JsonNode body = parseBody(session);
+            String filename = body.path("filename").asText(null);
+            if (filename == null || filename.isBlank()) {
+                throw new IllegalArgumentException("Field 'filename' is required");
+            }
+            String sessionId = body.path("sessionId").asText(null);
+            if (sessionId != null && !sessionId.isBlank()) {
+                requireSession(sessionSupplier.get(), sessionId);
+            } else {
+                sessionId = null;
+            }
+            String encoded = body.path("contentBase64").asText("");
+            int comma = encoded.indexOf(',');
+            if (encoded.startsWith("data:") && comma >= 0) {
+                encoded = encoded.substring(comma + 1);
+            }
+            if (encoded.isBlank()) {
+                throw new IllegalArgumentException("Field 'contentBase64' is required");
+            }
+            if (encoded.length() > (long) AttachmentService.MAX_ATTACHMENT_BYTES * 2) {
+                throw new IllegalArgumentException("Attachment exceeds the "
+                        + (AttachmentService.MAX_ATTACHMENT_BYTES / (1024 * 1024))
+                        + " MiB limit");
+            }
+            byte[] content;
+            try {
+                content = Base64.getDecoder().decode(encoded);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid base64 attachment content");
+            }
+            ContentAttachment stored = attachments.store(sessionId, filename,
+                    body.path("mimeType").asText(null), content);
+            return ok(attachmentNode(stored));
+        }
+        if (parts.length == 3 && (method.equals("GET") || method.equals("DELETE"))) {
+            String id = parts[2];
+            if (method.equals("DELETE")) {
+                attachments.delete(id);
+                ObjectNode node = mapper.createObjectNode();
+                node.put("id", id);
+                node.put("deleted", true);
+                return ok(node);
+            }
+            ContentAttachment attachment = attachments.find(id)
+                    .orElseThrow(() -> new NotFoundException("Unknown attachment: " + id));
+            return ok(attachmentNode(attachment));
+        }
+        throw new NotFoundException("Unknown route segment");
+    }
+
+    /** True when the body carries any contextual element (quotes/comments/attachments). */
+    private static boolean hasContextFields(JsonNode body) {
+        return body != null
+                && ((body.path("quotes").isArray() && body.path("quotes").size() > 0)
+                || (body.path("comments").isArray() && body.path("comments").size() > 0)
+                || (body.path("attachments").isArray()
+                        && body.path("attachments").size() > 0));
+    }
+
+    private AttachmentService requireAttachments() {
+        AttachmentService service = attachmentSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Attachment service is not available");
+        }
+        return service;
+    }
+
+    /**
+     * Resolves stored image attachments to base64 data URLs for providers with image-input
+     * support. Text and non-image attachments are never inlined as images. A size/count
+     * bound keeps arbitrarily large images out of the request.
+     */
+    private List<String> resolveImages(List<ContentAttachment> attachments) {
+        if (attachments == null || attachments.isEmpty()) {
+            return List.of();
+        }
+        List<String> images = new ArrayList<>();
+        int remaining = 8;
+        for (ContentAttachment attachment : attachments) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (!attachment.available() || attachment.mimeType() == null
+                    || !attachment.mimeType().startsWith("image/")
+                    || attachment.storageRef().isBlank()) {
+                continue;
+            }
+            try {
+                byte[] bytes = Files.readAllBytes(Path.of(attachment.storageRef()));
+                if (bytes.length > 8 * 1024 * 1024) {
+                    continue;
+                }
+                images.add("data:" + attachment.mimeType() + ";base64,"
+                        + Base64.getEncoder().encodeToString(bytes));
+                remaining--;
+            } catch (IOException e) {
+                // unreadable image: skip rather than fail the whole turn
+            }
+        }
+        return images;
+    }
+
+    private ObjectNode attachmentNode(ContentAttachment attachment) {
+        ObjectNode node = mapper.createObjectNode();
+        node.put("id", attachment.id());
+        node.put("sessionId", attachment.sessionId());
+        node.put("filename", attachment.filename());
+        node.put("mimeType", attachment.mimeType());
+        node.put("sizeBytes", attachment.sizeBytes());
+        node.put("checksum", attachment.checksum());
+        node.put("status", attachment.status());
+        node.put("error", attachment.error());
+        node.put("hasText", attachment.hasText());
+        if (attachment.hasText()) {
+            String text = attachment.textContent();
+            node.put("textPreview", text.length() > 500
+                    ? text.substring(0, 500) + "…" : text);
+        }
+        node.put("createdAt", attachment.createdAt().toString());
+        return node;
+    }
+
+    /**
+     * Resolves attachment references to durable attachments and enforces ownership. A
+     * missing, failed or foreign attachment is an explicit error — content is never
+     * silently dropped.
+     */
+    private List<ContentAttachment> resolveAttachments(
+            List<ContentAttachment> references, String sessionId) {
+        if (references == null || references.isEmpty()) {
+            return List.of();
+        }
+        AttachmentService service = requireAttachments();
+        List<ContentAttachment> resolved = new ArrayList<>();
+        for (ContentAttachment reference : references) {
+            if (reference.id() == null || reference.id().isBlank()) {
+                throw new IllegalArgumentException("Attachment reference has no id");
+            }
+            ContentAttachment stored = service.findForSession(reference.id(), sessionId)
+                    .orElseThrow(() -> new IllegalArgumentException("Attachment '"
+                            + reference.id() + "' was not found; upload it again"));
+            if (!stored.available()) {
+                throw new IllegalArgumentException("Attachment '" + stored.filename()
+                        + "' is not available: " + stored.error());
+            }
+            resolved.add(stored);
+        }
+        return resolved;
+    }
+
     /** Durable event replay with cursor-based pagination. */
-    private String replayEvents(String sessionId, NanoHTTPD.IHTTPSession session) {
-        var eventLog = eventLogSupplier.get();
+    private String replayEvents(String sessionId, NanoHTTPD.IHTTPSession session) {        var eventLog = eventLogSupplier.get();
         if (eventLog == null) {
             throw new IllegalStateException("Event log is not available");
         }
@@ -1919,12 +2119,106 @@ public final class DCodeApi {
                 throw new IllegalArgumentException("Runtime '" + runtimeId
                         + "' is disabled");
             }
+            String sessionId = parsed.path("sessionId").asText(null);
+            if (sessionId != null && sessionId.isBlank()) {
+                sessionId = null;
+            }
+            boolean[] assistantPersistence = {false};
             ChatRequest request = parseChatRequest(parsed);
-            var started = inferenceStreams.start(runtimeId, request);
+            StructuredInput resolved = null;
+            if (hasContextFields(parsed)) {
+                StructuredInput input = StructuredInputJson.parse(parsed.toString());
+                resolved = new StructuredInput(input.text(),
+                        resolveAttachments(input.attachments(), sessionId),
+                        input.quotes(), input.comments());
+                if (resolved.isEmpty()) {
+                    throw new IllegalArgumentException("The submission is empty: enter a "
+                            + "prompt or add a quote, comment or attachment");
+                }
+                String rendered = StructuredInputAssembler.render(resolved);
+                List<ChatMessage> messages = new ArrayList<>(request.messages());
+                List<String> images = resolveImages(resolved.attachments());
+                // The client sends the conversation history before the new turn. Avoid
+                // duplicating the turn when a client already appended it.
+                boolean alreadyLast = !messages.isEmpty()
+                        && messages.get(messages.size() - 1).content().equals(rendered);
+                if (!alreadyLast) {
+                    messages.add(images.isEmpty()
+                            ? ChatMessage.user(rendered)
+                            : ChatMessage.user(rendered, images));
+                }
+                request = new ChatRequest(request.model(), messages,
+                        request.temperature(), request.maxTokens());
+            } else {
+                String text = parsed.path("text").asText("");
+                if (!text.isBlank()) {
+                    List<ChatMessage> messages = new ArrayList<>(request.messages());
+                    boolean alreadyLast = !messages.isEmpty()
+                            && messages.get(messages.size() - 1).content().equals(text);
+                    if (!alreadyLast) {
+                        messages.add(ChatMessage.user(text));
+                    }
+                    request = new ChatRequest(request.model(), messages,
+                            request.temperature(), request.maxTokens());
+                }
+            }
+            SessionService sessions = sessionId != null ? sessionSupplier.get() : null;
+            if (sessions != null && sessions.getSession(sessionId).isEmpty()) {
+                throw new IllegalArgumentException("Unknown session: " + sessionId);
+            }
+            if (!inferenceStreams.hasCapacity()) {
+                throw new IllegalStateException("Too many active inference streams");
+            }
+            // Persist the user turn before the provider starts: a synchronous adapter may
+            // complete inside start(), and the assistant turn must then be persisted too.
+            if (sessions != null) {
+                String content = resolved != null
+                        ? StructuredInputAssembler.render(resolved)
+                        : lastUserContent(request);
+                String metadata = resolved != null
+                        ? StructuredInputJson.writeString(resolved) : "";
+                sessions.appendMessage(sessionId, MessageRole.USER, content, metadata);
+                assistantPersistence[0] = true;
+            }
+            InferenceStreamHub.StreamLifecycleListener lifecycle =
+                    persistenceListener(sessionId, assistantPersistence);
+            var started = inferenceStreams.start(runtimeId, request, lifecycle);
             return started.stream();
         } catch (IOException e) {
             throw new IllegalArgumentException("Invalid request body: " + e.getMessage());
         }
+    }
+
+    /**
+     * Persists the assistant answer of a direct chat when the request is bound to a
+     * session. The user turn is persisted by {@link #openInferenceStream(String)}; this
+     * listener completes the turn without ever fabricating content on failure.
+     */
+    private InferenceStreamHub.StreamLifecycleListener persistenceListener(String sessionId,
+                                                                          boolean[] enabled) {
+        if (sessionId == null) {
+            return null;
+        }
+        SessionService sessions = sessionSupplier.get();
+        return new InferenceStreamHub.StreamLifecycleListener() {
+            @Override
+            public String onComplete(StreamResult result) {
+                if (!enabled[0]) {
+                    return null;
+                }
+                String content = result.response().content();
+                if (content != null && !content.isBlank()) {
+                    return sessions.appendMessage(sessionId, MessageRole.ASSISTANT, content).id();
+                }
+                return null;
+            }
+
+            @Override
+            public void onError(ProviderException error) {
+                // No assistant content was produced; the user turn remains durable so
+                // the submission is never lost. The error is delivered over SSE.
+            }
+        };
     }
 
     /** Cancels a streamed direct inference generation by request id. */
@@ -1932,8 +2226,18 @@ public final class DCodeApi {
         return inferenceStreams != null && inferenceStreams.cancel(requestId);
     }
 
-    private String resolveRuntimeId(JsonNode body) {
-        String runtimeId = body.path("runtimeId").asText(null);
+    /** Last user message of a plain direct-chat request (persistence for bound chats). */
+    private static String lastUserContent(ChatRequest request) {
+        List<ChatMessage> messages = request.messages();
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (messages.get(i).role() == MessageRole.USER) {
+                return messages.get(i).content();
+            }
+        }
+        return "";
+    }
+
+    private String resolveRuntimeId(JsonNode body) {        String runtimeId = body.path("runtimeId").asText(null);
         if (runtimeId == null || runtimeId.isBlank()) {
             var defaultRuntime = runtimes.defaultRuntime();
             if (defaultRuntime.isEmpty()) {

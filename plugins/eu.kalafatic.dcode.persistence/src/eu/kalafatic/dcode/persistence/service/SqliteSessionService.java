@@ -4,12 +4,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.kalafatic.dcode.core.event.DCodeEventType;
 import eu.kalafatic.dcode.core.event.EventBus;
 import eu.kalafatic.dcode.core.event.StandardEvent;
+import eu.kalafatic.dcode.core.log.DCodeLog;
 import eu.kalafatic.dcode.core.model.AgentRole;
 import eu.kalafatic.dcode.core.model.ChangeSet;
+import eu.kalafatic.dcode.core.model.ContentAttachment;
 import eu.kalafatic.dcode.core.model.Message;
 import eu.kalafatic.dcode.core.model.MessageRole;
 import eu.kalafatic.dcode.core.model.Session;
 import eu.kalafatic.dcode.core.model.SessionState;
+import eu.kalafatic.dcode.core.service.AttachmentService;
 import eu.kalafatic.dcode.core.service.ChangeSetService;
 import eu.kalafatic.dcode.core.service.ExecutionAuditService;
 import eu.kalafatic.dcode.core.service.InvalidStateTransitionException;
@@ -51,6 +54,7 @@ public final class SqliteSessionService implements SessionService {
     private final ExecutionAuditService executionAuditService;
     private final ObjectMapper mapper = new ObjectMapper();
     private final ConcurrentHashMap<String, Object> sessionLocks = new ConcurrentHashMap<>();
+    private AttachmentService attachmentService;
 
     public SqliteSessionService(SqliteDatabaseManager database, EventBus eventBus,
                                 WorkspaceService workspaceService) {
@@ -70,6 +74,11 @@ public final class SqliteSessionService implements SessionService {
         this.verificationService = verificationService;
         this.reviewService = reviewService;
         this.executionAuditService = executionAuditService;
+    }
+
+    /** Injects the attachment authority so session deletion also removes attachments. */
+    public void setAttachmentService(AttachmentService attachmentService) {
+        this.attachmentService = attachmentService;
     }
 
     @Override
@@ -172,6 +181,12 @@ public final class SqliteSessionService implements SessionService {
 
     @Override
     public Message appendMessage(String sessionId, MessageRole role, String content) {
+        return appendMessage(sessionId, role, content, "");
+    }
+
+    @Override
+    public Message appendMessage(String sessionId, MessageRole role, String content,
+                                 String metadataJson) {
         Objects.requireNonNull(role, "role");
         Object lock = sessionLocks.computeIfAbsent(sessionId, k -> new Object());
         synchronized (lock) {
@@ -179,17 +194,18 @@ public final class SqliteSessionService implements SessionService {
                 throw new IllegalArgumentException("Unknown session: " + sessionId);
             }
             Message message = new Message(UUID.randomUUID().toString(), sessionId, role,
-                    content, nextSequence(sessionId), Instant.now());
+                    content, nextSequence(sessionId), Instant.now(), metadataJson);
             database.inTransaction(connection -> {
                 try (PreparedStatement statement = connection.prepareStatement(
-                        "INSERT INTO messages(id, session_id, role, content, sequence, timestamp)"
-                                + " VALUES (?,?,?,?,?,?)")) {
+                        "INSERT INTO messages(id, session_id, role, content, sequence,"
+                                + " timestamp, metadata_json) VALUES (?,?,?,?,?,?,?)")) {
                     statement.setString(1, message.id());
                     statement.setString(2, message.sessionId());
                     statement.setString(3, message.role().name());
                     statement.setString(4, message.content());
                     statement.setLong(5, message.sequence());
                     statement.setString(6, message.timestamp().toString());
+                    statement.setString(7, message.metadataJson());
                     statement.executeUpdate();
                 }
             });
@@ -230,6 +246,18 @@ public final class SqliteSessionService implements SessionService {
         synchronized (lock) {
             if (getSession(sessionId).isEmpty()) {
                 return; // idempotent
+            }
+            // Remove attachment content before the session row cascades its metadata.
+            if (attachmentService != null) {
+                try {
+                    for (ContentAttachment attachment
+                            : attachmentService.listBySession(sessionId)) {
+                        attachmentService.delete(attachment.id());
+                    }
+                } catch (RuntimeException e) {
+                    DCodeLog.warn("persistence", "Failed to remove attachments of session "
+                            + sessionId + ": " + e.getMessage());
+                }
             }
             database.inTransaction(connection -> {
                 try (PreparedStatement statement = connection.prepareStatement(
@@ -316,7 +344,8 @@ public final class SqliteSessionService implements SessionService {
                                 MessageRole.valueOf(rs.getString("role")),
                                 rs.getString("content"),
                                 rs.getLong("sequence"),
-                                Instant.parse(rs.getString("timestamp"))));
+                                Instant.parse(rs.getString("timestamp")),
+                                rs.getString("metadata_json")));
                     }
                 }
             }

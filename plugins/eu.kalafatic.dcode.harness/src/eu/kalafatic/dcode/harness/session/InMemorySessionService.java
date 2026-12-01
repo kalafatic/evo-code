@@ -112,6 +112,12 @@ public final class InMemorySessionService implements SessionService {
 
     @Override
     public Message appendMessage(String sessionId, MessageRole role, String content) {
+        return appendMessage(sessionId, role, content, "");
+    }
+
+    @Override
+    public Message appendMessage(String sessionId, MessageRole role, String content,
+                                 String metadataJson) {
         Objects.requireNonNull(role, "role");
         if (!sessions.containsKey(sessionId)) {
             throw new IllegalArgumentException("Unknown session: " + sessionId);
@@ -120,7 +126,7 @@ public final class InMemorySessionService implements SessionService {
         long sequence = sequences.computeIfAbsent(sessionId, k -> new AtomicLong())
                 .incrementAndGet();
         Message message = new Message(UUID.randomUUID().toString(), sessionId, role,
-                content, sequence, Instant.now());
+                content, sequence, Instant.now(), metadataJson);
         synchronized (history) {
             history.add(message);
         }

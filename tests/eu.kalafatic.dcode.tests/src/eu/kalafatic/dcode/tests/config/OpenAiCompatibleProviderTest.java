@@ -50,8 +50,7 @@ class OpenAiCompatibleProviderTest {
     }
 
     @Test
-    void parsesCompletion() throws IOException {
-        mock.on("POST", "/chat/completions", exchange -> mock.respond(exchange, 200,
+    void parsesCompletion() throws IOException {        mock.on("POST", "/chat/completions", exchange -> mock.respond(exchange, 200,
                 "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"done\"},"
                         + "\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":3}}"));
 
@@ -85,5 +84,18 @@ class OpenAiCompatibleProviderTest {
         ProviderException e = assertThrows(ProviderException.class,
                 () -> provider().complete(new ChatRequest("m", List.of(ChatMessage.user("x")), 0, 0)));
         assertTrue(!e.getMessage().contains("sk-test-secret"));
+    }
+
+    @Test
+    void sendsVisionContentArray() throws IOException {
+        mock.on("POST", "/chat/completions", exchange -> mock.respond(exchange, 200,
+                "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"seen\"},"
+                        + "\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1}}"));
+        provider().complete(new ChatRequest("vision-model", List.of(
+                ChatMessage.user("look", List.of("data:image/png;base64,AAE="))), 0, 0));
+        MockHttpServer.Request request = mock.requests().get(0);
+        assertTrue(request.body().contains("\"type\":\"image_url\""), request.body());
+        assertTrue(request.body().contains("data:image/png;base64,AAE="), request.body());
+        assertTrue(request.body().contains("\"type\":\"text\""), request.body());
     }
 }

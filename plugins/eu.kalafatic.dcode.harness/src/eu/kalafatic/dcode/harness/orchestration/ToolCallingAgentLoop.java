@@ -148,6 +148,15 @@ public final class ToolCallingAgentLoop {
                 // malformed profile: ignored, history assembly continues
             }
         }
+        Object structuredInput = services.get("structuredInputJson");
+        if (structuredInput instanceof String json && !json.isBlank()) {
+            String bounded = json.length() > 24_000
+                    ? json.substring(0, 24_000) + "…(truncated)" : json;
+            messages.add(ChatMessage.system(
+                    "Structured user input (machine-readable JSON; associations are "
+                            + "authoritative for quotes, comments and attachments):\n"
+                            + bounded));
+        }
         messages.add(ChatMessage.user("Task: " + task));
         String history = contextEngine.historySummary(historyMessages);
         if (!history.isBlank()) {

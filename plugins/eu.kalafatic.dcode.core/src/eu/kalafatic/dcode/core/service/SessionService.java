@@ -35,6 +35,17 @@ public interface SessionService {
 
     Message appendMessage(String sessionId, MessageRole role, String content);
 
+    /**
+     * Appends one message together with its structured metadata (quotes, comments and
+     * attachment references as JSON). The default implementation preserves the historical
+     * plain-message contract for implementations that do not support metadata; the
+     * durable implementation persists it.
+     */
+    default Message appendMessage(String sessionId, MessageRole role, String content,
+                                  String metadataJson) {
+        return appendMessage(sessionId, role, content);
+    }
+
     List<Message> listMessages(String sessionId);
 
     /**

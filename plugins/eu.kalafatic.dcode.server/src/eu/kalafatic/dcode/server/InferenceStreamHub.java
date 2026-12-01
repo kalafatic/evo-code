@@ -44,8 +44,22 @@ public final class InferenceStreamHub {
                                 InputStream stream) {
     }
 
+    /** Optional observer for terminal outcomes (used for durable chat persistence). */
+    public interface StreamLifecycleListener {
+        /** Returns the durable message id of the persisted assistant turn, or null. */
+        String onComplete(StreamResult result);
+
+        void onError(ProviderException error);
+    }
+
     /** Starts a streamed generation; the caller owns the returned stream. */
     public StartedStream start(String runtimeId, ChatRequest request) {
+        return start(runtimeId, request, null);
+    }
+
+    /** Starts a streamed generation with an optional terminal-outcome observer. */
+    public StartedStream start(String runtimeId, ChatRequest request,
+                               StreamLifecycleListener lifecycle) {
         if (active.size() >= MAX_ACTIVE) {
             throw new IllegalStateException("Too many active inference streams");
         }
@@ -65,18 +79,24 @@ public final class InferenceStreamHub {
 
                     @Override
                     public void onComplete(StreamResult result) {
+                        // Persist the completed turn before the client observes `done`,
+                        // so a client immediately refreshing history sees the answer. The
+                        // persisted message id is echoed so clients can remap source refs.
+                        String messageId = notifyComplete(lifecycle, result);
                         ObjectNode node = mapper.createObjectNode();
                         node.put("content", result.response().content());
                         node.put("finishReason", result.response().finishReason());
                         node.put("promptTokens", result.response().promptTokens());
                         node.put("completionTokens", result.response().completionTokens());
                         node.put("cancelled", result.cancelled());
+                        node.put("messageId", messageId == null ? "" : messageId);
                         queue.offer("event: done\ndata: " + compact(node) + "\n\n");
                         active.remove(requestId);
                     }
 
                     @Override
                     public void onError(ProviderException error) {
+                        notifyError(lifecycle, error);
                         ObjectNode node = mapper.createObjectNode();
                         node.put("message", error.getMessage());
                         queue.offer("event: error\ndata: " + compact(node) + "\n\n");
@@ -86,6 +106,11 @@ public final class InferenceStreamHub {
         active.put(requestId, handle);
         return new StartedStream(requestId, runtimeId, request.model(),
                 new SseQueueInputStream(queue, requestId, active));
+    }
+
+    /** True when a new stream can be admitted (capacity available). */
+    public boolean hasCapacity() {
+        return active.size() < MAX_ACTIVE;
     }
 
     /** Cancels an active generation. Returns false for unknown request ids. */
@@ -110,6 +135,31 @@ public final class InferenceStreamHub {
 
     private static String compact(JsonNode node) {
         return node.toString();
+    }
+
+    private static String notifyComplete(StreamLifecycleListener lifecycle,
+                                         StreamResult result) {
+        if (lifecycle == null) {
+            return null;
+        }
+        try {
+            return lifecycle.onComplete(result);
+        } catch (RuntimeException ignored) {
+            // persistence/observer failures must never break the SSE delivery
+            return null;
+        }
+    }
+
+    private static void notifyError(StreamLifecycleListener lifecycle,
+                                    ProviderException error) {
+        if (lifecycle == null) {
+            return;
+        }
+        try {
+            lifecycle.onError(error);
+        } catch (RuntimeException ignored) {
+            // observer failures must never break the SSE delivery
+        }
     }
 
     private static String escape(String value) {

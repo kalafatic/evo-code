@@ -14,8 +14,52 @@ window.DCodeApp = (function () {
         seenEventIds: new Set(),
         connection: 'DISCONNECTED', // DISCONNECTED|CONNECTING|CONNECTED|INITIALIZING|READY|DEGRADED|ERROR
         identity: null,
-        diagnostic: ''
+        diagnostic: '',
+        // Single authoritative runtime/model selection shared by the top bar and the chat.
+        selection: { runtimeId: null, modelId: null }
     };
+
+    // ---- shared runtime/model selection (single source of truth) ----
+    const selectionListeners = [];
+
+    function readSavedSelection() {
+        try {
+            const raw = localStorage.getItem('dcode.chat.selection.v1');
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function getSelection() {
+        return { runtimeId: state.selection.runtimeId, modelId: state.selection.modelId };
+    }
+
+    function setSelection(sel) {
+        if (!sel) { return; }
+        const next = {
+            runtimeId: sel.runtimeId ? sel.runtimeId : state.selection.runtimeId,
+            modelId: sel.modelId !== undefined ? sel.modelId : state.selection.modelId
+        };
+        const changed = next.runtimeId !== state.selection.runtimeId
+            || next.modelId !== state.selection.modelId;
+        state.selection = next;
+        try {
+            localStorage.setItem('dcode.chat.selection.v1', JSON.stringify(next));
+        } catch (e) { /* storage unavailable */ }
+        if (changed) {
+            selectionListeners.forEach((fn) => {
+                try { fn(getSelection()); } catch (e) { /* listener failure isolated */ }
+            });
+        }
+    }
+
+    function onSelection(fn) {
+        if (typeof fn !== 'function') { return; }
+        selectionListeners.push(fn);
+        try { fn(getSelection()); } catch (e) { /* initial call isolated */ }
+    }
+
 
     // ---------- context menu (keyboard-accessible) ----------
     const menuState = { items: [], index: -1, trigger: null };
@@ -445,6 +489,7 @@ window.DCodeApp = (function () {
             if (rt && rt.status && rt.status.healthy === false) {
                 showProviderProblem(rt.id, rt.status.message || 'runtime reports not running');
             }
+            setSelection({ runtimeId: rtSel.value, modelId: null });
             loadTopModels(rtSel.value, true);
         };
         mdSel.onchange = () => {
@@ -453,10 +498,7 @@ window.DCodeApp = (function () {
             if (!runtimeId || !modelId) { return; }
             DCodeApi.post('/api/v1/runtimes/' + runtimeId + '/default',
                 { modelId: modelId }).catch(() => {});
-            try {
-                localStorage.setItem('dcode.chat.selection.v1',
-                    JSON.stringify({ runtimeId: runtimeId, modelId: modelId }));
-            } catch (e) { /* storage unavailable */ }
+            setSelection({ runtimeId: runtimeId, modelId: modelId });
             logConsole('info', 'Selected model ' + modelId + ' on runtime ' + runtimeId);
         };
     }
@@ -491,14 +533,18 @@ window.DCodeApp = (function () {
                 const dot = r.status && r.status.reachable ? ' \u25CF' : '';
                 rtSel.appendChild(new Option(r.name + dot, r.id));
             });
-            const def = state.runtimes.find((r) => r.default) || state.runtimes[0];
+            const saved = readSavedSelection();
+            const savedRuntime = saved && saved.runtimeId
+                ? state.runtimes.find((r) => r.id === saved.runtimeId && r.enabled) : null;
+            const def = savedRuntime || state.runtimes.find((r) => r.default)
+                || state.runtimes[0];
             rtSel.value = def.id;
-            loadTopModels(def.id, true);
+            loadTopModels(def.id, true, saved ? saved.modelId : null);
         }).catch(() => {});
     }
 
     /** Loads the model list for one runtime into the first-row model selector. */
-    function loadTopModels(runtimeId, autoSelect) {
+    function loadTopModels(runtimeId, autoSelect, preferredModelId) {
         const mdSel = document.getElementById('top-model');
         const status = document.getElementById('top-runtime-status');
         if (!mdSel) { return; }
@@ -509,7 +555,12 @@ window.DCodeApp = (function () {
             const list = (models || []).filter((m) => m.available !== false);
             list.forEach((m) => mdSel.appendChild(new Option(m.id, m.id)));
             if (!list.length) { mdSel.appendChild(new Option('(no models)', '')); }
-            else if (autoSelect) { mdSel.selectedIndex = 0; }
+            if (preferredModelId && list.some((m) => m.id === preferredModelId)) {
+                mdSel.value = preferredModelId;
+            } else if (autoSelect && list.length) {
+                mdSel.selectedIndex = 0;
+            }
+            setSelection({ runtimeId: runtimeId, modelId: list.length ? mdSel.value : null });
             const rt = (state.runtimes || []).find((r) => r.id === runtimeId);
             const healthy = rt && rt.status ? rt.status.healthy !== false : true;
             if (status) {
@@ -1223,6 +1274,9 @@ window.DCodeApp = (function () {
         setConnectionStatus,
         recheckConnection,
         providerProblem: showProviderProblem,
+        getSelection: getSelection,
+        setSelection: setSelection,
+        onSelection: onSelection,
         renderRuntimesNow: () => {
             if (state.view === 'runtimes') {
                 DCodeRuntimes.renderRuntimes(document.getElementById('left-content'));

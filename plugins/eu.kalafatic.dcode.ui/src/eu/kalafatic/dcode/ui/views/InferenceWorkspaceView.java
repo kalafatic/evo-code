@@ -6,12 +6,16 @@ import eu.kalafatic.dcode.client.ConnectionState;
 import eu.kalafatic.dcode.client.DCodeApiClient;
 import eu.kalafatic.dcode.client.DCodeSseClient;
 import eu.kalafatic.dcode.core.model.AgentRole;
+import eu.kalafatic.dcode.core.model.ContextComment;
+import eu.kalafatic.dcode.core.model.ContextQuote;
 import eu.kalafatic.dcode.core.model.Session;
 import eu.kalafatic.dcode.core.model.Workspace;
 import eu.kalafatic.dcode.inference.ui.ChatWorkspaceBackend;
 import eu.kalafatic.dcode.inference.ui.ChatWorkspaceComposite;
 import eu.kalafatic.dcode.inference.ui.ChatWorkspaceUi;
+import eu.kalafatic.dcode.inference.ui.model.AnchoredComment;
 import eu.kalafatic.dcode.inference.ui.model.MessageKind;
+import eu.kalafatic.dcode.inference.ui.model.QuoteSelection;
 import eu.kalafatic.dcode.inference.ui.model.SearchResult;
 import eu.kalafatic.dcode.inference.ui.model.SelectOption;
 import eu.kalafatic.dcode.inference.ui.model.SelectorSpec;
@@ -301,6 +305,118 @@ public final class InferenceWorkspaceView extends ViewPart
                 .thenAccept(prompt -> Ui.async(() -> submit(prompt)));
     }
 
+    /**
+     * Structured submission: one logical turn containing the prompt, quoted selections,
+     * anchored comments and uploaded attachment references. Attachments are uploaded to
+     * the durable attachment authority first; only ids are sent to the harness.
+     */
+    @Override
+    public void sendStructured(String text, List<QuoteSelection> quotes,
+                               List<AnchoredComment> comments,
+                               List<String> attachmentPaths, boolean task) {
+        if (busy) {
+            return;
+        }
+        if (!RuntimeConnection.instance().isUsableForRequests()) {
+            failGeneration("Backend unavailable");
+            return;
+        }
+        if (projectId == null) {
+            failGeneration("No project selected. Create a workspace first.");
+            return;
+        }
+        if (activeSession == null) {
+            String title = "Session " + TITLE_TIME.format(Instant.now());
+            Ui.run(api().createSession(title, projectId, providerId, modelId,
+                            parseAgentRole(), agentId, profileId),
+                    session -> {
+                        activate(session);
+                        uploadAndSubmitStructured(session, text, quotes, comments,
+                                attachmentPaths);
+                    },
+                    "create session",
+                    failure -> failGeneration("Session creation failed: "
+                            + String.valueOf(failure.getMessage())));
+        } else {
+            uploadAndSubmitStructured(activeSession, text, quotes, comments,
+                    attachmentPaths);
+        }
+    }
+
+    private void uploadAndSubmitStructured(Session session, String text,
+                                           List<QuoteSelection> quotes,
+                                           List<AnchoredComment> comments,
+                                           List<String> attachmentPaths) {
+        busy = true;
+        ui.setBusy(true);
+        ui.setStatus("Uploading context and submitting\u2026", StatusKind.BUSY);
+        streamingEntryId = ui.addStreamingMessage(MessageKind.ASSISTANT, "Assistant");
+        String sessionId = session.getId();
+        CompletableFuture.runAsync(() -> {
+            try {
+                List<String> attachmentIds = uploadAttachments(sessionId,
+                        attachmentPaths);
+                List<ContextQuote> coreQuotes = quotes == null ? List.of()
+                        : quotes.stream().map(quote -> new ContextQuote(quote.id(),
+                                quote.text(), quote.sourceType(),
+                                quote.sourceMessageId(), quote.startOffset(),
+                                quote.endOffset(), quote.contextBefore(),
+                                quote.contextAfter(), quote.order())).toList();
+                List<ContextComment> coreComments = comments == null ? List.of()
+                        : comments.stream().map(comment -> new ContextComment(
+                                comment.id(), comment.text(), comment.quoteId(),
+                                comment.sourceMessageId(), comment.selectedText(),
+                                comment.order())).toList();
+                api().startStructuredTask(sessionId, text == null ? "" : text,
+                        coreQuotes, coreComments, attachmentIds, providerId, modelId,
+                        agentId, profileId).get(25, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Exception e) {
+                Ui.async(() -> failGeneration("Submission failed: "
+                        + rootMessage(e)));
+            }
+        });
+    }
+
+    private List<String> uploadAttachments(String sessionId, List<String> paths)
+            throws Exception {
+        if (paths == null || paths.isEmpty()) {
+            return List.of();
+        }
+        List<String> ids = new ArrayList<>();
+        for (String path : paths) {
+            Path file = Path.of(path);
+            long size = Files.size(file);
+            if (size <= 0) {
+                throw new IllegalStateException("Attachment is empty: " + file);
+            }
+            if (size > eu.kalafatic.dcode.core.service.AttachmentService
+                    .MAX_ATTACHMENT_BYTES) {
+                throw new IllegalStateException("Attachment exceeds 10 MB: " + file);
+            }
+            byte[] content = Files.readAllBytes(file);
+            String mime = Files.probeContentType(file);
+            JsonNode stored = api().uploadAttachment(sessionId,
+                    file.getFileName().toString(), mime, content)
+                    .get(25, java.util.concurrent.TimeUnit.SECONDS);
+            String id = stored.path("id").asText("");
+            if (id.isBlank()) {
+                throw new IllegalStateException("Attachment upload returned no id: "
+                        + file);
+            }
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    private static String rootMessage(Throwable error) {
+        Throwable current = error;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        return current.getMessage() == null ? current.getClass().getSimpleName()
+                : current.getMessage();
+    }
+
     private static String buildPrompt(String text, List<String> attachments) {
         if (attachments == null || attachments.isEmpty()) {
             return text;
@@ -373,6 +489,8 @@ public final class InferenceWorkspaceView extends ViewPart
             ui.cancelStreaming(streamingEntryId);
             streamingEntryId = null;
         }
+        // A recoverable submission failure must not lose the user's pending context.
+        ui.restorePendingInput();
         ui.addMessage(MessageKind.ERROR, "Error", message);
         ui.setStatus(message, StatusKind.ERROR);
     }
@@ -613,16 +731,17 @@ public final class InferenceWorkspaceView extends ViewPart
                 String role = message.path("role").asText("");
                 String content = message.path("content").asText("");
                 switch (role) {
-                    case "USER" -> ui.addMessage(MessageKind.USER, "You", content);
+                    case "USER" -> ui.addMessage(MessageKind.USER, "You", content, id);
                     case "ASSISTANT" -> {
                         if (streamingEntryId != null) {
-                            ui.finishStreaming(streamingEntryId, content);
+                            ui.finishStreaming(streamingEntryId, content, id);
+                            ui.remapSourceIds(Map.of(streamingEntryId, id));
                             streamingEntryId = null;
                         } else {
-                            ui.addMessage(MessageKind.ASSISTANT, "Assistant", content);
+                            ui.addMessage(MessageKind.ASSISTANT, "Assistant", content, id);
                         }
                     }
-                    case "TOOL" -> ui.addMessage(MessageKind.TOOL, "Tool", content);
+                    case "TOOL" -> ui.addMessage(MessageKind.TOOL, "Tool", content, id);
                     default -> ui.addStatusEntry(shorten(content, 120), StatusKind.NONE);
                 }
             }

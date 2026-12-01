@@ -135,7 +135,7 @@ public final class EvolutionEngine {
                     request.providerId(), request.modelId());
             var outcome = loop.run(candidateWorkspace, session(request.sessionId()),
                     request.task(), request.providerId(), request.modelId(),
-                    services(run.id()), () -> false);
+                    services(run.id(), request.sessionId()), () -> false);
             agentEngine.finishRun(run.id(),
                     outcome.success() ? ExecutionState.COMPLETED : ExecutionState.FAILED,
                     outcome.summary());
@@ -406,13 +406,39 @@ public final class EvolutionEngine {
                 .orElseThrow(() -> new IllegalStateException("Session disappeared: " + sessionId));
     }
 
-    private Map<String, Object> services(String agentRunId) {
+    private Map<String, Object> services(String agentRunId, String sessionId) {
         Map<String, Object> services = new HashMap<>();
         services.put("repositoryOperations", repositoryOperations);
         services.put("sessionService", sessionSupplier.get());
         services.put("eventBus", eventBus);
         services.put("agentRunId", agentRunId);
+        String structured = latestStructuredMetadata(sessionId);
+        if (structured != null && !structured.isBlank()) {
+            services.put("structuredInputJson", structured);
+        }
         return services;
+    }
+
+    /**
+     * Latest structured user-turn metadata of the session, propagated to every candidate so
+     * quote/comment/attachment associations survive evolutionary rounds and replanning.
+     */
+    private String latestStructuredMetadata(String sessionId) {
+        SessionService service = sessionSupplier.get();
+        if (service == null) {
+            return null;
+        }
+        try {
+            var messages = service.listMessages(sessionId);
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                if (messages.get(i).hasMetadata()) {
+                    return messages.get(i).metadataJson();
+                }
+            }
+        } catch (RuntimeException e) {
+            // best-effort: candidate execution must never fail on metadata propagation
+        }
+        return null;
     }
 
     private static String buildChangeSummary(List<ChangeSet> changes) {

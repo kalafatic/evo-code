@@ -1,16 +1,30 @@
 /**
- * DCodeChat — a prominent, intuitive "ask the model" chat surface.
+ * DCodeChat — contextual engineering chat.
  *
- * The point of this module is discoverability: the previous UI buried direct inference
- * inside the Runtimes view. This renders one clean, full-width chat tab with a large
- * prompt composer, message bubbles, streaming output and a sensible model default.
+ * The chat is a first-class workspace: users select text in any message, quote it,
+ * attach a comment, queue files (picker, drag/drop, paste) and submit one structured
+ * turn. The runtime/model selection is owned by the top bar; the chat reflects it.
  *
- * It talks to the existing `/api/v1` surface (runtimes, models, inference/chat/stream).
+ * Backend contract (existing API, backward-compatible extension):
+ *   POST /api/v1/inference/chat/stream
+ *     { runtimeId, model, sessionId?, messages[], text,
+ *       quotes[], comments[], attachments[{id}] }
+ * The server assembles the canonical model-facing context and persists the structure
+ * with the session, so source references survive reloads.
  */
 window.DCodeChat = (function () {
 
-    // Native ENR models are protocol-test only (ctx 4/32) — never a sensible chat default.
-    const PROTOCOL_TEST_MODELS = new Set(['evo', 'tiny-evo']);
+    const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+    const CHAT_SESSION_KEY = 'dcode.chat.session.v1';
+    const SUPPORTED_EXTENSIONS = new Set([
+        'java', 'kt', 'kts', 'groovy', 'scala', 'c', 'h', 'cpp', 'hpp', 'cc',
+        'cs', 'py', 'rb', 'go', 'rs', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx',
+        'json', 'yaml', 'yml', 'toml', 'xml', 'xsd', 'xsl', 'properties', 'conf',
+        'ini', 'cfg', 'md', 'markdown', 'txt', 'text', 'log', 'csv', 'tsv', 'sql',
+        'sh', 'bash', 'zsh', 'bat', 'ps1', 'gradle', 'pom', 'html', 'htm',
+        'css', 'scss', 'less', 'svg', 'diff', 'patch', 'stacktrace', 'out', 'err',
+        'png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf'
+    ]);
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -19,30 +33,59 @@ window.DCodeChat = (function () {
         return node;
     }
 
+    function uid(prefix) {
+        return prefix + '-' + Date.now().toString(36) + '-'
+            + Math.random().toString(36).slice(2, 8);
+    }
+
+    function extensionOf(name) {
+        const dot = String(name || '').lastIndexOf('.');
+        return dot < 0 ? '' : String(name).slice(dot + 1).toLowerCase();
+    }
+
+    function formatBytes(bytes) {
+        const value = Number(bytes) || 0;
+        if (value < 1024) { return value + ' B'; }
+        if (value < 1024 * 1024) { return (value / 1024).toFixed(1) + ' KB'; }
+        return (value / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function truncate(text, max) {
+        const value = String(text == null ? '' : text);
+        return value.length <= max ? value : value.slice(0, max) + '…';
+    }
+
+    function readChatSession() {
+        try {
+            const raw = localStorage.getItem(CHAT_SESSION_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+    }
+
+    function saveChatSession(sessionId, workspaceId) {
+        try {
+            localStorage.setItem(CHAT_SESSION_KEY, JSON.stringify({
+                sessionId: sessionId, workspaceId: workspaceId
+            }));
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    function clearChatSession() {
+        try { localStorage.removeItem(CHAT_SESSION_KEY); } catch (e) { /* ignore */ }
+    }
+
     /** Builds the chat view; returns the root Node (the tab renders this). */
     function render() {
         const root = el('div', 'chat-view');
 
-        // ---- header: compact toolbar (title + runtime/model), mirroring EVO-Studio ----
+        // ---- header: title + read-only runtime/model indicator (top bar owns it) ----
         const header = el('div', 'chat-header');
         const title = el('div', 'chat-title');
         title.appendChild(el('span', 'chat-title-icon', '💬'));
         title.appendChild(el('span', 'chat-title-main', 'Chat'));
-        title.title = 'Ask about code, request an implementation, or explain a design. '
-            + 'Streaming response from the selected model.';
+        title.title = 'Select text in any response to quote it or attach a comment. '
+            + 'Add files, then submit everything together.';
         header.appendChild(title);
-
-        const selectors = el('div', 'chat-selectors');
-        const runtimeSelect = el('select', 'chat-select');
-        runtimeSelect.title = 'Inference runtime';
-        const modelSelect = el('select', 'chat-select');
-        modelSelect.title = 'Model';
-        selectors.appendChild(field('Runtime', runtimeSelect));
-        selectors.appendChild(field('Model', modelSelect));
-        const modelHint = el('div', 'chat-model-hint');
-        modelHint.hidden = true;
-        selectors.appendChild(modelHint);
-        header.appendChild(selectors);
         root.appendChild(header);
 
         // ---- transcript ----
@@ -51,7 +94,8 @@ window.DCodeChat = (function () {
         welcome.appendChild(el('div', 'chat-welcome-icon', '◈'));
         welcome.appendChild(el('div', 'chat-welcome-title', 'What would you like to build?'));
         welcome.appendChild(el('div', 'chat-welcome-sub',
-            'Type a prompt below. Press Enter to send, Shift+Enter for a new line.'));
+            'Select any text in a response to quote or comment on it. Attach files and '
+            + 'submit one structured prompt.'));
         const examples = el('div', 'chat-examples');
         ['Explain what this project does',
             'Write a Java method that reverses a string',
@@ -69,18 +113,44 @@ window.DCodeChat = (function () {
         transcript.appendChild(welcome);
         root.appendChild(transcript);
 
-        // ---- composer (shared .evo-composer* structure, identical to EVO-Studio) ----
+        // ---- pending contextual input (bounded-height, scrollable) ----
+        const contextArea = el('div', 'chat-context-area');
+        contextArea.hidden = true;
+        const contextHead = el('div', 'chat-context-head');
+        const contextTitle = el('span', 'chat-context-title', 'Context to submit');
+        const contextCount = el('span', 'chat-context-count', '');
+        const contextClear = el('button', 'chat-context-clear', 'Clear all');
+        contextClear.type = 'button';
+        contextHead.appendChild(contextTitle);
+        contextHead.appendChild(contextCount);
+        contextHead.appendChild(contextClear);
+        const contextList = el('div', 'chat-context-list');
+        contextArea.appendChild(contextHead);
+        contextArea.appendChild(contextList);
+        root.appendChild(contextArea);
+
+        // ---- composer ----
         const composerWrap = el('div', 'evo-composer');
         const composerBox = el('div', 'evo-composer-box');
         const composer = el('textarea', 'chat-composer');
         composer.rows = 2;
-        composer.placeholder = 'Ask EVO-Code anything — e.g. "write a Python function '
-            + 'that parses ISO dates"…';
+        composer.placeholder = 'Ask EVO-Code anything — select response text to quote or '
+            + 'comment, drop files, or paste an image…';
         composerBox.appendChild(composer);
 
         const bar = el('div', 'evo-composer-bar');
         const actions = el('div', 'evo-composer-actions');
-        const clearBtn = el('button', 'btn btn-small', 'Clear');
+        const attachBtn = el('button', 'btn btn-small', 'Attach…');
+        attachBtn.type = 'button';
+        attachBtn.title = 'Attach files (or drag and drop them onto the composer)';
+        const fileInput = el('input', 'chat-file-input');
+        fileInput.type = 'file';
+        fileInput.multiple = true;
+        fileInput.hidden = true;
+        const clearBtn = el('button', 'btn btn-small', 'New chat');
+        clearBtn.type = 'button';
+        actions.appendChild(attachBtn);
+        actions.appendChild(fileInput);
         actions.appendChild(clearBtn);
 
         const right = el('div', 'evo-composer-right');
@@ -94,30 +164,52 @@ window.DCodeChat = (function () {
         bar.appendChild(right);
         composerBox.appendChild(bar);
         composerBox.appendChild(el('div', 'evo-composer-hint',
-            'Enter to send · Shift+Enter for newline'));
+            'Enter to send · Shift+Enter for newline · select text for quote/comment'));
         composerWrap.appendChild(composerBox);
         root.appendChild(composerWrap);
 
         // ---- state ----
-        const history = [];
+        let history = [];
+        let chatSessionId = null;
+        let sessionPromise = null;
+        let historyPromise = Promise.resolve();
         let abort = null;
         let requestId = null;
         let streaming = false;
+        let pendingOrder = 0;
+        let pendingQuotes = [];
+        let pendingComments = [];
+        let pendingAttachments = [];
+        let selectionMenu = null;
+        let commentEditor = null;
+        const renderedMessageIds = new Set();
+        // Local streaming id -> durable persisted id, for stable source references.
+        const durableIds = new Map();
 
-        function field(label, control) {
-            const wrap = el('div', 'evo-field');
-            wrap.appendChild(el('span', 'evo-field-label', label));
-            wrap.appendChild(control);
-            return wrap;
-        }
+        // ============================================================ messages
 
         function clearWelcome() {
             if (welcome.parentElement) { welcome.remove(); }
         }
 
-        function appendMessage(role, text) {
+        function scrollToBottom() {
+            transcript.scrollTop = transcript.scrollHeight;
+        }
+
+        function messageElement(id) {
+            return transcript.querySelector('.chat-msg[data-message-id="'
+                + cssEscape(id) + '"]');
+        }
+
+        function cssEscape(value) {
+            return String(value == null ? '' : value).replace(/["\\]/g, '\\$&');
+        }
+
+        function makeMessageShell(role, messageId) {
             clearWelcome();
             const row = el('div', 'chat-msg chat-msg-' + role);
+            row.dataset.role = role;
+            row.dataset.messageId = messageId || uid(role === 'user' ? 'u' : 'a');
             const avatar = el('div', 'chat-avatar', role === 'user' ? '🧑' : '◈');
             const bubble = el('div', 'chat-bubble');
             const head = el('div', 'chat-msg-head');
@@ -126,88 +218,697 @@ window.DCodeChat = (function () {
             copy.type = 'button';
             copy.onclick = () => {
                 const content = bubble.querySelector('.chat-bubble-body');
-                DCodeMarkdown.copyToClipboard(content ? content.innerText : text)
-                    .then(() => { copy.textContent = 'copied';
-                        setTimeout(() => { copy.textContent = 'copy'; }, 1400); })
+                const text = row.dataset.content
+                    || (content ? content.innerText : '');
+                DCodeMarkdown.copyToClipboard(text)
+                    .then(() => {
+                        copy.textContent = 'copied';
+                        setTimeout(() => { copy.textContent = 'copy'; }, 1400);
+                    })
                     .catch(() => {});
             };
             head.appendChild(copy);
             bubble.appendChild(head);
             const body = el('div', 'chat-bubble-body');
-            if (role === 'assistant') {
-                body.innerHTML = DCodeMarkdown.renderMarkdown(text || '');
-            } else {
-                body.textContent = text;
-            }
             bubble.appendChild(body);
             row.appendChild(avatar);
             row.appendChild(bubble);
             transcript.appendChild(row);
-            transcript.scrollTop = transcript.scrollHeight;
             return body;
         }
+
+        function appendAssistantMessage(text, messageId) {
+            const body = makeMessageShell('assistant', messageId);
+            const row = body.closest('.chat-msg');
+            row.dataset.content = text || '';
+            body.innerHTML = DCodeMarkdown.renderMarkdown(text || '');
+            scrollToBottom();
+            return body;
+        }
+
+        /** Renders one user turn, preserving its structured context visibly. */
+        function appendUserMessage(structured, messageId) {
+            const body = makeMessageShell('user', messageId);
+            const row = body.closest('.chat-msg');
+            row.dataset.content = structuredHistoryText(structured);
+            if (structured.text) {
+                const main = el('div', 'chat-user-text', structured.text);
+                body.appendChild(main);
+            }
+            if (structured.quotes && structured.quotes.length) {
+                body.appendChild(contextBlock('Quoted', structured.quotes.map((quote) =>
+                    renderQuoteCard(quote))));
+            }
+            if (structured.comments && structured.comments.length) {
+                body.appendChild(contextBlock('Comments', structured.comments.map((comment) =>
+                    renderCommentCard(comment))));
+            }
+            if (structured.attachments && structured.attachments.length) {
+                body.appendChild(contextBlock('Attachments', structured.attachments.map(
+                    (attachment) => renderAttachmentCard(attachment))));
+            }
+            scrollToBottom();
+            return body;
+        }
+
+        function contextBlock(label, cards) {
+            const wrap = el('div', 'chat-context-block');
+            wrap.appendChild(el('div', 'chat-context-block-label', label));
+            cards.forEach((card) => wrap.appendChild(card));
+            return wrap;
+        }
+
+        function renderQuoteCard(quote) {
+            const card = el('div', 'chat-quote');
+            const head = el('div', 'chat-quote-head');
+            head.appendChild(el('span', 'chat-quote-tag', 'QUOTE'));
+            if (quote.sourceMessageId) {
+                const link = el('button', 'chat-source-link',
+                    'message ' + truncate(quote.sourceMessageId, 14));
+                link.type = 'button';
+                link.title = 'Jump to source message';
+                link.onclick = () => focusMessage(quote.sourceMessageId);
+                head.appendChild(link);
+            }
+            card.appendChild(head);
+            card.appendChild(el('div', 'chat-quote-text', quote.text));
+            return card;
+        }
+
+        function renderCommentCard(comment) {
+            const card = el('div', 'chat-comment');
+            const head = el('div', 'chat-comment-head');
+            head.appendChild(el('span', 'chat-comment-tag', 'COMMENT'));
+            if (comment.sourceMessageId) {
+                const link = el('button', 'chat-source-link',
+                    'message ' + truncate(comment.sourceMessageId, 14));
+                link.type = 'button';
+                link.onclick = () => focusMessage(comment.sourceMessageId);
+                head.appendChild(link);
+            }
+            card.appendChild(head);
+            if (comment.selectedText) {
+                card.appendChild(el('div', 'chat-comment-selected', comment.selectedText));
+            }
+            card.appendChild(el('div', 'chat-comment-text', comment.text));
+            return card;
+        }
+
+        function renderAttachmentCard(attachment) {
+            const card = el('div', 'chat-attachment');
+            card.appendChild(el('span', 'chat-attachment-icon',
+                isImage(attachment.mimeType) ? '🖼' : '📎'));
+            const meta = el('div', 'chat-attachment-meta');
+            meta.appendChild(el('div', 'chat-attachment-name', attachment.filename || 'file'));
+            meta.appendChild(el('div', 'chat-attachment-sub',
+                (attachment.mimeType || 'file') + ' · '
+                + formatBytes(attachment.sizeBytes || 0)
+                + (attachment.hasText ? ' · text extracted' : ' · binary')));
+            card.appendChild(meta);
+            return card;
+        }
+
+        function focusMessage(messageId) {
+            const target = messageElement(messageId);
+            if (!target) { return; }
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('chat-msg-flash');
+            setTimeout(() => target.classList.remove('chat-msg-flash'), 1200);
+        }
+
+        // ============================================================ selection menu
+
+        function hideSelectionMenu() {
+            if (selectionMenu && selectionMenu.parentElement) {
+                selectionMenu.remove();
+            }
+            selectionMenu = null;
+        }
+
+        function hideCommentEditor() {
+            if (commentEditor && commentEditor.parentElement) {
+                commentEditor.remove();
+            }
+            commentEditor = null;
+        }
+
+        function captureSelection() {
+            const selection = window.getSelection();
+            if (!selection || selection.isCollapsed) { return null; }
+            const text = selection.toString();
+            if (!text || !text.trim()) { return null; }
+            const range = selection.getRangeAt(0);
+            const body = closestElement(range.startContainer, '.chat-bubble-body');
+            const endBody = closestElement(range.endContainer, '.chat-bubble-body');
+            if (!body || body !== endBody) {
+                return null; // selections spanning unrelated UI are rejected
+            }
+            const message = body.closest('.chat-msg');
+            if (!message) { return null; }
+            const raw = message.dataset.content || body.innerText || '';
+            const trimmed = text.trim();
+            let start = raw.indexOf(trimmed);
+            let end = start >= 0 ? start + trimmed.length : -1;
+            if (start < 0) {
+                start = -1;
+                end = -1;
+            }
+            return {
+                text: text,
+                sourceType: message.dataset.role || 'message',
+                sourceMessageId: message.dataset.messageId || '',
+                startOffset: start,
+                endOffset: end,
+                contextBefore: start >= 0 ? raw.slice(Math.max(0, start - 80), start) : '',
+                contextAfter: end >= 0 ? raw.slice(end, Math.min(raw.length, end + 80)) : '',
+                rect: range.getBoundingClientRect()
+            };
+        }
+
+        function closestElement(node, selector) {
+            let current = node && node.nodeType === 3 ? node.parentElement : node;
+            while (current && current.closest) {
+                if (current.closest(selector) === current) {
+                    return current;
+                }
+                current = current.parentElement;
+            }
+            return null;
+        }
+
+        function showSelectionMenu(payload) {
+            hideSelectionMenu();
+            const menu = el('div', 'chat-selection-menu');
+            const quote = el('button', 'chat-selection-action', '❝ Quote');
+            quote.type = 'button';
+            quote.onclick = () => {
+                addQuote(payload);
+                hideSelectionMenu();
+                clearBrowserSelection();
+            };
+            const comment = el('button', 'chat-selection-action', '✎ Comment');
+            comment.type = 'button';
+            comment.onclick = () => {
+                hideSelectionMenu();
+                openCommentEditor(payload);
+            };
+            menu.appendChild(quote);
+            menu.appendChild(comment);
+            document.body.appendChild(menu);
+            positionFloating(menu, payload.rect);
+            selectionMenu = menu;
+        }
+
+        function positionFloating(node, rect) {
+            const margin = 8;
+            const width = node.offsetWidth || 180;
+            let left = rect.left + rect.width / 2 - width / 2;
+            left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
+            let top = rect.bottom + 6;
+            if (top + (node.offsetHeight || 40) > window.innerHeight - margin) {
+                top = Math.max(margin, rect.top - (node.offsetHeight || 40) - 6);
+            }
+            node.style.position = 'fixed';
+            node.style.left = left + 'px';
+            node.style.top = top + 'px';
+            node.style.zIndex = '10000';
+        }
+
+        function openCommentEditor(payload) {
+            hideCommentEditor();
+            const box = el('div', 'chat-comment-editor');
+            const label = el('div', 'chat-comment-editor-label', 'Comment on');
+            const selected = el('div', 'chat-comment-editor-selected', payload.text);
+            const input = el('textarea', 'chat-comment-editor-input');
+            input.rows = 3;
+            input.placeholder = 'e.g. This statement is incorrect; explain this section…';
+            const buttons = el('div', 'chat-comment-editor-buttons');
+            const cancel = el('button', 'btn btn-small', 'Cancel');
+            cancel.type = 'button';
+            cancel.onclick = () => {
+                hideCommentEditor();
+                clearBrowserSelection();
+            };
+            const add = el('button', 'btn btn-primary btn-small', 'Add comment');
+            add.type = 'button';
+            const commit = () => {
+                const text = input.value.trim();
+                if (!text) {
+                    input.classList.add('chat-input-error');
+                    input.focus();
+                    return;
+                }
+                addComment(payload, text);
+                hideCommentEditor();
+                clearBrowserSelection();
+            };
+            add.onclick = commit;
+            input.onkeydown = (event) => {
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    commit();
+                } else if (event.key === 'Escape') {
+                    hideCommentEditor();
+                    clearBrowserSelection();
+                }
+            };
+            buttons.appendChild(cancel);
+            buttons.appendChild(add);
+            box.appendChild(label);
+            box.appendChild(selected);
+            box.appendChild(input);
+            box.appendChild(buttons);
+            document.body.appendChild(box);
+            positionFloating(box, payload.rect);
+            commentEditor = box;
+            setTimeout(() => input.focus(), 10);
+        }
+
+        function clearBrowserSelection() {
+            const selection = window.getSelection();
+            if (selection) { selection.removeAllRanges(); }
+        }
+
+        transcript.addEventListener('mouseup', () => {
+            setTimeout(() => {
+                const payload = captureSelection();
+                if (payload) { showSelectionMenu(payload); }
+                else { hideSelectionMenu(); }
+            }, 0);
+        });
+        transcript.addEventListener('keyup', (event) => {
+            if (event.shiftKey || event.key === 'Shift') {
+                const payload = captureSelection();
+                if (payload) { showSelectionMenu(payload); }
+            }
+        });
+        transcript.addEventListener('scroll', hideSelectionMenu);
+        document.addEventListener('mousedown', (event) => {
+            if (selectionMenu && !selectionMenu.contains(event.target)) {
+                hideSelectionMenu();
+            }
+            if (commentEditor && !commentEditor.contains(event.target)) {
+                hideCommentEditor();
+            }
+        }, true);
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                hideSelectionMenu();
+                hideCommentEditor();
+            }
+        });
+
+        // ============================================================ pending context
+
+        function addQuote(payload) {
+            pendingQuotes.push({
+                id: uid('q'),
+                text: payload.text,
+                sourceType: payload.sourceType,
+                sourceMessageId: payload.sourceMessageId,
+                startOffset: payload.startOffset,
+                endOffset: payload.endOffset,
+                contextBefore: payload.contextBefore,
+                contextAfter: payload.contextAfter,
+                order: pendingOrder++
+            });
+            renderPendingContext();
+            composer.focus();
+        }
+
+        function addComment(payload, text) {
+            pendingComments.push({
+                id: uid('c'),
+                text: text,
+                quoteId: '',
+                sourceMessageId: payload.sourceMessageId,
+                selectedText: payload.text,
+                order: pendingOrder++
+            });
+            renderPendingContext();
+            composer.focus();
+        }
+
+        function removePending(kind, id) {
+            if (kind === 'quote') {
+                pendingQuotes = pendingQuotes.filter((item) => item.id !== id);
+            } else if (kind === 'comment') {
+                pendingComments = pendingComments.filter((item) => item.id !== id);
+            } else if (kind === 'attachment') {
+                pendingAttachments = pendingAttachments.filter((item) => item.id !== id);
+            }
+            renderPendingContext();
+        }
+
+        function clearPending() {
+            pendingQuotes = [];
+            pendingComments = [];
+            pendingAttachments = [];
+            pendingOrder = 0;
+            renderPendingContext();
+        }
+
+        function renderPendingContext() {
+            contextList.innerHTML = '';
+            const total = pendingQuotes.length + pendingComments.length
+                + pendingAttachments.length;
+            contextArea.hidden = total === 0;
+            contextCount.textContent = total ? String(total) : '';
+            if (!total) { return; }
+
+            pendingQuotes.forEach((quote) => {
+                contextList.appendChild(pendingCard('QUOTE', 'quote', quote.id,
+                    () => truncate(quote.text, 220),
+                    () => 'from ' + (quote.sourceType || 'message')
+                        + (quote.sourceMessageId
+                            ? ' ' + truncate(quote.sourceMessageId, 12) : ''),
+                    null));
+            });
+            pendingComments.forEach((comment) => {
+                pendingCard('COMMENT', 'comment', comment.id,
+                    () => comment.text,
+                    () => (comment.selectedText
+                        ? 'on: "' + truncate(comment.selectedText, 90) + '"' : 'general comment'),
+                    (card) => startCommentEdit(comment, card));
+            });
+            pendingAttachments.forEach((attachment) => {
+                const card = el('div', 'chat-context-card chat-context-attachment');
+                const head = el('div', 'chat-context-card-head');
+                head.appendChild(el('span', 'chat-context-type', 'FILE'));
+                head.appendChild(el('span', 'chat-context-name',
+                    attachment.filename || 'file'));
+                const remove = el('button', 'chat-context-remove', '✕');
+                remove.type = 'button';
+                remove.title = 'Remove attachment';
+                remove.onclick = () => removePending('attachment', attachment.id);
+                head.appendChild(remove);
+                card.appendChild(head);
+                const meta = el('div', 'chat-context-meta');
+                meta.textContent = attachment.status === 'error'
+                    ? (attachment.error || 'upload failed')
+                    : (attachment.mimeType || 'file') + ' · '
+                        + formatBytes(attachment.sizeBytes || 0);
+                card.appendChild(meta);
+                if (attachment.status === 'uploading') {
+                    card.classList.add('chat-context-busy');
+                }
+                if (attachment.status === 'error') {
+                    const retry = el('button', 'btn btn-small', 'Retry');
+                    retry.type = 'button';
+                    retry.onclick = () => uploadAttachment(attachment.file, attachment);
+                    card.appendChild(retry);
+                }
+                if (attachment.previewUrl) {
+                    const image = el('img', 'chat-attachment-thumb');
+                    image.src = attachment.previewUrl;
+                    image.alt = attachment.filename || 'attachment preview';
+                    card.appendChild(image);
+                }
+                contextList.appendChild(card);
+            });
+        }
+
+        function pendingCard(type, kind, id, bodyText, metaText, onEdit) {
+            const card = el('div', 'chat-context-card');
+            const head = el('div', 'chat-context-card-head');
+            head.appendChild(el('span', 'chat-context-type', type));
+            const meta = el('span', 'chat-context-meta', metaText());
+            head.appendChild(meta);
+            const remove = el('button', 'chat-context-remove', '✕');
+            remove.type = 'button';
+            remove.title = 'Remove';
+            remove.onclick = () => removePending(kind, id);
+            head.appendChild(remove);
+            card.appendChild(head);
+            const body = el('div', 'chat-context-body', bodyText());
+            card.appendChild(body);
+            if (onEdit) {
+                const edit = el('button', 'chat-context-edit', 'Edit');
+                edit.type = 'button';
+                edit.onclick = () => onEdit(card);
+                card.appendChild(edit);
+            }
+            contextList.appendChild(card);
+            return card;
+        }
+
+        function startCommentEdit(comment, card) {
+            const body = card.querySelector('.chat-context-body');
+            const input = el('textarea', 'chat-comment-editor-input');
+            input.rows = 3;
+            input.value = comment.text;
+            const buttons = el('div', 'chat-comment-editor-buttons');
+            const cancel = el('button', 'btn btn-small', 'Cancel');
+            cancel.type = 'button';
+            cancel.onclick = renderPendingContext;
+            const save = el('button', 'btn btn-primary btn-small', 'Save');
+            save.type = 'button';
+            save.onclick = () => {
+                const value = input.value.trim();
+                if (!value) {
+                    input.classList.add('chat-input-error');
+                    return;
+                }
+                comment.text = value;
+                renderPendingContext();
+            };
+            buttons.appendChild(cancel);
+            buttons.appendChild(save);
+            body.innerHTML = '';
+            body.appendChild(input);
+            body.appendChild(buttons);
+            input.focus();
+        }
+
+        contextClear.onclick = clearPending;
+
+        // ============================================================ attachments
+
+        attachBtn.onclick = () => fileInput.click();
+        fileInput.onchange = () => {
+            const files = Array.from(fileInput.files || []);
+            fileInput.value = '';
+            files.forEach((file) => addFiles([file]));
+        };
+
+        function addFiles(files) {
+            (files || []).forEach((file) => {
+                const extension = extensionOf(file.name);
+                if (!SUPPORTED_EXTENSIONS.has(extension)) {
+                    DCodeApp.logConsole('error', 'Unsupported file type "'
+                        + (extension || 'unknown') + '" for ' + file.name
+                        + '. Supported: source/config/text files, images and PDFs.');
+                    showTransientProblem('Unsupported file type',
+                        file.name + ' (.' + (extension || '?') + ') is not supported. '
+                        + 'Attach source, config, text, image or PDF files.');
+                    return;
+                }
+                if (file.size > MAX_ATTACHMENT_BYTES) {
+                    DCodeApp.logConsole('error', 'Attachment ' + file.name
+                        + ' exceeds the 10 MiB limit.');
+                    showTransientProblem('File too large',
+                        file.name + ' is ' + formatBytes(file.size)
+                        + '; the limit is 10 MB.');
+                    return;
+                }
+                if (file.size === 0) {
+                    showTransientProblem('Empty file', file.name + ' is empty.');
+                    return;
+                }
+                const entry = {
+                    id: uid('att'),
+                    filename: file.name,
+                    mimeType: file.type || '',
+                    sizeBytes: file.size,
+                    status: 'uploading',
+                    file: file,
+                    previewUrl: isImage(file.type) ? URL.createObjectURL(file) : null
+                };
+                pendingAttachments.push(entry);
+                renderPendingContext();
+                uploadAttachment(file, entry);
+            });
+        }
+
+        async function uploadAttachment(file, entry) {
+            entry.status = 'uploading';
+            entry.error = '';
+            renderPendingContext();
+            try {
+                const contentBase64 = await readBase64(file);
+                const sessionId = chatSessionId || await ensureChatSession();
+                const stored = await DCodeApi.post('/api/v1/attachments', {
+                    sessionId: sessionId || undefined,
+                    filename: file.name,
+                    mimeType: file.type || 'application/octet-stream',
+                    contentBase64: contentBase64
+                });
+                entry.id = stored.id;
+                entry.filename = stored.filename || file.name;
+                entry.mimeType = stored.mimeType || file.type || '';
+                entry.sizeBytes = stored.sizeBytes || file.size;
+                entry.hasText = stored.hasText;
+                entry.status = 'ready';
+                DCodeApp.logConsole('info', 'Attached ' + entry.filename
+                    + ' (' + formatBytes(entry.sizeBytes) + ')');
+            } catch (e) {
+                entry.status = 'error';
+                entry.error = 'upload failed: ' + (e.message || e);
+                DCodeApp.logConsole('error', 'Attachment upload failed for '
+                    + file.name + ': ' + entry.error);
+            }
+            renderPendingContext();
+        }
+
+        function readBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('cannot read file'));
+                reader.onload = () => {
+                    const result = String(reader.result || '');
+                    const comma = result.indexOf(',');
+                    resolve(comma >= 0 ? result.slice(comma + 1) : result);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function isImage(mimeType) {
+            return String(mimeType || '').startsWith('image/');
+        }
+
+        composerWrap.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            composerWrap.classList.add('chat-drop-active');
+        });
+        composerWrap.addEventListener('dragleave', () => {
+            composerWrap.classList.remove('chat-drop-active');
+        });
+        composerWrap.addEventListener('drop', (event) => {
+            event.preventDefault();
+            composerWrap.classList.remove('chat-drop-active');
+            addFiles(Array.from((event.dataTransfer && event.dataTransfer.files) || []));
+        });
+        composer.addEventListener('paste', (event) => {
+            const items = Array.from((event.clipboardData && event.clipboardData.files) || []);
+            const files = items.filter((file) => file && file.size > 0);
+            if (files.length) {
+                event.preventDefault();
+                addFiles(files);
+            }
+        });
+
+        // ============================================================ streaming
 
         function setStreaming(value) {
             streaming = value;
             sendBtn.disabled = value;
             stopBtn.disabled = !value;
             composer.disabled = value;
+            attachBtn.disabled = value;
         }
 
-        function send() {
+        async function send() {
+            if (streaming) { return; }
             const prompt = composer.value.trim();
-            if (!prompt || streaming || !runtimeSelect.value || !modelSelect.value) {
+            const readyAttachments = pendingAttachments.filter((item) =>
+                item.status === 'ready');
+            if (pendingAttachments.some((item) => item.status === 'uploading')) {
+                DCodeApp.logConsole('error', 'Wait for the attachment upload to finish.');
                 return;
             }
-            composer.value = '';
-            appendMessage('user', prompt);
-            history.push({ role: 'user', content: prompt });
-            const assistantBody = appendMessage('assistant', '');
-            assistantBody.classList.add('chat-streaming');
-            assistantBody.textContent = '…';
+            if (!prompt && !pendingQuotes.length && !pendingComments.length
+                && !readyAttachments.length) {
+                return;
+            }
+            const selection = (window.DCodeApp && window.DCodeApp.getSelection)
+                ? window.DCodeApp.getSelection() : { runtimeId: null, modelId: null };
+            if (!selection.runtimeId || !selection.modelId) {
+                DCodeApp.logConsole('error',
+                    'Choose a runtime and model in the top bar before sending.');
+                return;
+            }
+
+            const quotes = pendingQuotes.slice();
+            const comments = pendingComments.slice();
+            const attachments = readyAttachments.slice();
+            let sessionId = null;
+            try {
+                sessionId = await ensureChatSession();
+            } catch (e) {
+                DCodeApp.logConsole('warning', 'Chat is not persisted: '
+                    + (e.message || e));
+            }
+            if (sessionId) {
+                await historyPromise;
+            }
+            const payload = {
+                runtimeId: selection.runtimeId,
+                model: selection.modelId,
+                messages: history.slice(),
+                text: prompt,
+                quotes: quotes.map(quotePayload),
+                comments: comments.map(commentPayload),
+                attachments: attachments.map((item) => ({ id: item.id }))
+            };
+            if (sessionId) { payload.sessionId = sessionId; }
 
             setStreaming(true);
             abort = new AbortController();
             requestId = null;
             let full = '';
+            let accepted = false;
+            let assistantBody = null;
 
-            fetch(DCodeApi.base + '/api/v1/inference/chat/stream', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    runtimeId: runtimeSelect.value,
-                    model: modelSelect.value,
-                    messages: history.slice()
-                }),
-                signal: abort.signal
-            }).then((response) => {
+            try {
+                const response = await fetch(DCodeApi.base + '/api/v1/inference/chat/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    signal: abort.signal
+                });
                 if (!response.ok) {
-                    return response.json().then((payload) => {
-                        throw new Error((payload && payload.message)
-                            || ('HTTP ' + response.status));
-                    });
+                    let message = 'HTTP ' + response.status;
+                    try {
+                        const error = await response.json();
+                        message = (error && error.message) || message;
+                    } catch (e) { /* non-json error */ }
+                    throw new Error(message);
                 }
+                accepted = true;
+                // The backend accepted the turn: clear only now, so a failed
+                // submission never loses pending context.
+                composer.value = '';
+                clearPending();
+                const userText = { text: prompt, quotes: quotes, comments: comments,
+                    attachments: attachments };
+                appendUserMessage(userText, uid('u'));
+                if (!sessionId) {
+                    history.push({ role: 'user', content: structuredHistoryText(userText) });
+                }
+                assistantBody = makeMessageShell('assistant');
+                assistantBody.classList.add('chat-streaming');
+                assistantBody.textContent = '…';
+
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let buffer = '';
                 let finished = false;
 
-                function pump() {
-                    return reader.read().then(({ done, value }) => {
-                        buffer += decoder.decode(value || new Uint8Array(),
-                            { stream: !done });
-                        let idx;
-                        while ((idx = buffer.indexOf('\n\n')) >= 0) {
-                            handleFrame(buffer.slice(0, idx));
-                            buffer = buffer.slice(idx + 2);
-                        }
-                        if (!done && !finished) {
-                            return pump();
-                        }
-                    });
-                }
+                const pump = () => reader.read().then(({ done, value }) => {
+                    buffer += decoder.decode(value || new Uint8Array(),
+                        { stream: !done });
+                    let idx;
+                    while ((idx = buffer.indexOf('\n\n')) >= 0) {
+                        handleFrame(buffer.slice(0, idx));
+                        buffer = buffer.slice(idx + 2);
+                    }
+                    if (!done && !finished) {
+                        return pump();
+                    }
+                });
 
-                function handleFrame(frame) {
+                const handleFrame = (frame) => {
                     let event = '';
                     let data = '';
                     for (const line of frame.split('\n')) {
@@ -218,40 +919,66 @@ window.DCodeChat = (function () {
                         }
                     }
                     if (!data) { return; }
-                    let payload;
-                    try { payload = JSON.parse(data); } catch (e) { return; }
+                    let parsed;
+                    try { parsed = JSON.parse(data); } catch (e) { return; }
                     if (event === 'start') {
-                        requestId = payload.requestId;
+                        requestId = parsed.requestId;
                     } else if (event === 'done') {
                         finished = true;
-                        assistantBody.innerHTML = DCodeMarkdown.renderMarkdown(full || '');
+                        const text = parsed.content || full;
+                        const row = assistantBody.closest('.chat-msg');
+                        const localId = row.dataset.messageId;
+                        row.dataset.content = text;
+                        assistantBody.innerHTML = DCodeMarkdown.renderMarkdown(text);
                         assistantBody.classList.remove('chat-streaming');
-                        if (payload.cancelled) {
+                        if (parsed.messageId) {
+                            // Resolve the live-stream local id to the durable message id
+                            // so quotes/comments reference the persisted identity.
+                            durableIds.set(localId, parsed.messageId);
+                            row.dataset.messageId = parsed.messageId;
+                        }
+                        if (parsed.cancelled) {
                             assistantBody.appendChild(
                                 el('span', 'chat-note', ' [cancelled]'));
                         }
-                        history.push({ role: 'assistant', content: payload.content || full });
+                        if (!sessionId) {
+                            history.push({ role: 'assistant', content: text });
+                        }
                         endStream();
+                        if (sessionId) { historyPromise = refreshHistory(sessionId); }
                     } else if (event === 'error') {
                         finished = true;
                         assistantBody.classList.remove('chat-streaming');
                         assistantBody.appendChild(
-                            el('span', 'chat-error', ' ⚠ ' + (payload.message || 'failed')));
+                            el('span', 'chat-error', ' ⚠ '
+                                + (parsed.message || 'failed')));
                         endStream();
-                    } else if (typeof payload.token === 'string') {
-                        full += payload.token;
+                        if (sessionId) { historyPromise = refreshHistory(sessionId); }
+                    } else if (typeof parsed.token === 'string') {
+                        full += parsed.token;
                         assistantBody.innerHTML = DCodeMarkdown.renderMarkdown(full);
-                        transcript.scrollTop = transcript.scrollHeight;
+                        scrollToBottom();
+                    }
+                };
+                await pump();
+            } catch (e) {
+                if (assistantBody) {
+                    assistantBody.classList.remove('chat-streaming');
+                    if (e.name !== 'AbortError') {
+                        assistantBody.appendChild(
+                            el('span', 'chat-error', ' ⚠ ' + e.message));
                     }
                 }
-                return pump();
-            }).catch((e) => {
-                assistantBody.classList.remove('chat-streaming');
-                if (e.name !== 'AbortError') {
-                    assistantBody.appendChild(el('span', 'chat-error', ' ⚠ ' + e.message));
+                if (!accepted) {
+                    // Nothing was submitted: keep the composer and all pending items.
+                    DCodeApp.logConsole('error', 'Submission failed: ' + e.message);
+                    if (window.DCodeApp && window.DCodeApp.providerProblem) {
+                        window.DCodeApp.providerProblem(selection.runtimeId,
+                            e.message || 'no response');
+                    }
                 }
                 endStream();
-            });
+            }
         }
 
         function endStream() {
@@ -261,138 +988,184 @@ window.DCodeChat = (function () {
             composer.focus();
         }
 
+        function quotePayload(quote) {
+            return {
+                id: quote.id,
+                text: quote.text,
+                sourceType: quote.sourceType,
+                sourceMessageId: translateSourceId(quote.sourceMessageId),
+                startOffset: quote.startOffset,
+                endOffset: quote.endOffset,
+                contextBefore: quote.contextBefore,
+                contextAfter: quote.contextAfter,
+                order: quote.order
+            };
+        }
+
+        function commentPayload(comment) {
+            return {
+                id: comment.id,
+                text: comment.text,
+                quoteId: comment.quoteId || '',
+                sourceMessageId: translateSourceId(comment.sourceMessageId || ''),
+                selectedText: comment.selectedText || '',
+                order: comment.order
+            };
+        }
+
+        /** Maps a temporary streaming id to the durable persisted message id. */
+        function translateSourceId(id) {
+            if (id && durableIds.has(id)) {
+                return durableIds.get(id);
+            }
+            return id || '';
+        }
+
+        // ============================================================ persistence
+
+        async function ensureChatSession() {
+            if (chatSessionId) { return chatSessionId; }
+            if (sessionPromise) { return sessionPromise; }
+            sessionPromise = (async () => {
+                let workspaceId = '';
+                const workspaceSelect = document.getElementById('top-workspace');
+                if (workspaceSelect && workspaceSelect.value) {
+                    workspaceId = workspaceSelect.value;
+                }
+                if (!workspaceId) {
+                    const workspaces = await DCodeApi.get('/api/v1/workspaces');
+                    workspaceId = workspaces && workspaces.length ? workspaces[0].id : '';
+                }
+                if (!workspaceId) {
+                    throw new Error('no workspace available');
+                }
+                const selection = (window.DCodeApp && window.DCodeApp.getSelection)
+                    ? window.DCodeApp.getSelection() : { runtimeId: null, modelId: null };
+                const created = await DCodeApi.post('/api/v1/sessions', {
+                    title: 'Chat ' + new Date().toLocaleString(),
+                    workspaceId: workspaceId,
+                    providerId: selection.runtimeId || undefined,
+                    modelId: selection.modelId || undefined
+                });
+                chatSessionId = created.id;
+                saveChatSession(chatSessionId, workspaceId);
+                return chatSessionId;
+            })();
+            try {
+                return await sessionPromise;
+            } finally {
+                sessionPromise = null;
+            }
+        }
+
+        async function refreshHistory(sessionId) {
+            try {
+                const messages = await DCodeApi.get('/api/v1/sessions/'
+                    + sessionId + '/messages');
+                history = (messages || [])
+                    .filter((message) => message.role === 'USER'
+                        || message.role === 'ASSISTANT')
+                    .map((message) => ({
+                        role: message.role === 'USER' ? 'user' : 'assistant',
+                        content: message.content
+                    }));
+            } catch (e) {
+                DCodeApp.logConsole('warning', 'Could not refresh chat history: '
+                    + (e.message || e));
+            }
+        }
+
+        async function restoreSession() {
+            const saved = readChatSession();
+            if (!saved || !saved.sessionId) { return; }
+            if (chatSessionId) { return; }
+            chatSessionId = saved.sessionId;
+            try {
+                const messages = await DCodeApi.get('/api/v1/sessions/'
+                    + saved.sessionId + '/messages');
+                if (chatSessionId !== saved.sessionId) { return; }
+                if (!messages || !messages.length) { return; }
+                messages.forEach((message) => {
+                    if (message.role === 'USER') {
+                        const metadata = message.metadata;
+                        if (metadata && (metadata.quotes || metadata.comments
+                            || metadata.attachments || metadata.text)) {
+                            appendUserMessage({
+                                text: metadata.text || message.content,
+                                quotes: metadata.quotes || [],
+                                comments: metadata.comments || [],
+                                attachments: metadata.attachments || []
+                            }, message.id);
+                        } else {
+                            appendUserMessage({ text: message.content }, message.id);
+                        }
+                    } else if (message.role === 'ASSISTANT') {
+                        appendAssistantMessage(message.content, message.id);
+                    }
+                });
+                await refreshHistory(saved.sessionId);
+            } catch (e) {
+                clearChatSession();
+                chatSessionId = null;
+            }
+        }
+
+        function structuredHistoryText(structured) {
+            let out = structured.text || '';
+            if (structured.quotes && structured.quotes.length) {
+                out += '\n\n[Quoted context]\n' + structured.quotes.map((quote) =>
+                    '> ' + quote.text).join('\n');
+            }
+            if (structured.comments && structured.comments.length) {
+                out += '\n\n[Comments]\n' + structured.comments.map((comment) =>
+                    (comment.selectedText ? '"' + comment.selectedText + '": ' : '')
+                    + comment.text).join('\n');
+            }
+            if (structured.attachments && structured.attachments.length) {
+                out += '\n\n[Attachments]\n' + structured.attachments.map((attachment) =>
+                    attachment.filename).join('\n');
+            }
+            return out;
+        }
+
+        function showTransientProblem(title, message) {
+            if (window.DCodeApp && window.DCodeApp.toast) {
+                window.DCodeApp.toast(title + ': ' + message);
+                return;
+            }
+            DCodeApp.logConsole('warning', title + ': ' + message);
+        }
+
+        // ============================================================ controls
+
         stopBtn.onclick = () => {
             if (abort) { abort.abort(); }
             if (requestId) {
-                DCodeApi.post('/api/v1/inference/cancel', { requestId })
-                    .catch(() => {});
+                DCodeApi.post('/api/v1/inference/cancel', { requestId }).catch(() => {});
             }
             setStreaming(false);
         };
         clearBtn.onclick = () => {
-            history.length = 0;
+            history = [];
+            chatSessionId = null;
+            clearChatSession();
+            clearPending();
             transcript.innerHTML = '';
             transcript.appendChild(welcome);
+            composer.value = '';
+            composer.focus();
         };
         sendBtn.onclick = send;
-        composer.onkeydown = (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
+        composer.onkeydown = (event) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
                 send();
             }
         };
 
-        // ---- load runtimes/models, pick an intuitive default ----
-        function pickDefaultRuntime(runtimes) {
-            const enabled = runtimes.filter((r) => r.enabled);
-            if (!enabled.length) { return null; }
-            // Prefer a runtime that is actually reachable (so model discovery works),
-            // then the server default, then a chat-capable runtime. Never prefer a known
-            // unreachable/native protocol-test runtime when a reachable one exists.
-            const reachable = enabled.filter((r) => r.status && r.status.reachable);
-            const pool = reachable.length ? reachable : enabled;
-            return pool.find((r) => r.default)
-                || pool.find((r) => r.id === 'ollama')
-                || pool.find((r) => r.id !== 'enr')
-                || pool[0];
-        }
-
-        const SELECTION_KEY = 'dcode.chat.selection.v1';
-
-        function readSelection() {
-            try {
-                const raw = localStorage.getItem(SELECTION_KEY);
-                return raw ? JSON.parse(raw) : null;
-            } catch (e) { return null; }
-        }
-
-        function saveSelection() {
-            try {
-                localStorage.setItem(SELECTION_KEY, JSON.stringify({
-                    runtimeId: runtimeSelect.value,
-                    modelId: modelSelect.value
-                }));
-            } catch (e) { /* storage unavailable */ }
-        }
-
-        function showModelHint(text) {
-            modelHint.textContent = text || '';
-            modelHint.hidden = !text;
-        }
-
-        function loadModels(selectModelId, autoSelectDefault) {
-            modelSelect.innerHTML = '';
-            showModelHint('');
-            if (!runtimeSelect.value) { saveSelection(); return Promise.resolve(); }
-            return DCodeApi.get('/api/v1/runtimes/' + runtimeSelect.value + '/models')
-                .then((models) => {
-                    const usable = (models || []).filter((m) => m.available !== false);
-                    const chatModels = usable.filter(
-                        (m) => !PROTOCOL_TEST_MODELS.has(m.id));
-                    const list = chatModels.length ? chatModels : usable;
-                    let matched = false;
-                    for (const model of list) {
-                        const option = el('option', null, model.id);
-                        option.value = model.id;
-                        modelSelect.appendChild(option);
-                        if (selectModelId && model.id === selectModelId) {
-                            matched = true;
-                        }
-                    }
-                    if (!list.length) {
-                        const option = el('option', null, '(no models published)');
-                        option.value = '';
-                        modelSelect.appendChild(option);
-                    } else if (matched) {
-                        modelSelect.value = selectModelId;
-                    } else if (autoSelectDefault) {
-                        modelSelect.selectedIndex = 0;
-                    } else {
-                        // Runtime switched: never silently pick an arbitrary model.
-                        const placeholder = el('option', null, '(select a model)');
-                        placeholder.value = '';
-                        modelSelect.insertBefore(placeholder, modelSelect.firstChild);
-                        modelSelect.value = '';
-                        showModelHint(selectModelId
-                            ? 'Previous model "' + selectModelId
-                                + '" is not available on this runtime — select a model.'
-                            : 'Select a model for this runtime.');
-                    }
-                    saveSelection();
-                })
-                .catch((e) => {
-                    DCodeApp.logConsole('error', e.message);
-                    showModelHint('Could not load models for this runtime: '
-                        + (e.message || 'unreachable') + ' — check the runtime.');
-                    if (window.DCodeApp && window.DCodeApp.providerProblem) {
-                        window.DCodeApp.providerProblem(runtimeSelect.value,
-                            e.message || 'no response');
-                    }
-                });
-        }
-
-        runtimeSelect.onchange = () => loadModels(modelSelect.value, false);
-        modelSelect.onchange = saveSelection;
-
-        DCodeApi.get('/api/v1/runtimes').then((runtimes) => {
-            runtimeSelect.innerHTML = '';
-            const enabled = runtimes.filter((r) => r.enabled);
-            for (const runtime of enabled) {
-                const option = el('option', null,
-                    runtime.name + (runtime.default ? ' ★' : ''));
-                option.value = runtime.id;
-                runtimeSelect.appendChild(option);
-            }
-            const saved = readSelection();
-            const savedRuntime = saved && saved.runtimeId
-                ? enabled.find((r) => r.id === saved.runtimeId) : null;
-            const preferred = savedRuntime || pickDefaultRuntime(runtimes);
-            if (preferred) { runtimeSelect.value = preferred.id; }
-            const restoreModel = (saved && savedRuntime
-                && saved.runtimeId === preferred.id) ? saved.modelId : null;
-            loadModels(restoreModel, true);
-        }).catch((e) => DCodeApp.logConsole('error', e.message));
-
+        // ---- runtime/model selection: owned exclusively by the top bar ----
+        renderPendingContext();
+        restoreSession();
         setTimeout(() => composer.focus(), 50);
         return root;
     }

@@ -538,5 +538,38 @@ public final class SchemaMigrationService {
                         s.execute("ALTER TABLE candidates ADD COLUMN baseline_ref TEXT");
                     }
                 }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 16;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Structured user turns: the canonical message content stays in the
+                    // message row; the originating structure (quotes, comments and
+                    // attachment references) is preserved as JSON. Attachments are stored
+                    // as durable artifacts referenced by stable ids, never inlined into
+                    // the conversation database.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("ALTER TABLE messages ADD COLUMN metadata_json TEXT"
+                                + " NOT NULL DEFAULT '{}'");
+                        s.execute("CREATE TABLE attachments("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT REFERENCES sessions(id) ON DELETE CASCADE,"
+                                + "filename TEXT NOT NULL,"
+                                + "mime_type TEXT NOT NULL,"
+                                + "size_bytes INTEGER NOT NULL,"
+                                + "checksum TEXT NOT NULL,"
+                                + "storage_path TEXT NOT NULL,"
+                                + "text_content TEXT,"
+                                + "status TEXT NOT NULL,"
+                                + "error TEXT,"
+                                + "created_at TEXT NOT NULL)");
+                        s.execute("CREATE INDEX idx_attachments_session"
+                                + " ON attachments(session_id, created_at)");
+                    }
+                }
             });
 }

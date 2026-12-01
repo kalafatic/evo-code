@@ -113,6 +113,14 @@ class ProcessEventsReplayTest {
             Thread.sleep(50);
         }
 
+        // The terminal state is written before the executor's finally block; wait for the
+        // execution thread itself so the test never tears down the database under it.
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (executor.isExecuting(session.getId())
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(25);
+        }
+
         // Durable replay: the process-intelligence events are all persisted and can be
         // re-read after a "reconnection" via cursor-based replay.
         var replay = eventLog.replay(session.getId(), 0, 500);

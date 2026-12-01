@@ -21,11 +21,13 @@ import eu.kalafatic.dcode.core.service.ServiceAvailabilityGate;
 import eu.kalafatic.dcode.core.service.SessionService;
 import eu.kalafatic.dcode.core.service.VerificationService;
 import eu.kalafatic.dcode.core.service.WorkspaceService;
+import eu.kalafatic.dcode.core.service.AttachmentService;
 import eu.kalafatic.dcode.persistence.config.DurableConfigurationService;
 import eu.kalafatic.dcode.persistence.db.SchemaMigrationService;
 import eu.kalafatic.dcode.persistence.db.SqliteDatabaseManager;
 import eu.kalafatic.dcode.persistence.events.EventLog;
 import eu.kalafatic.dcode.persistence.recovery.SessionRecoveryService;
+import eu.kalafatic.dcode.persistence.service.SqliteAttachmentService;
 import eu.kalafatic.dcode.persistence.service.SqliteBuildResultService;
 import eu.kalafatic.dcode.persistence.service.SqliteCandidateService;
 import eu.kalafatic.dcode.persistence.service.SqliteChangeSetService;
@@ -73,6 +75,7 @@ public final class PersistenceActivator implements BundleActivator {
     private ServiceRegistration<ModelPerformanceService> modelPerformanceRegistration;
     private ServiceRegistration<CandidateService> candidateRegistration;
     private ServiceRegistration<InterventionService> interventionRegistration;
+    private ServiceRegistration<AttachmentService> attachmentRegistration;
     private EventLog eventLog;
     private DurableConfigurationService durableConfig;
     private ServiceRegistration<ConfigurationService> configRegistration;
@@ -127,10 +130,13 @@ public final class PersistenceActivator implements BundleActivator {
             SqliteCandidateService candidateService = new SqliteCandidateService(database);
             SqliteInterventionService interventionService =
                     new SqliteInterventionService(database);
+            SqliteAttachmentService attachmentService =
+                    new SqliteAttachmentService(database, configuration.dataDir());
             SqliteSessionService sessionService =
                     new SqliteSessionService(database, eventBus, workspaceService,
                             changeSetService, verificationService, reviewService,
                             auditService);
+            sessionService.setAttachmentService(attachmentService);
 
             eventLog = new EventLog(database, eventBus);
 
@@ -168,6 +174,8 @@ public final class PersistenceActivator implements BundleActivator {
                     candidateService, highRanking);
             interventionRegistration = context.registerService(InterventionService.class,
                     interventionService, highRanking);
+            attachmentRegistration = context.registerService(AttachmentService.class,
+                    attachmentService, highRanking);
 
             // Restart recovery runs only for the primary server. A transient/secondary
             // process (a CLI command, or a second DCode instance) that finds the
@@ -262,6 +270,9 @@ public final class PersistenceActivator implements BundleActivator {
         if (interventionRegistration != null) {
             interventionRegistration.unregister();
         }
+        if (attachmentRegistration != null) {
+            attachmentRegistration.unregister();
+        }
         if (database != null) {
             database.close();
         }
@@ -284,6 +295,7 @@ public final class PersistenceActivator implements BundleActivator {
         modelPerformanceRegistration = null;
         candidateRegistration = null;
         interventionRegistration = null;
+        attachmentRegistration = null;
         eventLog = null;
         durableConfig = null;
         database = null;

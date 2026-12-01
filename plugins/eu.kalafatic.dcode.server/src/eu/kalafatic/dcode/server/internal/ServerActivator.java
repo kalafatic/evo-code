@@ -118,6 +118,8 @@ public final class ServerActivator implements BundleActivator {
                         eventBus));
         api.setCandidateSupplier(() -> services.get(
                 eu.kalafatic.dcode.core.service.CandidateService.class));
+        api.setAttachmentSupplier(() -> services.get(
+                eu.kalafatic.dcode.core.service.AttachmentService.class));
         eu.kalafatic.dcode.server.ControlRoomService controlRoom =
                 new eu.kalafatic.dcode.server.ControlRoomService(sessionSupplier,
                         workspaceSupplier,

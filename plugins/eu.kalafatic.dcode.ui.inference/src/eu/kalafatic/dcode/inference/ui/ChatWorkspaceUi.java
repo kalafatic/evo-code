@@ -42,6 +42,20 @@ public interface ChatWorkspaceUi {
     void addMessage(MessageKind kind, String author, String content);
 
     /**
+     * Appends one complete message entry with its durable message id so quoted selections
+     * can reference the originating message.
+     */
+    default void addMessage(MessageKind kind, String author, String content,
+                            String messageId) {
+        addMessage(kind, author, content);
+    }
+
+    /** Restores the last composer input after a recoverable submission failure. */
+    default void restorePendingInput() {
+        // optional for products that do not keep a submission snapshot
+    }
+
+    /**
      * Starts a streaming entry and returns its id; subsequent
      * {@link #appendToStreaming} calls append incrementally.
      */
@@ -51,6 +65,16 @@ public interface ChatWorkspaceUi {
 
     /** Replaces the streaming entry content with the authoritative final content. */
     void finishStreaming(String entryId, String content);
+
+    /** Finishes a streaming entry and pins its durable message id (source references). */
+    default void finishStreaming(String entryId, String content, String messageId) {
+        finishStreaming(entryId, content);
+    }
+
+    /** Remaps pending source references from temporary ids to durable message ids. */
+    default void remapSourceIds(java.util.Map<String, String> mapping) {
+        // optional for products that do not resolve streaming source references
+    }
 
     /** Drops a streaming entry (e.g. superseded by an authoritative message). */
     void cancelStreaming(String entryId);

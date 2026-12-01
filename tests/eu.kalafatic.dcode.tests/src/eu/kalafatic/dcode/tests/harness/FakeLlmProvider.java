@@ -9,14 +9,17 @@ import eu.kalafatic.dcode.config.provider.LlmProvider;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Deterministic scripted LLM provider for harness tests. Responses are consumed in
- * order; the last response repeats when the queue is exhausted.
+ * order; the last response repeats when the queue is exhausted. Every received request
+ * is recorded so tests can prove which structured context actually reached the provider.
  */
 public class FakeLlmProvider implements LlmProvider {
 
     private final Deque<String> responses = new ArrayDeque<>();
+    private final List<ChatRequest> requests = new CopyOnWriteArrayList<>();
     private final boolean throwing;
     private final String id;
 
@@ -74,6 +77,7 @@ public class FakeLlmProvider implements LlmProvider {
 
     @Override
     public ChatResponse complete(ChatRequest request) {
+        requests.add(request);
         if (throwing) {
             throw new eu.kalafatic.dcode.config.provider.ProviderException(
                     "simulated provider failure");
@@ -88,5 +92,10 @@ public class FakeLlmProvider implements LlmProvider {
             response = "{\"final\":\"done\"}";
         }
         return new ChatResponse(response, "stop", 1, 1);
+    }
+
+    /** Requests received by this provider, in order (for model-facing assertions). */
+    public List<ChatRequest> requests() {
+        return List.copyOf(requests);
     }
 }

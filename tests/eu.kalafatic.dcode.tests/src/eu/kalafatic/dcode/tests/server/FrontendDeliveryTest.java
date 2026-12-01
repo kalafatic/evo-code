@@ -1,6 +1,7 @@
 package eu.kalafatic.dcode.tests.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,7 +34,7 @@ class FrontendDeliveryTest {
             "web/help.html", "web/controlroom.html",
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js");
 
-    private static final String BUILD = "web-20261127-r7";
+    private static final String BUILD = "web-20261130-r1";
 
     @Test
     void firstRowSelectorsAndProviderPopupAreDelivered() throws Exception {
@@ -46,8 +47,22 @@ class FrontendDeliveryTest {
         String app = readBundle(bundle, "web/js/app.js");
         assertTrue(app.contains("provider-problem"), "app must support the provider-problem modal");
         assertTrue(app.contains("showProviderProblem"), "app must expose the provider popup");
+        assertTrue(app.contains("getSelection"), "app must expose the shared selection store");
         String chat = readBundle(bundle, "web/js/chat.js");
-        assertTrue(chat.contains("providerProblem"), "chat must surface provider problems");
+        assertTrue(chat.contains("getSelection"), "chat must read the top-bar selection");
+        assertFalse(chat.contains("chat-selectors"),
+                "chat must not render a second runtime/model selection bar");
+        assertFalse(chat.contains("selectionLabel"),
+                "chat must not render a duplicate selection indicator");
+        assertTrue(chat.contains("chat-selection-menu"), "chat must offer a selection action menu");
+        assertTrue(chat.contains("pendingComments"), "chat must support multiple pending comments");
+        assertTrue(chat.contains("pendingQuotes"), "chat must support multiple pending quotes");
+        assertTrue(chat.contains("/api/v1/attachments"), "chat must upload attachments");
+        assertTrue(chat.contains("commentPayload"), "chat must serialize anchored comments");
+        String css = readBundle(bundle, "web/css/app.css");
+        assertTrue(css.contains(".chat-context-area"), "pending context must be bounded and styled");
+        assertTrue(css.contains(".chat-selection-menu"), "selection menu must be styled");
+        assertTrue(css.contains(".chat-comment-editor"), "anchored comment editor must be styled");
     }
 
     private static String readBundle(org.osgi.framework.Bundle bundle, String file)

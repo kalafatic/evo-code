@@ -145,6 +145,30 @@ public final class MultiAgentRuntime {
     }
 
     /**
+     * Latest structured user-turn metadata of the parent session. Delegated agents
+     * receive it as machine-readable context so quote/comment/attachment associations
+     * survive delegation and replanning.
+     */
+    private String latestStructuredMetadata(String sessionId) {
+        SessionService service = sessionSupplier.get();
+        if (service == null) {
+            return null;
+        }
+        try {
+            java.util.List<eu.kalafatic.dcode.core.model.Message> messages =
+                    service.listMessages(sessionId);
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                if (messages.get(i).hasMetadata()) {
+                    return messages.get(i).metadataJson();
+                }
+            }
+        } catch (RuntimeException e) {
+            // Metadata propagation is best-effort; it must never fail delegation.
+        }
+        return null;
+    }
+
+    /**
      * Runs the given subtasks concurrently (respecting dependencies and the concurrency
      * bound), collects their results and returns them in submission order.
      */
@@ -349,6 +373,10 @@ public final class MultiAgentRuntime {
         services.put("sessionService", sessionSupplier.get());
         services.put("eventBus", eventBus);
         services.put("agentRunId", run.id());
+        String structured = latestStructuredMetadata(sessionId);
+        if (structured != null && !structured.isBlank()) {
+            services.put("structuredInputJson", structured);
+        }
 
         ToolCallingAgentLoop.Outcome outcome;
         try {

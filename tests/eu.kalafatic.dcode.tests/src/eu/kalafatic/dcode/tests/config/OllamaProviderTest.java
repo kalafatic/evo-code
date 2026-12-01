@@ -87,4 +87,17 @@ class OllamaProviderTest {
                 () -> provider.complete(new ChatRequest("m", List.of(ChatMessage.user("x")), 0, 0)));
         assertTrue(e.getMessage().contains("500"));
     }
+
+    @Test
+    void sendsImagesForVisionModels() throws IOException {
+        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"saw it\"},"
+                        + "\"done\":true,\"done_reason\":\"stop\","
+                        + "\"prompt_eval_count\":1,\"eval_count\":1}"));
+        provider.complete(new ChatRequest("llava", List.of(
+                ChatMessage.user("describe", List.of("data:image/png;base64,AAE="))), 0, 0));
+        MockHttpServer.Request request = mock.requests().get(0);
+        assertTrue(request.body().contains("\"images\":[\"data:image/png;base64,AAE=\"]"),
+                request.body());
+    }
 }
