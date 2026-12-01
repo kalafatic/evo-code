@@ -78,15 +78,8 @@ window.DCodeChat = (function () {
     function render() {
         const root = el('div', 'chat-view');
 
-        // ---- header: title + read-only runtime/model indicator (top bar owns it) ----
-        const header = el('div', 'chat-header');
-        const title = el('div', 'chat-title');
-        title.appendChild(el('span', 'chat-title-icon', '💬'));
-        title.appendChild(el('span', 'chat-title-main', 'Chat'));
-        title.title = 'Select text in any response to quote it or attach a comment. '
-            + 'Add files, then submit everything together.';
-        header.appendChild(title);
-        root.appendChild(header);
+        // The top bar owns navigation and runtime/model selection; the chat view starts
+        // directly with the transcript (no redundant header row).
 
         // ---- transcript ----
         const transcript = el('div', 'chat-transcript');

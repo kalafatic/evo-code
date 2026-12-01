@@ -54,6 +54,8 @@ class FrontendDeliveryTest {
                 "chat must not render a second runtime/model selection bar");
         assertFalse(chat.contains("selectionLabel"),
                 "chat must not render a duplicate selection indicator");
+        assertFalse(chat.contains("chat-header"),
+                "chat must not render a redundant header row");
         assertTrue(chat.contains("chat-selection-menu"), "chat must offer a selection action menu");
         assertTrue(chat.contains("pendingComments"), "chat must support multiple pending comments");
         assertTrue(chat.contains("pendingQuotes"), "chat must support multiple pending quotes");

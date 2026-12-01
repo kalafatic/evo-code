@@ -754,38 +754,6 @@ td.sev-warning { color: var(--yellow); }
     background: var(--bg);
 }
 
-.chat-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 8px var(--evo-gutter);
-    border-bottom: 1px solid var(--border);
-    background: var(--panel);
-    flex-wrap: nowrap;
-    min-height: 40px;
-    flex: none;
-}
-
-.chat-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: none;
-}
-.chat-title-icon {
-    font-size: 15px;
-    line-height: 1;
-}
-.chat-title-main {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--text);
-}
-.chat-title-sub {
-    display: none;
-}
-
 .chat-transcript {
     flex: 1 1 auto;
     min-height: 0;
