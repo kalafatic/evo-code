@@ -88,6 +88,14 @@ public final class PdeInspectBundleTool extends AbstractJavaTool {
                     node.put("point", extension.point());
                     node.put("id", extension.id());
                     node.put("name", extension.name());
+                    ArrayNode instances = node.putArray("instances");
+                    for (PluginXmlInfo.ExtensionInstance instance : extension.instances()) {
+                        ObjectNode item = instances.addObject();
+                        item.put("element", instance.element());
+                        item.put("id", instance.id());
+                        item.put("name", instance.name());
+                        item.put("class", instance.className());
+                    }
                 }
             }
             return ToolResult.ok(root.toString());

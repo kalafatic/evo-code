@@ -13,6 +13,7 @@ import eu.kalafatic.dcode.core.event.DCodeEventType;
 import eu.kalafatic.dcode.core.event.EventBus;
 import eu.kalafatic.dcode.core.event.StandardEvent;
 import eu.kalafatic.dcode.core.log.DCodeLog;
+import java.util.ArrayList;
 import eu.kalafatic.dcode.core.model.AgentRole;
 import eu.kalafatic.dcode.core.model.BuildResult;
 import eu.kalafatic.dcode.core.model.ChangeSet;
@@ -101,6 +102,11 @@ public final class SessionExecutor {
     private Supplier<eu.kalafatic.dcode.core.service.ProcessService> processSupplier =
             () -> null;
     private EvaluationEngine evaluationEngine;
+    private final eu.kalafatic.dcode.harness.evaluation.DeterministicVerifier
+            deterministicVerifier =
+            new eu.kalafatic.dcode.harness.evaluation.DeterministicVerifier();
+    private final java.util.concurrent.ConcurrentHashMap<String, java.util.Set<String>>
+            blockedTools = new java.util.concurrent.ConcurrentHashMap<>();
     private int maxReworkCycles = 2;
     private int stagnationThreshold = 2;
     private Supplier<BuildResultService> buildResultSupplier = () -> null;
@@ -156,6 +162,15 @@ public final class SessionExecutor {
      */
     public void setEvaluationEngine(EvaluationEngine engine) {
         this.evaluationEngine = engine;
+    }
+
+    /** Blocks mutating tools for one session until an approval is granted. */
+    public void setBlockedTools(String sessionId, java.util.Collection<String> tools) {
+        if (tools == null || tools.isEmpty()) {
+            blockedTools.remove(sessionId);
+            return;
+        }
+        blockedTools.put(sessionId, java.util.Set.copyOf(tools));
     }
 
     /** Bounds the number of evolutionary rework cycles (default 2). */
@@ -439,6 +454,22 @@ public final class SessionExecutor {
             }
 
             var changeSets = changeManager.collectChanges(workspace, sessionId, run.id());
+            if (outcome.mutatingToolFailed() && changeSets.isEmpty()) {
+                // The agent attempted a state-changing operation, it failed, and no change
+                // exists. A final message alone cannot certify this task as complete.
+                String failure = "A source modification was attempted but failed and no "
+                        + "change was produced; completion cannot be certified. "
+                        + (outcome.error() == null ? "" : outcome.error());
+                agentEngine.finishRun(run.id(), ExecutionState.FAILED, failure);
+                recordProcessOutcome(sessionId, processService, strategy, Process.FAILED,
+                        Strategy.FAILED, "mutation failed with no change", failure);
+                sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                        "[FAILED] " + failure);
+                sessionService.transition(sessionId, SessionState.FAILED);
+                eventBus.publish(StandardEvent.of(DCodeEventType.SYSTEM_ERROR, sessionId,
+                        "{\"message\":\"" + escape(failure) + "\"}"));
+                return;
+            }
             for (var changeSet : changeSets) {
                 reviewService.createReview(sessionId, changeSet.id());
             }
@@ -470,6 +501,7 @@ public final class SessionExecutor {
             cancellations.remove(sessionId);
             taskOverrides.remove(sessionId);
             structuredMetadata.remove(sessionId);
+            blockedTools.remove(sessionId);
         }
     }
 
@@ -493,6 +525,34 @@ public final class SessionExecutor {
             String model = notBlank(sessionModel) ? sessionModel
                     : routeFallback(session).modelId();
             return new ModelSelection(sessionProvider, model);
+        }
+        if (notBlank(sessionModel)) {
+            // Explicit model without an explicit runtime: resolve the runtimes that
+            // actually publish it. Never replace the requested model with a default.
+            List<ModelSelection> candidates = new ArrayList<>();
+            for (var provider : providerRegistry.providers()) {
+                try {
+                    boolean available = providerRegistry.listModels(provider.providerId())
+                            .stream().anyMatch(model -> sessionModel.equals(model.id()));
+                    if (available) {
+                        candidates.add(new ModelSelection(provider.providerId(),
+                                sessionModel));
+                    }
+                } catch (RuntimeException e) {
+                    // discovery failed on this runtime: try the next
+                }
+            }
+            if (candidates.size() == 1) {
+                return candidates.get(0);
+            }
+            if (candidates.size() > 1) {
+                throw new ProviderException("Model '" + sessionModel + "' is available on "
+                        + "multiple runtimes " + candidates.stream()
+                                .map(ModelSelection::providerId).toList()
+                        + "; select a runtime explicitly");
+            }
+            throw new ProviderException("Model '" + sessionModel + "' is not available on "
+                    + "any registered runtime; select a compatible model");
         }
         return routeFallback(session);
     }
@@ -676,6 +736,10 @@ public final class SessionExecutor {
         services.put("sessionService", sessionSupplier.get());
         services.put("eventBus", eventBus);
         services.put("agentRunId", agentRunId);
+        java.util.Set<String> blocked = blockedTools.get(sessionId);
+        if (blocked != null && !blocked.isEmpty()) {
+            services.put("blockedTools", blocked);
+        }
         String structured = structuredMetadata.get(sessionId);
         if (structured == null || structured.isBlank()) {
             structured = latestStructuredMetadata(sessionId);
@@ -767,25 +831,57 @@ public final class SessionExecutor {
                 return;
             }
             if (evaluation.verdict() == EvaluationEngine.Verdict.INCONCLUSIVE) {
-                // Insufficient evidence: never a successful completion. Record a pending
-                // verification (not a fabricated "verified") and require a human decision,
-                // or fail a task that produced nothing to review.
-                recordVerification(sessionId, changes, evaluation);
+                // The LLM evaluator is unavailable/inconclusive. Never complete on that
+                // basis: fall back to deterministic build/test evidence, and report the
+                // provenance explicitly. A missing evaluator model must not disable
+                // objective verification nor create a false success.
+                var deterministic = deterministicVerifier.verify(
+                        buildResultSupplier.get(), sessionId, changes);
                 recordDecision(processService, sessionId, "EVALUATION_INCONCLUSIVE",
                         evaluation);
+                if (deterministic.outcome()
+                        == eu.kalafatic.dcode.harness.evaluation.DeterministicVerifier
+                                .Outcome.PASS) {
+                    recordDeterministicVerification(sessionId, changes, deterministic);
+                    updateStrategy(processService, strategy, Strategy.COMPLETED,
+                            "deterministic verification: " + deterministic.summary());
+                    sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                            "[DETERMINISTIC VERIFICATION] " + deterministic.summary()
+                                    + ". LLM evaluation unavailable: "
+                                    + evaluation.findings());
+                    completeAndTransition(sessionId, sessionService, changes, summary,
+                            processService, strategy);
+                    return;
+                }
+                recordVerification(sessionId, changes, evaluation);
                 updateStrategy(processService, strategy, Strategy.FAILED,
                         "inconclusive evaluation: " + evaluation.findings());
+                if (deterministic.outcome()
+                        == eu.kalafatic.dcode.harness.evaluation.DeterministicVerifier
+                                .Outcome.FAIL) {
+                    recordDeterministicVerification(sessionId, changes, deterministic);
+                    sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                            "[DETERMINISTIC VERIFICATION FAILED] " + deterministic.summary()
+                                    + ". LLM evaluation unavailable: "
+                                    + evaluation.findings());
+                    sessionService.transition(sessionId, SessionState.FAILED);
+                    experienceMemory().recordFailure(task, deterministic.summary(),
+                            "deterministic verification failed", sessionId);
+                    return;
+                }
                 if (changes.isEmpty()) {
                     sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                             "[EVALUATION INCONCLUSIVE] " + evaluation.findings()
-                                    + " (no changes to review)");
+                                    + " (no changes to review; "
+                                    + deterministic.summary() + ")");
                     sessionService.transition(sessionId, SessionState.FAILED);
                     experienceMemory().recordFailure(task, evaluation.findings(),
                             "inconclusive with no changes", sessionId);
                 } else {
                     sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                             "[EVALUATION INCONCLUSIVE] " + evaluation.findings()
-                                    + " (requires human review)");
+                                    + " (requires human review; "
+                                    + deterministic.summary() + ")");
                     sessionService.transition(sessionId, SessionState.WAITING_FOR_APPROVAL);
                 }
                 return;
@@ -896,7 +992,8 @@ public final class SessionExecutor {
         EvaluationEngine.Evidence evidence = new EvaluationEngine.Evidence(task, summary,
                 buildChangeSummary(changes), buildBuildTestSummary(session.getId()));
         long startMs = System.currentTimeMillis();
-        EvaluationEngine.Evaluation evaluation = evaluationEngine.evaluate(evidence, fallback);
+        EvaluationEngine.Evaluation evaluation = evaluationEngine.evaluateWith(evidence,
+                selection);
         agentEngine.finishRun(evalRun.id(), ExecutionState.COMPLETED, evaluation.summary());
         recordModelPerformance(session.getId(), evalRun.id(), AgentRole.EVALUATOR, selection,
                 evaluation.accepted(), evaluation.verdict().name(),
@@ -952,6 +1049,30 @@ public final class SessionExecutor {
             verification.record(sessionId, changeSet.id(), verdict,
                     "Independent evaluation (" + evaluation.confidence() + "): "
                             + evaluation.findings());
+        }
+    }
+
+    /**
+     * Records deterministic (build/test) evidence distinctly from LLM evaluation. The
+     * verdict is VERIFIED_WITH_LIMITATIONS because objective commands passed but no
+     * semantic model judgement was produced.
+     */
+    private void recordDeterministicVerification(String sessionId,
+            List<ChangeSet> changes,
+            eu.kalafatic.dcode.harness.evaluation.DeterministicVerifier.Result result) {
+        VerificationService verification = verificationSupplier.get();
+        if (verification == null) {
+            return;
+        }
+        VerificationService.Verdict verdict = result.outcome()
+                == eu.kalafatic.dcode.harness.evaluation.DeterministicVerifier.Outcome.PASS
+                        ? VerificationService.Verdict.VERIFIED_WITH_LIMITATIONS
+                        : VerificationService.Verdict.FAILED;
+        String detail = "Deterministic verification: " + result.summary()
+                + (result.evidence().isEmpty() ? ""
+                        : " | " + String.join("; ", result.evidence()));
+        for (ChangeSet changeSet : changes) {
+            verification.record(sessionId, changeSet.id(), verdict, detail);
         }
     }
 

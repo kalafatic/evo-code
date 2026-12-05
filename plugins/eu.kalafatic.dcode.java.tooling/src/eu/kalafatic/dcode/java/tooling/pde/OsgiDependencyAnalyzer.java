@@ -23,15 +23,19 @@ public final class OsgiDependencyAnalyzer {
             String bundlePath,
             String symbolicName,
             List<String> unresolvedImports,
-            Map<String, String> resolvedImports
+            Map<String, String> resolvedImports,
+            List<String> unresolvedRequireBundles,
+            List<String> resolvedRequireBundles
     ) {
     }
 
     private final Map<String, String> packageProviders = new LinkedHashMap<>();
+    private final java.util.Set<String> knownBundles = new java.util.HashSet<>();
 
     /** Indexes the exported packages of all bundles under the given root directory. */
     public void indexBundles(List<Path> roots) {
         packageProviders.clear();
+        knownBundles.clear();
         for (Path root : roots) {
             collectBundles(root).forEach(this::indexBundle);
         }
@@ -64,6 +68,7 @@ public final class OsgiDependencyAnalyzer {
         if (symbolicName.isBlank()) {
             return;
         }
+        knownBundles.add(symbolicName);
         for (BundleManifest.PackageClause export : manifest.exportPackage()) {
             packageProviders.putIfAbsent(export.name(), symbolicName);
         }
@@ -86,8 +91,22 @@ public final class OsgiDependencyAnalyzer {
                 unresolved.add(clause.name());
             }
         }
+        List<String> unresolvedBundles = new ArrayList<>();
+        List<String> resolvedBundles = new ArrayList<>();
+        for (String required : manifest.requireBundle()) {
+            if (required.isBlank()) {
+                continue;
+            }
+            if (knownBundles.contains(required)) {
+                resolvedBundles.add(required);
+            } else {
+                // Platform bundles are not part of the scanned workspace; they are
+                // reported separately rather than silently treated as satisfied.
+                unresolvedBundles.add(required);
+            }
+        }
         return new BundleAnalysis(manifestFile.toString(), manifest.symbolicName(),
-                unresolved, resolved);
+                unresolved, resolved, unresolvedBundles, resolvedBundles);
     }
 
     /** Analyzes every bundle under a root. */

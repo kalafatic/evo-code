@@ -37,12 +37,55 @@ import java.util.function.BooleanSupplier;
  */
 public final class ToolCallingAgentLoop {
 
-    /** Outcome of one loop execution. */
+    /**
+     * Outcome of one loop execution.
+     *
+     * @param mutatingToolFailed true when a state-changing tool failed during the run;
+     *                           completion must then not be certified from a final
+     *                           message alone
+     */
     public record Outcome(boolean success, String summary, int iterations, int toolCalls,
-                          String error) {
+                          String error, boolean mutatingToolFailed) {
+        public Outcome(boolean success, String summary, int iterations, int toolCalls,
+                       String error) {
+            this(success, summary, iterations, toolCalls, error, false);
+        }
     }
 
-    private static final int DEFAULT_MAX_ITERATIONS = 20;
+    /** Classification of one model message under the coding-agent protocol. */
+    public enum ActionKind {
+        /** A well-formed tool invocation. */
+        TOOL,
+        /** A well-formed final answer. */
+        FINAL,
+        /** Free text that is not shaped like an action (accepted as a final answer). */
+        PLAIN,
+        /** Shaped like a tool call but unparseable. Never treated as success. */
+        MALFORMED_TOOL,
+        /** Parsed JSON that is neither a valid tool call nor a valid final answer. */
+        INVALID,
+        /** Several valid tool calls in one message (executed sequentially). */
+        MULTI
+    }
+
+    /** Result of protocol classification, preserving the original text for diagnostics. */
+    public record ActionParse(ActionKind kind, JsonNode node, String error,
+                              boolean normalized, List<JsonNode> actions) {
+        public static ActionParse of(ActionKind kind, JsonNode node) {
+            return new ActionParse(kind, node, "", false, List.of());
+        }
+        public static ActionParse multi(List<JsonNode> actions) {
+            return new ActionParse(ActionKind.MULTI, null, "", false,
+                    List.copyOf(actions));
+        }
+        public ActionParse(ActionKind kind, JsonNode node, String error,
+                           boolean normalized) {
+            this(kind, node, error, normalized, List.of());
+        }
+    }
+
+    private static final int DEFAULT_MAX_ITERATIONS = 40;
+    private static final int MAX_PROTOCOL_ERRORS = 3;
 
     private final ProviderRegistry providers;
     private final ToolEngine toolEngine;
@@ -164,6 +207,16 @@ public final class ToolCallingAgentLoop {
         }
 
         int toolCalls = 0;
+        int protocolErrors = 0;
+        int toolErrors = 0;
+        boolean mutatingToolFailed = false;
+        java.util.Set<String> blockedTools = java.util.Set.of();
+        Object blockedService = services.get("blockedTools");
+        if (blockedService instanceof java.util.Collection<?> collection) {
+            java.util.Set<String> copy = new java.util.HashSet<>();
+            collection.forEach(item -> copy.add(String.valueOf(item)));
+            blockedTools = java.util.Set.copyOf(copy);
+        }
         try {
             for (int iteration = 0; iteration < maxIterations; iteration++) {
                 if (cancellationRequested.getAsBoolean()) {
@@ -186,25 +239,145 @@ public final class ToolCallingAgentLoop {
                 }
                 effectiveSessionService.appendMessage(session.getId(), MessageRole.ASSISTANT, text);
 
-                JsonNode action = parseAction(text);
-                if (action == null) {
-                    // Not JSON: treat as final answer (graceful degradation).
-                    return new Outcome(true, text, iteration + 1, toolCalls, null);
+                ActionParse parsed = classifyAction(text);
+                switch (parsed.kind()) {
+                    case PLAIN -> {
+                        // Not action-shaped: a genuine prose answer.
+                        return new Outcome(true, text, iteration + 1, toolCalls, null,
+                                mutatingToolFailed);
+                    }
+                    case FINAL -> {
+                        return new Outcome(true, parsed.node().path("final").asText(text),
+                                iteration + 1, toolCalls, null, mutatingToolFailed);
+                    }
+                    case MALFORMED_TOOL, INVALID -> {
+                        protocolErrors++;
+                        messages.add(ChatMessage.assistant(text));
+                        String diagnostic = parsed.kind() == ActionKind.MALFORMED_TOOL
+                                ? "PROTOCOL ERROR: the previous response was shaped like a "
+                                        + "tool call but is not valid JSON (" + parsed.error()
+                                        + ")."
+                                : "PROTOCOL ERROR: the previous response was JSON but "
+                                        + "contained neither a string 'tool' nor a string "
+                                        + "'final' field.";
+                        String corrective = diagnostic + " Respond with exactly one JSON "
+                                + "object: {\"tool\":\"<name>\",\"arguments\":{...}} or "
+                                + "{\"final\":\"<summary>\"}. Every string value must be "
+                                + "valid JSON: escape newlines as \\n, quotes as \\\" and "
+                                + "backslashes as \\\\. Do not wrap it in prose or code "
+                                + "fences. Do not repeat an action that already succeeded.";
+                        messages.add(ChatMessage.user(corrective));
+                        effectiveSessionService.appendMessage(session.getId(),
+                                MessageRole.SYSTEM, corrective);
+                        if (protocolErrors > MAX_PROTOCOL_ERRORS) {
+                            return new Outcome(false, "Agent protocol error after "
+                                    + protocolErrors + " malformed responses: "
+                                    + diagnostic + " | original response: "
+                                    + abbreviate(text), iteration + 1, toolCalls,
+                                    diagnostic);
+                        }
+                        continue;
+                    }
+                    case MULTI -> {
+                        for (JsonNode action : parsed.actions()) {
+                            String toolName = action.path("tool").asText("");
+                            Map<String, Object> arguments = toArguments(
+                                    action.get("arguments"));
+                            messages.add(ChatMessage.assistant(text));
+                            if (blockedTools.contains(toolName)) {
+                                String diagnostic = "Tool '" + toolName + "' is blocked by "
+                                        + "the approval policy. Call eclipse_propose_edit.";
+                                messages.add(ChatMessage.user("Tool error: " + diagnostic));
+                                effectiveSessionService.appendMessage(session.getId(),
+                                        MessageRole.TOOL, toolName + ": ERROR: " + diagnostic);
+                                continue;
+                            }
+                            var tool = toolRegistry.find(toolName);
+                            if (tool.isEmpty()) {
+                                String diagnostic = "Unknown tool '" + toolName + "'";
+                                messages.add(ChatMessage.user("Tool error: " + diagnostic));
+                                effectiveSessionService.appendMessage(session.getId(),
+                                        MessageRole.TOOL, toolName + ": ERROR: " + diagnostic);
+                                continue;
+                            }
+                            ToolContext multiContext = new ToolContext(session, workspace,
+                                    java.nio.file.Path.of(workspace.rootPath()),
+                                    (eu.kalafatic.dcode.repositories.service
+                                            .RepositoryOperations) services.get(
+                                                    "repositoryOperations"),
+                                    (eu.kalafatic.dcode.config.git.GitAccountManager)
+                                            services.get("gitAccounts"),
+                                    cancellationRequested,
+                                    message -> effectiveSessionService.appendMessage(
+                                            session.getId(), MessageRole.SYSTEM, message),
+                                    null, (String) services.get("agentRunId"));
+                            try {
+                                var multiCall = toolEngine.execute(multiContext, toolName,
+                                        arguments);
+                                toolCalls++;
+                                String output = multiCall.errorMessage() != null
+                                        ? "ERROR: " + multiCall.errorMessage()
+                                        : multiCall.resultJson() != null
+                                                ? extractOutput(multiCall.resultJson()) : "";
+                                messages.add(ChatMessage.user("Tool result (" + toolName
+                                        + "):\n" + output));
+                                effectiveSessionService.appendMessage(session.getId(),
+                                        MessageRole.TOOL, toolName + ": " + output);
+                            } catch (RuntimeException e) {
+                                if (!tool.get().definition().readOnly()) {
+                                    mutatingToolFailed = true;
+                                }
+                                messages.add(ChatMessage.user("Tool error: " + toolName
+                                        + " failed: " + e.getMessage()));
+                            }
+                        }
+                        continue;
+                    }
+                    case TOOL -> {
+                        // handled below
+                    }
                 }
-                JsonNode finalNode = action.get("final");
-                if (finalNode != null) {
-                    return new Outcome(true, finalNode.asText(text), iteration + 1,
-                            toolCalls, null);
-                }
-                JsonNode toolNode = action.get("tool");
-                if (toolNode == null) {
-                    return new Outcome(false,
-                            "Agent produced neither a tool call nor a final message",
-                            iteration + 1, toolCalls, null);
-                }
-                String toolName = toolNode.asText("");
+
+                JsonNode action = parsed.node();
+                String toolName = action.path("tool").asText("");
                 Map<String, Object> arguments = toArguments(action.get("arguments"));
                 messages.add(ChatMessage.assistant(text));
+
+                if (blockedTools.contains(toolName)) {
+                    // Approval policy: no source mutation may execute before approval.
+                    // The model must produce a reviewable proposal instead.
+                    toolErrors++;
+                    String diagnostic = "Tool '" + toolName + "' is blocked by the "
+                            + "approval policy. Call eclipse_propose_edit with the path, "
+                            + "oldText, newText and a reason, then answer with a final "
+                            + "message; the user must approve before any edit is applied.";
+                    messages.add(ChatMessage.user("Tool error: " + diagnostic));
+                    effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
+                            toolName + ": ERROR: " + diagnostic);
+                    if (toolErrors > MAX_PROTOCOL_ERRORS) {
+                        return new Outcome(false, diagnostic, iteration + 1, toolCalls,
+                                diagnostic);
+                    }
+                    continue;
+                }
+                var registeredTool = toolRegistry.find(toolName);
+                if (registeredTool.isEmpty()) {
+                    toolErrors++;
+                    String diagnostic = "Unknown tool '" + toolName + "'. Available tools: "
+                            + toolRegistry.definitions().stream()
+                                    .map(eu.kalafatic.dcode.harness.tool.ToolDefinition::name)
+                                    .sorted().toList();
+                    messages.add(ChatMessage.user("Tool error: " + diagnostic
+                            + " Choose an available tool or answer with {\"final\":...}."));
+                    effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
+                            toolName + ": ERROR: " + diagnostic);
+                    if (toolErrors > MAX_PROTOCOL_ERRORS) {
+                        return new Outcome(false, "Unknown tool repeated " + toolErrors
+                                + " times: " + diagnostic, iteration + 1, toolCalls,
+                                diagnostic);
+                    }
+                    continue;
+                }
 
                 ToolContext toolContext = new ToolContext(session, workspace,
                         java.nio.file.Path.of(workspace.rootPath()),
@@ -217,8 +390,30 @@ public final class ToolCallingAgentLoop {
                                 MessageRole.SYSTEM, message),
                         null,
                         (String) services.get("agentRunId"));
-                var call = toolEngine.execute(toolContext, toolName, arguments);
+                eu.kalafatic.dcode.core.model.ToolCall call;
+                try {
+                    call = toolEngine.execute(toolContext, toolName, arguments);
+                } catch (RuntimeException e) {
+                    // A tool failure is a recoverable observation for the agent, never a
+                    // successful completion and never a silent skip.
+                    toolErrors++;
+                    if (!registeredTool.get().definition().readOnly()) {
+                        mutatingToolFailed = true;
+                    }
+                    String failure = "Tool '" + toolName + "' failed: " + e.getMessage();
+                    messages.add(ChatMessage.user("Tool error: " + failure));
+                    effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
+                            toolName + ": ERROR: " + failure);
+                    if (toolErrors > MAX_PROTOCOL_ERRORS) {
+                        return new Outcome(false, failure, iteration + 1, toolCalls, failure);
+                    }
+                    continue;
+                }
                 toolCalls++;
+                if (call.errorMessage() != null
+                        && !registeredTool.get().definition().readOnly()) {
+                    mutatingToolFailed = true;
+                }
                 String toolOutput = call.errorMessage() != null
                         ? "ERROR: " + call.errorMessage()
                         : call.resultJson() != null ? extractOutput(call.resultJson()) : "";
@@ -331,34 +526,247 @@ public final class ToolCallingAgentLoop {
         return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
-    private JsonNode parseAction(String text) {
-        String trimmed = text.strip();
+    /**
+     * Classifies one model message. A message that is shaped like a tool call but cannot
+     * be parsed is reported as {@link ActionKind#MALFORMED_TOOL} and must never be
+     * accepted as a final answer. Only free text that is not action-shaped is accepted
+     * as a plain answer.
+     */
+    public ActionParse classifyAction(String text) {
+        String trimmed = text == null ? "" : text.strip();
         // DeepSeek (and DeepSeek-routed) models emit tool calls in their native DSML
         // markup rather than the plain JSON the harness instructs. Normalize DSML to
         // the same {"tool": ..., "arguments": {...}} shape before JSON parsing.
         if (trimmed.contains("<｜DSML｜")) {
             JsonNode dsml = parseDsml(trimmed);
             if (dsml != null) {
-                return dsml;
+                return classifyNode(dsml, false);
             }
         }
-        String json = trimmed;
-        int start = trimmed.indexOf('{');
-        int end = trimmed.lastIndexOf('}');
-        if (start >= 0 && end > start) {
-            json = trimmed.substring(start, end + 1);
+        if (actionKeyCount(trimmed) > 1) {
+            // Real models frequently emit several tool calls in one message. Execute
+            // them sequentially instead of dropping work or rejecting a usable plan.
+            List<String> objects = splitTopLevelObjects(trimmed);
+            List<JsonNode> actions = new ArrayList<>();
+            boolean hasFinal = false;
+            for (String object : objects) {
+                try {
+                    JsonNode node = mapper.readTree(object);
+                    if (node == null || !node.isObject()) {
+                        return new ActionParse(ActionKind.INVALID, null,
+                                "one of several actions is not a JSON object", false);
+                    }
+                    ActionParse classified = classifyNode(node, false);
+                    if (classified.kind() == ActionKind.FINAL) {
+                        hasFinal = true;
+                    }
+                    if (classified.kind() == ActionKind.TOOL) {
+                        actions.add(node);
+                    }
+                } catch (Exception e) {
+                    return new ActionParse(ActionKind.INVALID, null,
+                            "one of several actions is not valid JSON: " + e.getMessage(),
+                            false);
+                }
+            }
+            if (!actions.isEmpty() && !hasFinal) {
+                return ActionParse.multi(actions);
+            }
+            return new ActionParse(ActionKind.INVALID, null,
+                    "multiple actions were emitted in one message; send exactly one action "
+                            + "per message (or tool calls without a final)", false);
         }
+        String json = jsonCandidate(trimmed);
         try {
             JsonNode node = mapper.readTree(json);
             if (node == null || node.isMissingNode() || node.isNull()
                     || !node.isObject()) {
-                // Not a structured tool/final action: treat as a plain final answer.
-                return null;
+                return actionShaped(trimmed)
+                        ? new ActionParse(ActionKind.MALFORMED_TOOL, null,
+                                "not a JSON object", false)
+                        : ActionParse.of(ActionKind.PLAIN, null);
             }
-            return node;
-        } catch (Exception e) {
-            return null;
+            return classifyNode(node, false);
+        } catch (Exception strictFailure) {
+            if (!actionShaped(trimmed)) {
+                return ActionParse.of(ActionKind.PLAIN, null);
+            }
+            // Narrow, content-preserving normalization: escape raw control characters
+            // inside JSON strings only. No structural or quote rewriting is attempted.
+            String normalized = escapeRawControlCharacters(json);
+            if (!normalized.equals(json)) {
+                try {
+                    JsonNode node = mapper.readTree(normalized);
+                    if (node != null && node.isObject()) {
+                        ActionParse classified = classifyNode(node, true);
+                        if (classified.kind() == ActionKind.TOOL
+                                || classified.kind() == ActionKind.FINAL) {
+                            return classified;
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // fall through to the explicit malformed diagnostic
+                }
+            }
+            return new ActionParse(ActionKind.MALFORMED_TOOL, null,
+                    strictFailure.getMessage(), false);
         }
+    }
+
+    private ActionParse classifyNode(JsonNode node, boolean normalized) {
+        JsonNode tool = node.get("tool");
+        JsonNode fin = node.get("final");
+        if (tool != null && tool.isTextual() && !tool.asText().isBlank()) {
+            JsonNode arguments = node.get("arguments");
+            if (arguments != null && !arguments.isObject() && !arguments.isNull()) {
+                return new ActionParse(ActionKind.INVALID, null,
+                        "'arguments' must be a JSON object", normalized);
+            }
+            return new ActionParse(ActionKind.TOOL, node, "", normalized);
+        }
+        if (fin != null && fin.isTextual()) {
+            return new ActionParse(ActionKind.FINAL, node, "", normalized);
+        }
+        if (tool != null && !tool.isTextual()) {
+            return new ActionParse(ActionKind.INVALID, null,
+                    "'tool' must be a string", normalized);
+        }
+        if (fin != null && !fin.isTextual()) {
+            return new ActionParse(ActionKind.INVALID, null,
+                    "'final' must be a string", normalized);
+        }
+        return new ActionParse(ActionKind.INVALID, null,
+                "neither a string 'tool' nor a string 'final' is present", normalized);
+    }
+
+    /** Splits concatenated top-level JSON objects at brace depth zero. */
+    static List<String> splitTopLevelObjects(String text) {
+        List<String> objects = new ArrayList<>();
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        int start = -1;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+                continue;
+            }
+            if (c == '{') {
+                if (depth == 0) {
+                    start = i;
+                }
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0 && start >= 0) {
+                    objects.add(text.substring(start, i + 1));
+                    start = -1;
+                }
+            }
+        }
+        return objects;
+    }
+
+    private static int actionKeyCount(String text) {
+        if (text == null) {
+            return 0;
+        }
+        int count = 0;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\"(?:tool|final)\"\\s*:").matcher(text);
+        while (matcher.find()) {
+            count++;
+        }
+        return count;
+    }
+
+    private static boolean actionShaped(String text) {
+        if (text == null) {
+            return false;
+        }
+        String trimmed = text.strip();
+        return trimmed.startsWith("{") || trimmed.contains("\"tool\"")
+                || trimmed.contains("\"final\"");
+    }
+
+    private static String jsonCandidate(String trimmed) {
+        int start = trimmed.indexOf('{');
+        int end = trimmed.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+            return trimmed.substring(start, end + 1);
+        }
+        return trimmed;
+    }
+
+    /**
+     * Escapes literal control characters (newlines, tabs, CR) that appear inside JSON
+     * string values. Qwen3-Coder emits multi-line edit payloads this way. The rewrite is
+     * limited to string contents: structural characters are never modified.
+     */
+    static String escapeRawControlCharacters(String json) {
+        StringBuilder out = new StringBuilder(json.length() + 32);
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (!inString) {
+                out.append(c);
+                if (c == '"') {
+                    inString = true;
+                    escaped = false;
+                }
+                continue;
+            }
+            if (escaped) {
+                out.append(c);
+                escaped = false;
+                continue;
+            }
+            if (c == '\\') {
+                out.append(c);
+                escaped = true;
+                continue;
+            }
+            if (c == '"') {
+                out.append(c);
+                inString = false;
+                continue;
+            }
+            switch (c) {
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                case '\b' -> out.append("\\b");
+                case '\f' -> out.append("\\f");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.toString();
+    }
+
+    private static String abbreviate(String text) {
+        if (text == null) {
+            return "";
+        }
+        String compact = text.replace('\n', ' ').strip();
+        return compact.length() <= 400 ? compact : compact.substring(0, 400) + "…";
     }
 
     /**

@@ -19,6 +19,7 @@ import eu.kalafatic.dcode.java.tooling.tools.JavaResolveTypeTool;
 import eu.kalafatic.dcode.java.tooling.tools.JavaTypeHierarchyTool;
 import eu.kalafatic.dcode.java.tooling.tools.PdeAnalyzeDependenciesTool;
 import eu.kalafatic.dcode.java.tooling.tools.PdeInspectBundleTool;
+import eu.kalafatic.dcode.java.tooling.tools.PdeValidateTychoTool;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 
@@ -76,13 +77,14 @@ public final class JavaToolingActivator implements BundleActivator {
             toolRegistry.register(new JavaRenameTool(workspaceManager));
             toolRegistry.register(new PdeInspectBundleTool(workspaceManager));
             toolRegistry.register(new PdeAnalyzeDependenciesTool(workspaceManager));
+            toolRegistry.register(new PdeValidateTychoTool(workspaceManager));
 
             lifecycle.registerAction(LifecycleStage.TOOLING, "java-tooling-services",
                     new DCodeLifecycle.LifecycleAction() {
                         @Override
                         public void start() {
                             DCodeLog.info("java.tooling",
-                                    "Eclipse JDT/PDE tooling registered (13 tools)");
+                                    "Eclipse JDT/PDE tooling registered (14 tools)");
                         }
 
                         @Override

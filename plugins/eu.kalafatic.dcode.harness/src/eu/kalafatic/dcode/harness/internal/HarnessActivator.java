@@ -168,6 +168,9 @@ public final class HarnessActivator implements BundleActivator {
         toolRegistry.register(new DelegateTaskTool(multiAgentRuntime,
                 new eu.kalafatic.dcode.harness.agent.SubagentResultIntegrator(
                         () -> toolEngine, eventBus)));
+        // Optional Eclipse-native tools owned by EVO-Studio (live JDT/Workbench context).
+        eu.kalafatic.dcode.harness.remote.RemoteEclipseToolProvider
+                .startIfConfigured(toolRegistry);
         ChangeManager changeManager = new ChangeManager(repositoryOperations, toolEngine,
                 () -> services.get(
                         eu.kalafatic.dcode.core.service.ChangeSetService.class));

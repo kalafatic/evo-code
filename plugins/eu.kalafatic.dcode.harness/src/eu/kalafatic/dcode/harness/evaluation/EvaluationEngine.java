@@ -78,7 +78,23 @@ public final class EvaluationEngine {
      * fallback selection (the implementing agent's model).
      */
     public Evaluation evaluate(Evidence evidence, ModelSelection fallback) {
-        ModelSelection selection = resolveModel(fallback);
+        return evaluateWith(evidence, resolveModel(fallback));
+    }
+
+    /**
+     * Runs the evaluation with an explicitly resolved model. The model must exist on its
+     * runtime: an incompatible or missing evaluator model produces an explicit
+     * INCONCLUSIVE verdict instead of a silent substitution.
+     */
+    public Evaluation evaluateWith(Evidence evidence, ModelSelection selection) {
+        String unavailable = incompatibility(selection);
+        if (unavailable != null) {
+            return new Evaluation(Verdict.INCONCLUSIVE,
+                    "Independent evaluation could not run: " + unavailable,
+                    "unknown", "Configure a compatible evaluator provider/model",
+                    selection == null ? "" : selection.providerId(),
+                    selection == null ? "" : selection.modelId(), "");
+        }
         String prompt = buildPrompt(evidence);
         String content;
         try {
@@ -98,13 +114,51 @@ public final class EvaluationEngine {
         return parse(content, selection);
     }
 
-    /** Resolves the evaluator model: EVALUATOR override, else the given fallback. */
+    /**
+     * Resolves the evaluator model. Priority: an explicitly configured EVALUATOR role
+     * override, otherwise the session's selection (the fallback). The router default is
+     * only consulted when there is no session selection. Never invents a model.
+     */
     public ModelSelection resolveModel(ModelSelection fallback) {
+        if (fallback != null && fallback.providerId() != null
+                && !fallback.providerId().isBlank()
+                && fallback.modelId() != null && !fallback.modelId().isBlank()) {
+            // An explicit evaluator override takes precedence; without one the session
+            // selection is the authoritative evaluator model.
+            if (modelRouter.overriddenRoles().contains(AgentRole.EVALUATOR)) {
+                return modelRouter.resolve(AgentRole.EVALUATOR);
+            }
+            return fallback;
+        }
         try {
             return modelRouter.resolve(AgentRole.EVALUATOR);
         } catch (ProviderException e) {
             return fallback;
         }
+    }
+
+    /** Returns null when the selection is usable, otherwise a precise reason. */
+    private String incompatibility(ModelSelection selection) {
+        if (selection == null || selection.providerId() == null
+                || selection.providerId().isBlank() || selection.modelId() == null
+                || selection.modelId().isBlank()) {
+            return "no evaluator provider/model is configured";
+        }
+        if (providers.find(selection.providerId()).isEmpty()) {
+            return "provider '" + selection.providerId() + "' is not registered";
+        }
+        try {
+            boolean available = providers.listModels(selection.providerId()).stream()
+                    .anyMatch(model -> selection.modelId().equals(model.id()));
+            if (!available) {
+                return "model '" + selection.modelId() + "' is not available on provider '"
+                        + selection.providerId() + "'";
+            }
+        } catch (RuntimeException e) {
+            return "model discovery failed for provider '" + selection.providerId()
+                    + "': " + e.getMessage();
+        }
+        return null;
     }
 
     private String buildPrompt(Evidence evidence) {

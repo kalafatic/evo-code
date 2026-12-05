@@ -126,13 +126,13 @@ public final class BundleManifest {
         if (value == null || value.isBlank()) {
             return result;
         }
-        for (String clause : value.split(",")) {
+        for (String clause : splitOutsideQuotes(value, ',')) {
             String trimmed = clause.trim();
             if (trimmed.isBlank()) {
                 continue;
             }
-            int semicolon = trimmed.indexOf(';');
-            result.add((semicolon >= 0 ? trimmed.substring(0, semicolon) : trimmed).trim());
+            String name = splitOutsideQuotes(trimmed, ';').get(0).trim();
+            result.add(name);
         }
         return result;
     }
@@ -143,16 +143,16 @@ public final class BundleManifest {
         if (value == null || value.isBlank()) {
             return result;
         }
-        for (String clause : value.split(",")) {
+        for (String clause : splitOutsideQuotes(value, ',')) {
             String trimmed = clause.trim();
             if (trimmed.isBlank()) {
                 continue;
             }
-            String[] parts = trimmed.split(";");
-            String name = parts[0].trim();
+            List<String> parts = splitOutsideQuotes(trimmed, ';');
+            String name = parts.get(0).trim();
             Map<String, String> attributes = new LinkedHashMap<>();
-            for (int i = 1; i < parts.length; i++) {
-                String part = parts[i].trim();
+            for (int i = 1; i < parts.size(); i++) {
+                String part = parts.get(i).trim();
                 int equals = part.indexOf('=');
                 if (equals > 0) {
                     String key = part.substring(0, equals).trim();
@@ -167,5 +167,46 @@ public final class BundleManifest {
             result.add(new PackageClause(name, Map.copyOf(attributes)));
         }
         return result;
+    }
+
+    /**
+     * Splits on a delimiter outside double-quoted values. OSGi version ranges contain
+     * commas (for example {@code version="[1.0.0,2.0.0)"}); splitting them as clauses
+     * produced bogus package names and false unresolved imports.
+     */
+    static List<String> splitOutsideQuotes(String value, char delimiter) {
+        List<String> parts = new ArrayList<>();
+        if (value == null) {
+            return parts;
+        }
+        StringBuilder current = new StringBuilder();
+        boolean quoted = false;
+        boolean escaped = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (escaped) {
+                current.append(c);
+                escaped = false;
+                continue;
+            }
+            if (c == '\\' && quoted) {
+                current.append(c);
+                escaped = true;
+                continue;
+            }
+            if (c == '"') {
+                quoted = !quoted;
+                current.append(c);
+                continue;
+            }
+            if (c == delimiter && !quoted) {
+                parts.add(current.toString());
+                current.setLength(0);
+                continue;
+            }
+            current.append(c);
+        }
+        parts.add(current.toString());
+        return parts;
     }
 }

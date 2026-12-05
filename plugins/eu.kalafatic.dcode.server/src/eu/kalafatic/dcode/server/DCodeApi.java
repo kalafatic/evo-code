@@ -617,6 +617,14 @@ public final class DCodeApi {
             eu.kalafatic.dcode.core.model.Session target = requireSession(sessions, parts[2]);
             bindAgentIfChanged(target, body.path("agentId").asText(null));
             bindProfileIfChanged(target, body.path("profileId").asText(null));
+            java.util.List<String> blockedTools = new java.util.ArrayList<>();
+            JsonNode blockedNode = body.path("blockedTools");
+            if (blockedNode.isArray()) {
+                blockedNode.forEach(node -> blockedTools.add(node.asText("")));
+            }
+            if (!blockedTools.isEmpty()) {
+                sessionExecutor.setBlockedTools(parts[2], blockedTools);
+            }
             if (hasContextFields(body)) {
                 StructuredInput input = StructuredInputJson.parse(body.toString());
                 StructuredInput resolved = new StructuredInput(input.text(),
@@ -1700,7 +1708,21 @@ public final class DCodeApi {
         for (var repository : workspace.repositories()) {
             try {
                 var info = repositories.info(workspace, repository);
-                var changed = repositories.changedFiles(workspace, repository);
+                // Review payloads must describe source changes, not build output.
+                List<String> changed = new ArrayList<>();
+                StringBuilder filteredDiff = new StringBuilder();
+                for (var change : repositories.changes(workspace, repository)) {
+                    if (isBuildArtifact(change.path())) {
+                        continue;
+                    }
+                    changed.add(change.path());
+                    if (change.diff() != null && !change.diff().isBlank()) {
+                        filteredDiff.append(change.diff());
+                        if (!change.diff().endsWith("\n")) {
+                            filteredDiff.append('\n');
+                        }
+                    }
+                }
                 ObjectNode repositoryNode = repositoryNodes.addObject();
                 repositoryNode.put("name", repository.name());
                 repositoryNode.put("branch", info.branch());
@@ -1709,7 +1731,7 @@ public final class DCodeApi {
                 ArrayNode files = repositoryNode.putArray("changedFiles");
                 changed.forEach(files::add);
                 repositoryNode.put("changedCount", changed.size());
-                repositoryNode.put("diff", repositories.diff(workspace, repository));
+                repositoryNode.put("diff", filteredDiff.toString());
             } catch (Exception e) {
                 // Plain-folder workspaces (no .git) or broken repositories: report the
                 // session's own tool-call record — the files the engine really wrote —
@@ -1730,6 +1752,18 @@ public final class DCodeApi {
             }
         }
         return ok(node);
+    }
+
+    /** Build outputs never belong in a source review payload. */
+    private static boolean isBuildArtifact(String path) {
+        if (path == null) {
+            return true;
+        }
+        String normalized = path.replace('\\', '/');
+        return normalized.startsWith("target/") || normalized.contains("/target/")
+                || normalized.endsWith(".class") || normalized.endsWith(".lst")
+                || normalized.endsWith(".jar") || normalized.endsWith(".classpath")
+                || normalized.startsWith(".settings/");
     }
 
     /** Synthesized unified diff from the session's write_file tool calls. */

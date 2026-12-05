@@ -21,7 +21,13 @@ public final class PluginXmlInfo {
     }
 
     /** One extension registration. */
-    public record Extension(String point, String id, String name) {
+    public record Extension(String point, String id, String name,
+                            List<ExtensionInstance> instances) {
+    }
+
+    /** One declared extension instance (a child element of an extension). */
+    public record ExtensionInstance(String element, String id, String name,
+                                    String className) {
     }
 
     private final List<ExtensionPoint> extensionPoints = new ArrayList<>();
@@ -53,8 +59,20 @@ public final class PluginXmlInfo {
                 if (!"extension".equals(extension.getTagName())) {
                     continue;
                 }
+                List<ExtensionInstance> instances = new ArrayList<>();
+                for (var child = extension.getFirstChild(); child != null;
+                        child = child.getNextSibling()) {
+                    if (child instanceof Element element
+                            && !"extension".equals(element.getTagName())) {
+                        instances.add(new ExtensionInstance(element.getTagName(),
+                                element.getAttribute("id"),
+                                element.getAttribute("name"),
+                                element.getAttribute("class")));
+                    }
+                }
                 extensions.add(new Extension(extension.getAttribute("point"),
-                        extension.getAttribute("id"), extension.getAttribute("name")));
+                        extension.getAttribute("id"), extension.getAttribute("name"),
+                        List.copyOf(instances)));
             }
         } catch (Exception e) {
             throw new ToolingException("Cannot parse " + pluginXmlFile + ": "
