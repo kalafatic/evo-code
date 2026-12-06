@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="ASCII"?>
 <application:Application xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:advanced="http://www.eclipse.org/ui/2010/UIModel/application/ui/advanced" xmlns:application="http://www.eclipse.org/ui/2010/UIModel/application" xmlns:basic="http://www.eclipse.org/ui/2010/UIModel/application/ui/basic" xmlns:menu="http://www.eclipse.org/ui/2010/UIModel/application/ui/menu" xmi:id="_oK2mAezVEfGimowno_U5KA" elementId="org.eclipse.e4.legacy.ide.application" contributorURI="platform:/plugin/org.eclipse.ui.workbench" selectedElement="_oK2mAuzVEfGimowno_U5KA" bindingContexts="_oK2mC-zVEfGimowno_U5KA">
   <tags>activeSchemeId:org.eclipse.ui.defaultAcceleratorConfiguration</tags>
-  <children xsi:type="basic:TrimmedWindow" xmi:id="_oK2mAuzVEfGimowno_U5KA" elementId="IDEWindow" contributorURI="platform:/plugin/org.eclipse.ui.workbench" selectedElement="_oRtb8OzVEfGimowno_U5KA" width="800" height="600">
+  <children xsi:type="basic:TrimmedWindow" xmi:id="_oK2mAuzVEfGimowno_U5KA" elementId="IDEWindow" contributorURI="platform:/plugin/org.eclipse.ui.workbench" selectedElement="_oRtb8OzVEfGimowno_U5KA" x="36" y="32" width="800" height="600">
     <persistedState key="coolBarVisible" value="true"/>
     <persistedState key="perspectiveBarVisible" value="true"/>
     <persistedState key="isRestored" value="true"/>
@@ -9,7 +9,6 @@
     <persistedState key="aggregateWorkingSetId"/>
     <persistedState key="show_in_time" value="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?>&#xA;&lt;show_in_time/>"/>
     <tags>topLevel</tags>
-    <tags>shellMaximized</tags>
     <children xsi:type="basic:PartSashContainer" xmi:id="_oRtb8OzVEfGimowno_U5KA" selectedElement="_oRtb8ezVEfGimowno_U5KA" horizontal="true">
       <children xsi:type="advanced:PerspectiveStack" xmi:id="_oRtb8ezVEfGimowno_U5KA" elementId="org.eclipse.ui.ide.perspectivestack" containerData="7500" selectedElement="_oSpQEOzVEfGimowno_U5KA">
         <children xsi:type="advanced:Perspective" xmi:id="_oSpQEOzVEfGimowno_U5KA" elementId="eu.kalafatic.dcode.ui.perspective" selectedElement="_oSpQEezVEfGimowno_U5KA" label="EVO-Code" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/default_persp.svg">
