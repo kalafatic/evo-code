@@ -123,6 +123,27 @@ class PersistenceRoundTripTest {
     }
 
     @Test
+    void workspaceCanBeRenamedAndRemovedWithItsSessionHistory() {
+        var ws = workspaceService.createWorkspace("old-name", WorkspaceMode.LOCAL,
+                temp.resolve("root").toString());
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "s", ws.id(), null, null, null, null));
+        sessionService.appendMessage(session.getId(), MessageRole.USER, "hello");
+
+        var renamed = workspaceService.renameWorkspace(ws.id(), "new-name");
+        assertEquals("new-name", renamed.name());
+        assertEquals("new-name",
+                workspaceService.getWorkspace(ws.id()).orElseThrow().name());
+
+        workspaceService.deleteWorkspace(ws.id());
+        assertTrue(workspaceService.getWorkspace(ws.id()).isEmpty());
+        assertTrue(sessionService.getSession(session.getId()).isEmpty());
+        assertTrue(sessionService.listMessages(session.getId()).isEmpty());
+        // idempotent
+        workspaceService.deleteWorkspace(ws.id());
+    }
+
+    @Test
     void workspaceRegistryPersistence() {        var ws = workspaceService.createWorkspace("multi", WorkspaceMode.LOCAL,
                 temp.resolve("root").toString());
         workspaceService.addRepository(ws.id(), new RepositoryRef("a", "repo-a",

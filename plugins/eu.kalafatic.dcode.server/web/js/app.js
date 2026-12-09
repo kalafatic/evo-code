@@ -1167,6 +1167,14 @@ window.DCodeApp = (function () {
             buildFolderBrowser(modal, overlay, payload || {});
             return;
         }
+        if (kind === 'edit-workspace') {
+            buildEditWorkspace(modal, overlay, payload || {});
+            return;
+        }
+        if (kind === 'remove-workspace') {
+            buildRemoveWorkspace(modal, overlay, payload || {});
+            return;
+        }
         if (kind === 'set-workspace-root') {
             buildSetWorkspaceRoot(modal, overlay, payload || {});
             return;
@@ -1719,6 +1727,151 @@ window.DCodeApp = (function () {
                 } catch (e) {
                     error.textContent = e.message || String(e);
                     reportError('set workspace root', e);
+                }
+            }
+        }]);
+    }
+
+    /** Renames a workspace and/or changes its server-side root folder. */
+    function buildEditWorkspace(modal, overlay, payload) {
+        const workspace = payload.workspace;
+        if (!workspace) { return; }
+        modalTitle(modal, 'Edit workspace', overlay);
+        const body = modalBody(modal);
+
+        const nameField = document.createElement('div');
+        nameField.className = 'field';
+        nameField.innerHTML = '<label>Name</label>';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = workspace.name || '';
+        nameField.appendChild(nameInput);
+        body.appendChild(nameField);
+
+        const rootField = document.createElement('div');
+        rootField.className = 'field';
+        rootField.innerHTML = '<label>Root folder (server path)</label>';
+        const rootRow = document.createElement('div');
+        rootRow.className = 'field-row';
+        const rootInput = document.createElement('input');
+        rootInput.type = 'text';
+        rootInput.value = workspace.rootPath || '';
+        rootRow.appendChild(rootInput);
+        const browse = document.createElement('button');
+        browse.className = 'btn btn-small';
+        browse.textContent = 'Browse…';
+        browse.onclick = () => {
+            const nav = window.DCodeNav;
+            if (nav && nav.hasFolderBridge()) {
+                const selected = nav.pickFolder(rootInput.value);
+                if (selected) { rootInput.value = selected; }
+                return;
+            }
+            openModal('folder-browser', {
+                initialPath: rootInput.value.trim(),
+                onSelect: (selected) => { rootInput.value = selected; }
+            });
+        };
+        rootRow.appendChild(browse);
+        rootField.appendChild(rootRow);
+        body.appendChild(rootField);
+
+        const hint = document.createElement('div');
+        hint.className = 'muted';
+        hint.textContent = 'Renaming does not move files. Changing the root changes the '
+            + 'folder the explorer and sessions browse; files on disk are not moved.';
+        body.appendChild(hint);
+
+        const error = document.createElement('div');
+        error.className = 'muted';
+        error.style.color = 'var(--err)';
+        body.appendChild(error);
+
+        modalActions(modal, [{
+            label: 'Cancel',
+            action: () => overlay.remove()
+        }, {
+            label: 'Save', primary: true,
+            action: async () => {
+                const name = nameInput.value.trim();
+                const rootPath = rootInput.value.trim();
+                if (!name) {
+                    error.textContent = 'Workspace name is required.';
+                    nameInput.focus();
+                    return;
+                }
+                if (!rootPath) {
+                    error.textContent = 'Choose a server-side root folder.';
+                    rootInput.focus();
+                    return;
+                }
+                try {
+                    if (name !== workspace.name) {
+                        await DCodeApi.post('/api/v1/workspaces/' + workspace.id
+                            + '/rename', { name: name });
+                    }
+                    if (rootPath !== workspace.rootPath) {
+                        await DCodeApi.post('/api/v1/workspaces/' + workspace.id
+                            + '/root', { rootPath: rootPath });
+                    }
+                    const updated = await DCodeApi.get('/api/v1/workspaces/'
+                        + workspace.id);
+                    const index = (state.workspaces || []).findIndex(
+                        (candidate) => candidate.id === updated.id);
+                    if (index >= 0) { state.workspaces[index] = updated; }
+                    overlay.remove();
+                    logConsole('success', 'workspace updated: ' + updated.name);
+                    refreshTopbarControls();
+                    openWorkspace(updated);
+                } catch (e) {
+                    error.textContent = e.message || String(e);
+                    reportError('edit workspace', e);
+                }
+            }
+        }]);
+    }
+
+    /** Removes a workspace registry entry and its session history (not disk files). */
+    function buildRemoveWorkspace(modal, overlay, payload) {
+        const workspace = payload.workspace;
+        if (!workspace) { return; }
+        modalTitle(modal, 'Remove workspace', overlay);
+        const body = modalBody(modal);
+
+        const warning = document.createElement('div');
+        warning.className = 'warning-box';
+        warning.textContent = 'Remove workspace "' + (workspace.name || workspace.id)
+            + '"? Its repository registrations and session history will be deleted. '
+            + 'Files on disk are NOT deleted.';
+        body.appendChild(warning);
+
+        const error = document.createElement('div');
+        error.className = 'muted';
+        error.style.color = 'var(--err)';
+        body.appendChild(error);
+
+        modalActions(modal, [{
+            label: 'Cancel',
+            action: () => overlay.remove()
+        }, {
+            label: 'Remove workspace', primary: true,
+            action: async () => {
+                try {
+                    await DCodeApi.del('/api/v1/workspaces/' + workspace.id);
+                    state.workspaces = (state.workspaces || []).filter(
+                        (candidate) => candidate.id !== workspace.id);
+                    if (state.workspace && state.workspace.id === workspace.id) {
+                        state.workspace = null;
+                        saveWorkspaceId('');
+                    }
+                    closeTab('workspace:' + workspace.id);
+                    overlay.remove();
+                    logConsole('success', 'workspace removed: ' + workspace.name);
+                    refreshTopbarControls();
+                    renderView('workspace');
+                } catch (e) {
+                    error.textContent = e.message || String(e);
+                    reportError('remove workspace', e);
                 }
             }
         }]);

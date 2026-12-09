@@ -92,20 +92,29 @@ body { display: flex; flex-direction: column; }
 /* ---------- top bar ---------- */
 #topbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    height: 40px;
+    min-height: 40px;
+    height: auto;
     background: var(--bg-1);
     border-bottom: 1px solid var(--border);
-    padding: 0 var(--evo-gutter);
-    gap: 10px;
+    padding: 4px var(--evo-gutter);
+    gap: 4px 10px;
     flex: none;
 }
-.brand { display: flex; align-items: center; gap: 8px; }
+.brand { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .brand-mark { color: var(--accent); font-size: 16px; }
 .brand-name { font-weight: 700; letter-spacing: 0.5px; }
 .brand-sub { color: var(--fg-2); font-size: 11px; }
-.topbar-center { display: flex; gap: 12px; }
+.topbar-center {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    flex: 1 1 520px;
+    min-width: 0;
+}
 .top-item {
     color: var(--fg-1);
     font-family: var(--mono);
@@ -115,8 +124,14 @@ body { display: flex; flex-direction: column; }
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.topbar-right { display: flex; align-items: center; gap: var(--evo-ctl-gap); }
-.page-nav { display: flex; align-items: center; gap: 4px; }
+.topbar-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--evo-ctl-gap);
+    flex: 0 1 auto;
+}
+.page-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .page-nav a.btn.active {
     border-color: var(--accent);
     color: var(--accent);
@@ -124,7 +139,7 @@ body { display: flex; flex-direction: column; }
 }
 .top-actions { display: inline-flex; align-items: center; gap: 3px; }
 .top-actions .btn { padding: 0 6px; }
-.top-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.top-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; }
 .top-field-label {
     color: var(--fg-2); font-size: 10.5px; text-transform: uppercase;
     letter-spacing: 0.4px; white-space: nowrap;
@@ -132,7 +147,8 @@ body { display: flex; flex-direction: column; }
 .top-select {
     background: var(--bg-1); color: var(--fg-0); border: 1px solid var(--border-strong);
     border-radius: 4px; height: 24px; font-family: var(--mono); font-size: 12px;
-    padding: 0 6px; max-width: 260px; min-width: 120px; text-overflow: ellipsis;
+    padding: 0 6px; width: clamp(120px, 14vw, 240px); max-width: 240px;
+    min-width: 0; text-overflow: ellipsis;
 }
 .top-select:focus { outline: 1px solid var(--accent); }
 .top-status { font-family: var(--mono); font-size: 11px; color: var(--fg-2); white-space: nowrap; }
@@ -1244,20 +1260,29 @@ td.sev-warning { color: var(--yellow); }
     padding: 0 1px;
 }
 
-/* ===== Responsive header: single row, no overlap, graceful shrink ===== */
-#topbar { flex-wrap: nowrap; min-width: 0; }
-#topbar .brand { flex: none; }
-#topbar .topbar-center { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-#topbar .top-item { min-width: 0; flex: 0 1 auto; }
-#topbar .topbar-right { flex: none; }
-@media (max-width: 1100px) {
+/* ===== Responsive header: wraps instead of clipping/overlapping ===== */
+#topbar { min-width: 0; }
+#topbar .topbar-center { min-width: 0; }
+#topbar .topbar-right { min-width: 0; }
+
+@media (max-width: 1500px) {
   #topbar .brand-sub { display: none; }
-  #topbar .topbar-center { gap: 8px; }
-  #topbar .top-item { max-width: 150px; }
-}
-@media (max-width: 860px) {
   #topbar #frontend-build { display: none; }
-  #topbar .topbar-center .top-item:nth-child(2) { display: none; }
+}
+@media (max-width: 1360px) {
+  #topbar #connection-status { display: none; }
+  #topbar .top-select { width: clamp(110px, 12vw, 190px); }
+}
+@media (max-width: 1180px) {
+  #topbar .top-field-label { display: none; }
+  #topbar .top-select { width: clamp(100px, 15vw, 180px); }
+  #topbar .topbar-right .btn { padding: 0 5px; font-size: 11px; }
+}
+@media (max-width: 980px) {
+  #topbar .topbar-center { order: 3; flex-basis: 100%; }
+  #topbar .topbar-right { order: 2; margin-left: auto; }
+  #topbar .brand { order: 1; }
+  #topbar .top-select { width: clamp(110px, 28vw, 200px); }
 }
 
 /* ===== Compact inference toolbar responsive behaviour ===== */

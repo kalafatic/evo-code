@@ -10,14 +10,20 @@ import org.eclipse.jface.action.Action;
 import org.eclipse.jface.action.IMenuListener;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.dialogs.InputDialog;
+import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeItem;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.part.ViewPart;
+
+import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Multi-repository workspace explorer. All data comes from the backend API; the tree
@@ -196,6 +202,25 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
     }
 
     private void fillWorkspaceMenu(IMenuManager menu, Workspace workspace) {
+        menu.add(new Action("New Workspace…") {
+            @Override
+            public void run() {
+                openNewWorkspaceDialog();
+            }
+        });
+        menu.add(new Action("Edit Workspace…") {
+            @Override
+            public void run() {
+                editWorkspace(workspace);
+            }
+        });
+        menu.add(new Action("Remove Workspace…") {
+            @Override
+            public void run() {
+                removeWorkspace(workspace);
+            }
+        });
+        menu.add(new Separator());
         menu.add(new Action("Refresh") {
             @Override
             public void run() {
@@ -214,6 +239,70 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
                 DesktopActions.openTerminalIn(workspace.rootPath());
             }
         });
+    }
+
+    /**
+     * Edits the workspace name and (optionally) its root folder. The root chooser is
+     * cancelled to keep the current root; both changes are applied atomically from the
+     * user's perspective before the tree is refreshed.
+     */
+    private void editWorkspace(Workspace workspace) {
+        InputDialog nameDialog = new InputDialog(tree.getShell(), "Edit workspace",
+                "Workspace name:", workspace.name(), value ->
+                        value == null || value.isBlank() ? "A name is required" : null);
+        if (nameDialog.open() != org.eclipse.jface.dialogs.Dialog.OK) {
+            return;
+        }
+        String name = nameDialog.getValue() == null ? "" : nameDialog.getValue().trim();
+        if (name.isEmpty()) {
+            return;
+        }
+
+        DirectoryDialog rootDialog = new DirectoryDialog(tree.getShell(), SWT.OPEN);
+        rootDialog.setText("Workspace root folder");
+        rootDialog.setMessage("Select the folder the workspace browses (Cancel keeps "
+                + "the current root).");
+        if (workspace.rootPath() != null && !workspace.rootPath().isBlank()) {
+            try {
+                rootDialog.setFilterPath(Path.of(workspace.rootPath()).toAbsolutePath()
+                        .toString());
+            } catch (RuntimeException ignored) {
+                // keep the platform default location
+            }
+        }
+        String selected = rootDialog.open();
+        String rootPath = selected == null ? workspace.rootPath()
+                : Path.of(selected).toAbsolutePath().normalize().toString();
+
+        CompletableFuture<Workspace> update = RuntimeConnection.instance().api()
+                .renameWorkspace(workspace.id(), name);
+        if (rootPath != null && !rootPath.isBlank()
+                && !rootPath.equals(workspace.rootPath())) {
+            update = update.thenCompose(renamed -> RuntimeConnection.instance().api()
+                    .setWorkspaceRoot(workspace.id(), rootPath));
+        }
+        Ui.run(update, updated -> {
+            Ui.log("success", "Workspace '" + updated.name() + "' updated"
+                    + (updated.rootPath() == null ? "" : " (" + updated.rootPath() + ")"));
+            refreshContent();
+        }, "edit workspace", error -> refreshContent());
+    }
+
+    private void removeWorkspace(Workspace workspace) {
+        String root = workspace.rootPath() == null || workspace.rootPath().isBlank()
+                ? "(no root folder)" : workspace.rootPath();
+        if (!MessageDialog.openQuestion(tree.getShell(), "Remove workspace",
+                "Remove workspace '" + workspace.name() + "'?\n\n"
+                        + "Root: " + root + "\n\n"
+                        + "Repository registrations and session history for this "
+                        + "workspace will be deleted. Files on disk are NOT deleted.")) {
+            return;
+        }
+        Ui.run(RuntimeConnection.instance().api().deleteWorkspace(workspace.id()),
+                json -> {
+                    Ui.log("success", "Workspace '" + workspace.name() + "' removed");
+                    refreshContent();
+                }, "remove workspace", error -> refreshContent());
     }
 
     private void fillRepositoryMenu(IMenuManager menu, RepoNode repoNode) {

@@ -218,11 +218,26 @@ public final class OllamaProvider implements RuntimeAdapter {
             options.put("num_predict", request.maxTokens());
         }
         JsonNode response = http.postJson(baseUrl + "/api/chat", http.write(body), timeout);
-        String content = response.path("message").path("content").asText("");
+        JsonNode message = response.path("message");
+        String content = message.path("content").asText("");
         String finish = response.path("done_reason").asText(null);
         int promptTokens = response.path("prompt_eval_count").asInt(0);
         int completionTokens = response.path("eval_count").asInt(0);
-        return new ChatResponse(content, finish, promptTokens, completionTokens);
+        int reasoning = reasoningChunks(message);
+        boolean incomplete = (finish == null || finish.isBlank()) && content.isBlank();
+        return new ChatResponse(content, finish, promptTokens, completionTokens,
+                reasoning, incomplete);
+    }
+
+    /** Presence of a thinking/reasoning block (its text is never retained or logged). */
+    private static int reasoningChunks(JsonNode message) {
+        for (String field : new String[]{"thinking", "reasoning_content", "reasoning"}) {
+            JsonNode value = message.path(field);
+            if (value.isTextual() && !value.asText("").isBlank()) {
+                return 1;
+            }
+        }
+        return 0;
     }
 
     @Override
@@ -242,6 +257,7 @@ public final class OllamaProvider implements RuntimeAdapter {
                     private String finishReason;
                     private int promptTokens;
                     private int completionTokens;
+                    private int reasoningTokens;
 
                     @Override
                     public void onLine(String line) {
@@ -256,6 +272,9 @@ public final class OllamaProvider implements RuntimeAdapter {
                             if (!chunk.isEmpty()) {
                                 content.append(chunk);
                                 listener.onToken(chunk);
+                            }
+                            if (reasoningChunks(message) > 0) {
+                                reasoningTokens++;
                             }
                             if (node.path("done").asBoolean(false)) {
                                 finishReason = node.path("done_reason").asText(null);
@@ -273,12 +292,15 @@ public final class OllamaProvider implements RuntimeAdapter {
                             listener.onError(new ProviderException("Runtime '"
                                     + displayName + "' returned no content for model '"
                                     + request.model() + "'. The model may not be loadable "
-                                    + "by this runtime or may have failed to load."));
+                                    + "by this runtime or may have failed to load.",
+                                    ProviderException.Category.RESPONSE_EMPTY));
                             return;
                         }
+                        boolean incomplete = finishReason == null;
                         listener.onComplete(new StreamResult(new ChatResponse(
                                 content.toString(), finishReason != null ? finishReason
-                                : "stop", promptTokens, completionTokens), false, null));
+                                : "stop", promptTokens, completionTokens, reasoningTokens,
+                                incomplete), false, null));
                     }
 
                     @Override

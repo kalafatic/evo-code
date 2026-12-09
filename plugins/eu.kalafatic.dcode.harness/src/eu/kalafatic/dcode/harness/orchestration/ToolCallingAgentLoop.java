@@ -222,20 +222,26 @@ public final class ToolCallingAgentLoop {
                 if (cancellationRequested.getAsBoolean()) {
                     return new Outcome(false, "Cancelled by user", iteration, toolCalls, null);
                 }
-                String text = providers instanceof RuntimeRegistry runtimes
-                        ? streamCompletion(runtimes, providerId, modelId, messages,
-                                session.getId(), services, cancellationRequested)
-                        : providers.complete(providerId, new ChatRequest(modelId, messages,
-                                0.2, 4096)).content().strip();
+                java.util.function.Supplier<String> completeText = () ->
+                        providers instanceof RuntimeRegistry runtimes
+                                ? streamCompletion(runtimes, providerId, modelId, messages,
+                                        session.getId(), services, cancellationRequested)
+                                : providers.complete(providerId, new ChatRequest(modelId,
+                                        messages, 0.2, 4096)).content().strip();
+                String text = completeText.get();
+                if (text.isEmpty() && !cancellationRequested.getAsBoolean()) {
+                    // Reasoning models can return an empty first pass (reasoning-only or a
+                    // transient empty completion); retry once before failing.
+                    text = completeText.get();
+                }
                 if (text.isEmpty()) {
-                    // Empty model output (typically an exhausted context or a model
-                    // that cannot follow the agent protocol): fail explicitly with a
-                    // diagnostic instead of pretending completion.
-                    return new Outcome(false, "Empty response from model '" + modelId
-                            + "' on runtime '" + providerId + "': the model may not "
-                            + "support the coding-agent protocol or its context window "
-                            + "is too small for the harness prompt", iteration + 1,
-                            toolCalls, null);
+                    // No usable content and no tool call: fail explicitly rather than
+                    // pretending the turn completed.
+                    return new Outcome(false, "Model '" + modelId + "' on runtime '"
+                            + providerId + "' produced no usable content (no text and no "
+                            + "tool call) after two attempts. The response may have been "
+                            + "reasoning-only, empty, or an error was surfaced separately.",
+                            iteration + 1, toolCalls, null);
                 }
                 effectiveSessionService.appendMessage(session.getId(), MessageRole.ASSISTANT, text);
 

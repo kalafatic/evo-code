@@ -23,6 +23,8 @@ public enum DCodeEventType {
 
     // Workspace / repositories
     WORKSPACE_CREATED,
+    WORKSPACE_RENAMED,
+    WORKSPACE_DELETED,
     REPOSITORY_ADDED,
     REPOSITORY_REMOVED,
     REPOSITORY_CHANGED,

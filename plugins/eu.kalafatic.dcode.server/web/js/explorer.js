@@ -225,6 +225,10 @@ window.DCodeExplorer = (function () {
         item.onclick = () => toggle('ws:' + workspace.id);
         item.oncontextmenu = (event) => {
             DCodeApp.showContextMenu(event, [
+                { label: 'New workspace…', action: () => DCodeApp.openModal('new-workspace') },
+                { label: 'Edit workspace…', action: () => DCodeApp.openModal('edit-workspace', { workspace: workspace }) },
+                { label: 'Remove workspace…', danger: true, action: () => DCodeApp.openModal('remove-workspace', { workspace: workspace }) },
+                '-',
                 { label: 'Refresh', action: () => render(root) },
                 { label: 'Use as active workspace', action: () => DCodeApp.openWorkspace(workspace) },
                 { label: 'Open workspace', action: () => DCodeApp.openWorkspace(workspace) },

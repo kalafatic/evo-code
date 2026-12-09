@@ -28,6 +28,9 @@ import java.util.function.Supplier;
  */
 public final class HttpLlmSupport {
 
+    /** Bounded retries for retryable failures (rate limit, 5xx, timeouts). */
+    private static final int MAX_RETRIES = 2;
+
     private final HttpClient client;
     private final ObjectMapper mapper = new ObjectMapper();
     private final Supplier<String> apiKeySupplier;
@@ -72,6 +75,10 @@ public final class HttpLlmSupport {
      * caller; closing it aborts the in-flight request and unblocks {@link SseStream#next()}.
      */
     public SseStream openSse(String url, String requestJson, Duration timeout) {
+        return retry(() -> openSseOnce(url, requestJson, timeout), url);
+    }
+
+    private SseStream openSseOnce(String url, String requestJson, Duration timeout) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
                 .timeout(timeout != null ? timeout : defaultTimeout)
                 .header("Content-Type", "application/json")
@@ -82,7 +89,7 @@ public final class HttpLlmSupport {
         try {
             response = client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
         } catch (IOException e) {
-            throw new ProviderException(describeIoFailure(url, e));
+            throw ioFailure(url, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ProviderException("Provider request interrupted");
@@ -95,8 +102,7 @@ public final class HttpLlmSupport {
             } catch (IOException ignored) {
                 // already consumed
             }
-            throw new ProviderException("Provider returned HTTP " + status
-                    + (body.isBlank() ? "" : ": " + body));
+            throw httpError(status, url, body);
         }
         return new SseStream(response.body());
     }
@@ -340,23 +346,22 @@ public final class HttpLlmSupport {
     }
 
     private JsonNode send(HttpRequest request) {
+        return retry(() -> sendOnce(request), request.uri().toString());
+    }
+
+    private JsonNode sendOnce(HttpRequest request) {
         HttpResponse<String> response;
         try {
             response = client.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new ProviderException(describeIoFailure(request.uri().toString(), e));
+            throw ioFailure(request.uri().toString(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ProviderException("Provider request interrupted");
         }
         int status = response.statusCode();
         if (status < 200 || status >= 300) {
-            String body = response.body();
-            if (body != null && body.length() > 300) {
-                body = body.substring(0, 300);
-            }
-            throw new ProviderException("Provider returned HTTP " + status
-                    + (body == null || body.isBlank() ? "" : ": " + body));
+            throw httpError(status, request.uri().toString(), response.body());
         }
         String body = response.body();
         if (body == null || body.isBlank()) {
@@ -367,5 +372,70 @@ public final class HttpLlmSupport {
         } catch (IOException e) {
             throw new ProviderException("Failed to parse provider response", e);
         }
+    }
+
+    /**
+     * Bounded retry for genuinely retryable failures (rate limit, 5xx, timeouts,
+     * stream interruption). Authentication failures are never retried.
+     */
+    private <T> T retry(java.util.function.Supplier<T> operation, String url) {
+        ProviderException last = null;
+        for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                return operation.get();
+            } catch (ProviderException e) {
+                last = e;
+                if (!e.isRetryable() || attempt == MAX_RETRIES) {
+                    throw e;
+                }
+                sleepBeforeRetry(attempt, url, e);
+            }
+        }
+        throw last != null ? last : new ProviderException("Provider request failed");
+    }
+
+    private static void sleepBeforeRetry(int attempt, String url, ProviderException error) {
+        try {
+            long millis = 300L * (attempt + 1);
+            Thread.sleep(millis);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static ProviderException httpError(int status, String url, String body) {
+        ProviderException.Category category = switch (status) {
+            case 401, 403 -> ProviderException.Category.AUTHENTICATION_FAILED;
+            case 429 -> ProviderException.Category.RATE_LIMITED;
+            case 400 -> ProviderException.Category.INVALID_REQUEST;
+            case 404 -> ProviderException.Category.INVALID_MODEL;
+            default -> status >= 500
+                    ? ProviderException.Category.PROVIDER_UNAVAILABLE
+                    : ProviderException.Category.INVALID_REQUEST;
+        };
+        String snippet = body == null ? "" : body;
+        if (snippet.length() > 300) {
+            snippet = snippet.substring(0, 300);
+        }
+        String lowered = snippet.toLowerCase();
+        if (lowered.contains("context length") || lowered.contains("maximum context")
+                || lowered.contains("context_length")) {
+            category = ProviderException.Category.CONTEXT_LENGTH_EXCEEDED;
+        }
+        return new ProviderException("Provider returned HTTP " + status
+                + (snippet.isBlank() ? "" : ": " + snippet), category);
+    }
+
+    private static ProviderException ioFailure(String url, IOException e) {
+        ProviderException.Category category = switch (e) {
+            case java.net.SocketTimeoutException ignored ->
+                    ProviderException.Category.REQUEST_TIMEOUT;
+            case java.net.http.HttpConnectTimeoutException ignored ->
+                    ProviderException.Category.REQUEST_TIMEOUT;
+            case java.net.http.HttpTimeoutException ignored ->
+                    ProviderException.Category.REQUEST_TIMEOUT;
+            default -> ProviderException.Category.PROVIDER_UNAVAILABLE;
+        };
+        return new ProviderException(describeIoFailure(url, e), e, category);
     }
 }

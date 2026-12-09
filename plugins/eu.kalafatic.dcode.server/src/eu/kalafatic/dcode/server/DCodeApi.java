@@ -60,7 +60,7 @@ public final class DCodeApi {
 
     /** Frontend revision the web UI reports; must match web/js/api.js
      *  DCODE_FRONTEND_BUILD (asserted by FrontendDeliveryTest). */
-    public static final String FRONTEND_VERSION = "web-20261208-r1";
+    public static final String FRONTEND_VERSION = "web-20261209-r1";
 
     private final Supplier<SessionService> sessionSupplier;
     private final Supplier<WorkspaceService> workspaceSupplier;
@@ -604,6 +604,27 @@ public final class DCodeApi {
             var ws = workspaces.getWorkspace(parts[2])
                     .orElseThrow(() -> new NotFoundException("Unknown workspace"));
             return ok(workspaceNode(ws));
+        }
+        if (parts.length == 3 && method.equals("DELETE")) {
+            SessionService sessions = sessionSupplier.get();
+            for (var workspaceSession : sessions.listSessions(parts[2])) {
+                if (sessionExecutor != null) {
+                    sessionExecutor.cancel(workspaceSession.getId());
+                }
+            }
+            workspaces.deleteWorkspace(parts[2]);
+            ObjectNode node = mapper.createObjectNode();
+            node.put("id", parts[2]);
+            node.put("deleted", true);
+            return ok(node);
+        }
+        if (parts.length == 4 && parts[3].equals("rename") && method.equals("POST")) {
+            JsonNode body = parseBody(session);
+            String name = body.path("name").asText("");
+            if (name.isBlank()) {
+                throw new IllegalArgumentException("Field 'name' is required");
+            }
+            return ok(workspaceNode(workspaces.renameWorkspace(parts[2], name)));
         }
         if (parts.length == 4 && parts[3].equals("root") && method.equals("POST")) {
             JsonNode body = parseBody(session);

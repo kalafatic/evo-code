@@ -42,4 +42,19 @@ public interface WorkspaceService {
         throw new UnsupportedOperationException(
                 "Workspace root update is not supported by this implementation");
     }
+
+    /** Renames a workspace. */
+    default Workspace renameWorkspace(String workspaceId, String name) {
+        throw new UnsupportedOperationException(
+                "Workspace rename is not supported by this implementation");
+    }
+
+    /**
+     * Removes a workspace registry entry together with its repositories and session
+     * history. Files on disk are never deleted by this operation.
+     */
+    default void deleteWorkspace(String workspaceId) {
+        throw new UnsupportedOperationException(
+                "Workspace deletion is not supported by this implementation");
+    }
 }

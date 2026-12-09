@@ -59,6 +59,31 @@ public final class InMemoryWorkspaceService implements WorkspaceService {
     }
 
     @Override
+    public Workspace renameWorkspace(String workspaceId, String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Workspace name must not be blank");
+        }
+        Workspace updated = workspaces.compute(workspaceId, (id, current) -> {
+            if (current == null) {
+                throw new IllegalArgumentException("Unknown workspace: " + workspaceId);
+            }
+            return current.withName(name);
+        });
+        eventBus.publish(StandardEvent.system(DCodeEventType.WORKSPACE_RENAMED,
+                "{\"workspaceId\":\"" + workspaceId + "\",\"name\":\"" + escape(name) + "\"}"));
+        return updated;
+    }
+
+    @Override
+    public void deleteWorkspace(String workspaceId) {
+        Workspace removed = workspaces.remove(workspaceId);
+        if (removed != null) {
+            eventBus.publish(StandardEvent.system(DCodeEventType.WORKSPACE_DELETED,
+                    "{\"workspaceId\":\"" + workspaceId + "\"}"));
+        }
+    }
+
+    @Override
     public Optional<Workspace> getWorkspace(String workspaceId) {
         return Optional.ofNullable(workspaces.get(workspaceId));
     }

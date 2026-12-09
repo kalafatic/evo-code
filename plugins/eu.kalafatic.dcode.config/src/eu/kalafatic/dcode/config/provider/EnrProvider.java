@@ -210,6 +210,7 @@ public final class EnrProvider implements RuntimeAdapter {
                     private String finishReason;
                     private int promptTokens;
                     private int completionTokens;
+                    private int reasoningTokens;
                     private boolean done;
 
                     @Override
@@ -220,6 +221,9 @@ public final class EnrProvider implements RuntimeAdapter {
                             if ("done".equals(event.event()) || node.path("done").asBoolean(false)) {
                                 done = true;
                                 return;
+                            }
+                            if (reasoningCount(node) > 0) {
+                                reasoningTokens++;
                             }
                             if (node.hasNonNull("chunk")) {
                                 String chunk = node.path("chunk").asText("");
@@ -234,6 +238,11 @@ public final class EnrProvider implements RuntimeAdapter {
                                 finishReason = node.path("finishReason").asText(null);
                                 promptTokens = node.path("promptTokens").asInt(0);
                                 completionTokens = node.path("completionTokens").asInt(0);
+                                int reportedReasoning = node.path("reasoningTokens")
+                                        .asInt(-1);
+                                if (reportedReasoning >= 0) {
+                                    reasoningTokens = reportedReasoning;
+                                }
                             }
                         } catch (Exception ignored) {
                             // non-JSON frame: ignore
@@ -245,12 +254,15 @@ public final class EnrProvider implements RuntimeAdapter {
                         if (!done && content.isEmpty() && finishReason == null
                                 && promptTokens == 0) {
                             listener.onError(new ProviderException(
-                                    "ENR stream ended without a completion"));
+                                    "ENR stream ended without a completion",
+                                    ProviderException.Category.STREAM_INTERRUPTED));
                             return;
                         }
+                        boolean incomplete = finishReason == null;
                         listener.onComplete(new StreamResult(new ChatResponse(
                                 content.toString(), finishReason != null ? finishReason
-                                : "stop", promptTokens, completionTokens), false, null));
+                                : "stop", promptTokens, completionTokens, reasoningTokens,
+                                incomplete), false, null));
                     }
 
                     @Override
@@ -335,7 +347,21 @@ public final class EnrProvider implements RuntimeAdapter {
         if (completionTokens == 0) {
             completionTokens = response.path("generated_tokens").asInt(0);
         }
-        return new ChatResponse(content, finish, promptTokens, completionTokens);
+        int reasoning = reasoningCount(response);
+        boolean incomplete = (finish == null || finish.isBlank()) && content.isBlank();
+        return new ChatResponse(content, finish, promptTokens, completionTokens,
+                reasoning, incomplete);
+    }
+
+    /** Presence of a reasoning/thinking block (its text is never retained or logged). */
+    private static int reasoningCount(JsonNode node) {
+        for (String field : new String[]{"reasoning_content", "reasoning", "thinking"}) {
+            JsonNode value = node.path(field);
+            if (value.isTextual() && !value.asText("").isBlank()) {
+                return 1;
+            }
+        }
+        return 0;
     }
 
     private java.util.Optional<ModelDefinition> findModel(String modelId) {

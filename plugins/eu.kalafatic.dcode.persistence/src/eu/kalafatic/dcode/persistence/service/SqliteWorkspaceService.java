@@ -79,6 +79,64 @@ public final class SqliteWorkspaceService implements WorkspaceService {
     }
 
     @Override
+    public Workspace renameWorkspace(String workspaceId, String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Workspace name must not be blank");
+        }
+        database.inTransaction(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE workspaces SET name = ? WHERE id = ?")) {
+                statement.setString(1, name);
+                statement.setString(2, workspaceId);
+                if (statement.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("Unknown workspace: " + workspaceId);
+                }
+            }
+        });
+        eventBus.publish(StandardEvent.system(DCodeEventType.WORKSPACE_RENAMED,
+                "{\"workspaceId\":\"" + workspaceId + "\",\"name\":\"" + escape(name) + "\"}"));
+        return getWorkspace(workspaceId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown workspace: "
+                        + workspaceId));
+    }
+
+    @Override
+    public void deleteWorkspace(String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()
+                || getWorkspace(workspaceId).isEmpty()) {
+            return; // idempotent
+        }
+        database.inTransaction(connection -> {
+            // events has no session FK; remove them before the session cascade.
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "DELETE FROM events WHERE session_id IN "
+                            + "(SELECT id FROM sessions WHERE workspace_id = ?)")) {
+                statement.setString(1, workspaceId);
+                statement.executeUpdate();
+            }
+            // Deleting sessions cascades messages, tool calls, agent runs, change sets,
+            // reviews, verifications, delegations, candidates and interventions.
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "DELETE FROM sessions WHERE workspace_id = ?")) {
+                statement.setString(1, workspaceId);
+                statement.executeUpdate();
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "DELETE FROM repositories WHERE workspace_id = ?")) {
+                statement.setString(1, workspaceId);
+                statement.executeUpdate();
+            }
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "DELETE FROM workspaces WHERE id = ?")) {
+                statement.setString(1, workspaceId);
+                statement.executeUpdate();
+            }
+        });
+        eventBus.publish(StandardEvent.system(DCodeEventType.WORKSPACE_DELETED,
+                "{\"workspaceId\":\"" + workspaceId + "\"}"));
+    }
+
+    @Override
     public Optional<Workspace> getWorkspace(String workspaceId) {
         return database.query(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(

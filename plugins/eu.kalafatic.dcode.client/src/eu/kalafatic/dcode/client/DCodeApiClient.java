@@ -84,6 +84,27 @@ public final class DCodeApiClient {
         return post("/api/v1/workspaces", body).thenApply(this::parseWorkspace);
     }
 
+    /** Renames a workspace. */
+    public CompletableFuture<Workspace> renameWorkspace(String workspaceId, String name) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("name", name);
+        return post("/api/v1/workspaces/" + workspaceId + "/rename", body)
+                .thenApply(this::parseWorkspace);
+    }
+
+    /** Updates/repairs the server-side root folder of a workspace. */
+    public CompletableFuture<Workspace> setWorkspaceRoot(String workspaceId, String rootPath) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("rootPath", rootPath);
+        return post("/api/v1/workspaces/" + workspaceId + "/root", body)
+                .thenApply(this::parseWorkspace);
+    }
+
+    /** Removes a workspace registry entry (files on disk are not deleted). */
+    public CompletableFuture<JsonNode> deleteWorkspace(String workspaceId) {
+        return delete("/api/v1/workspaces/" + workspaceId);
+    }
+
     public CompletableFuture<Workspace> getWorkspace(String workspaceId) {
         return get("/api/v1/workspaces/" + workspaceId).thenApply(this::parseWorkspace);
     }

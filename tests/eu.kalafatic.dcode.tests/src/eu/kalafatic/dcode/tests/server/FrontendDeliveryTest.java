@@ -35,7 +35,7 @@ class FrontendDeliveryTest {
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js",
             "web/shared/nav.js");
 
-    private static final String BUILD = "web-20261208-r1";
+    private static final String BUILD = "web-20261209-r1";
 
     @Test
     void firstRowSelectorsAndProviderPopupAreDelivered() throws Exception {
@@ -94,6 +94,15 @@ class FrontendDeliveryTest {
                 "workspaces without a root folder must be repairable");
         assertTrue(app.contains("switchRuntime"),
                 "the top bar must support switching to an alternative runtime");
+        assertTrue(app.contains("buildEditWorkspace"),
+                "the workspace editor must be delivered");
+        assertTrue(app.contains("buildRemoveWorkspace"),
+                "the workspace removal confirmation must be delivered");
+        String explorer = readBundle(bundle, "web/js/explorer.js");
+        assertTrue(explorer.contains("Edit workspace"),
+                "the workspace context menu must offer Edit");
+        assertTrue(explorer.contains("Remove workspace"),
+                "the workspace context menu must offer Remove");
         assertTrue(chat.contains("pendingComments"), "chat must support multiple pending comments");
         assertTrue(chat.contains("pendingQuotes"), "chat must support multiple pending quotes");
         assertTrue(chat.contains("/api/v1/attachments"), "chat must upload attachments");
@@ -102,6 +111,11 @@ class FrontendDeliveryTest {
         assertTrue(css.contains(".chat-context-area"), "pending context must be bounded and styled");
         assertTrue(css.contains(".chat-selection-menu"), "selection menu must be styled");
         assertTrue(css.contains(".chat-comment-editor"), "anchored comment editor must be styled");
+        assertTrue(css.contains("flex-wrap: wrap"), "the top bar must wrap instead of overlapping");
+        assertFalse(css.contains("#topbar { flex-wrap: nowrap"),
+                "the top bar must never force a single clipped row");
+        assertTrue(css.contains("@media (max-width: 1360px)"),
+                "the top bar must degrade controls on narrower widths");
     }
 
     private static String readBundle(org.osgi.framework.Bundle bundle, String file)

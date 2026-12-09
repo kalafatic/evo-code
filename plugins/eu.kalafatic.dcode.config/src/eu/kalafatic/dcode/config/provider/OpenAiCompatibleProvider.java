@@ -130,14 +130,21 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                 http.write(body), timeout);
         JsonNode choices = response.path("choices");
         if (!choices.isArray() || choices.isEmpty()) {
-            throw new ProviderException(providerId + " response has no choices");
+            throw new ProviderException(providerId + " response has no choices",
+                    ProviderException.Category.RESPONSE_EMPTY);
         }
         JsonNode message = choices.get(0).path("message");
         String content = message.path("content").asText("");
         String finish = choices.get(0).path("finish_reason").asText(null);
+        boolean toolCall = message.path("tool_calls").isArray()
+                && !message.path("tool_calls").isEmpty();
         int promptTokens = response.path("usage").path("prompt_tokens").asInt(0);
         int completionTokens = response.path("usage").path("completion_tokens").asInt(0);
-        return new ChatResponse(content, finish, promptTokens, completionTokens);
+        int reasoning = reasoningTokens(response, message);
+        boolean incomplete = (finish == null || finish.isBlank())
+                && content.isBlank() && !toolCall;
+        return new ChatResponse(content, finish, promptTokens, completionTokens,
+                reasoning, incomplete);
     }
 
     @Override
@@ -150,6 +157,8 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                     private String finishReason;
                     private int promptTokens;
                     private int completionTokens;
+                    private int reasoningTokens;
+                    private boolean sawToolCall;
 
                     @Override
                     public void onEvent(HttpLlmSupport.SseEvent event) {
@@ -168,6 +177,13 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                                     content.append(chunk);
                                     listener.onToken(chunk);
                                 }
+                                if (hasNonBlank(delta, "reasoning_content", "reasoning")) {
+                                    reasoningTokens++;
+                                }
+                                if (delta.path("tool_calls").isArray()
+                                        && !delta.path("tool_calls").isEmpty()) {
+                                    sawToolCall = true;
+                                }
                                 String reason = choices.get(0).path("finish_reason")
                                         .asText(null);
                                 if (reason != null && !reason.isBlank()) {
@@ -179,6 +195,12 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                                 promptTokens = usage.path("prompt_tokens").asInt(0);
                                 completionTokens = usage.path("completion_tokens")
                                         .asInt(0);
+                                int reportedReasoning = usage.path(
+                                        "completion_tokens_details").path(
+                                        "reasoning_tokens").asInt(-1);
+                                if (reportedReasoning >= 0) {
+                                    reasoningTokens = reportedReasoning;
+                                }
                             }
                         } catch (Exception ignored) {
                             // non-JSON frame: ignore
@@ -187,9 +209,12 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
 
                     @Override
                     public void onFinished() {
+                        boolean incomplete = finishReason == null
+                                && content.isEmpty() && !sawToolCall;
                         listener.onComplete(new StreamResult(new ChatResponse(
                                 content.toString(), finishReason != null ? finishReason
-                                : "stop", promptTokens, completionTokens), false, null));
+                                : "stop", promptTokens, completionTokens, reasoningTokens,
+                                incomplete), false, null));
                     }
 
                     @Override
@@ -251,6 +276,26 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
 
     private static boolean isSecretKey(String key) {
         return key != null && key.toLowerCase().contains("key");
+    }
+
+    /** Reasoning-token count: the API's reported count, else presence of reasoning text. */
+    private static int reasoningTokens(JsonNode response, JsonNode message) {
+        int reported = response.path("usage").path("completion_tokens_details")
+                .path("reasoning_tokens").asInt(-1);
+        if (reported >= 0) {
+            return reported;
+        }
+        return hasNonBlank(message, "reasoning_content", "reasoning") ? 1 : 0;
+    }
+
+    private static boolean hasNonBlank(JsonNode node, String... fields) {
+        for (String field : fields) {
+            JsonNode value = node.path(field);
+            if (value.isTextual() && !value.asText("").isBlank()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String stripTrailingSlash(String url) {
