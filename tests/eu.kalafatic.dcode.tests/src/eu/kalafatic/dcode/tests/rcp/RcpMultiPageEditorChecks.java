@@ -85,6 +85,69 @@ final class RcpMultiPageEditorChecks {
                 "web application URL must target the embedded server: " + webUrl);
         assertTrue(webUrl.endsWith("/"), "web application URL must be the root: "
                 + webUrl);
+        long readyDeadline = System.currentTimeMillis() + 30000;
+        while (!finalEditor.isWebReady()
+                && System.currentTimeMillis() < readyDeadline) {
+            Thread.sleep(200);
+        }
+        assertTrue(finalEditor.isWebReady(),
+                "the web application document must finish loading before the "
+                        + "embedded navigation is probed");
+
+        // 3b. In-page navigation bridge: the shared navigation must switch the
+        // editor page (settings ⇄ inference) without reloading the Web tab, and
+        // the optional folder picker must be exposed to the embedded page.
+        // evaluate() runs synchronously, so it only probes values here; actual
+        // bridge calls are dispatched with execute() below.
+        String switchType = "undefined";
+        String pickType = "undefined";
+        String selectType = "undefined";
+        long bridgeDeadline = System.currentTimeMillis() + 15000;
+        while (!("function".equals(switchType) && "function".equals(pickType)
+                && "function".equals(selectType))
+                && System.currentTimeMillis() < bridgeDeadline) {
+            final String[] probe = {null, null, null};
+            workbench.getDisplay().syncExec(() -> {
+                probe[0] = String.valueOf(finalEditor.evaluateInWebPage(
+                        "return typeof dcodeSwitchPage;"));
+                probe[1] = String.valueOf(finalEditor.evaluateInWebPage(
+                        "return typeof dcodePickFolder;"));
+                probe[2] = String.valueOf(finalEditor.evaluateInWebPage(
+                        "return typeof dcodeSelectWorkspace;"));
+            });
+            switchType = probe[0];
+            pickType = probe[1];
+            selectType = probe[2];
+            if (!("function".equals(switchType) && "function".equals(pickType)
+                    && "function".equals(selectType))) {
+                Thread.sleep(200);
+            }
+        }
+        assertEquals("function", switchType,
+                "the embedded page must expose the page-switch bridge");
+        assertEquals("function", pickType,
+                "the embedded page must expose the folder bridge");
+        assertEquals("function", selectType,
+                "the embedded page must expose the workspace-selection bridge");
+
+        workbench.getDisplay().syncExec(() ->
+                finalEditor.executeInWebPage("dcodeSwitchPage('settings')"));
+        long navDeadline = System.currentTimeMillis() + 15000;
+        while (activePage(workbench, finalEditor) != 1
+                && System.currentTimeMillis() < navDeadline) {
+            Thread.sleep(100);
+        }
+        assertEquals(1, activePage(workbench, finalEditor),
+                "the in-page navigation bridge must switch to Settings");
+        workbench.getDisplay().syncExec(() ->
+                finalEditor.executeInWebPage("dcodeSwitchPage('inference')"));
+        navDeadline = System.currentTimeMillis() + 15000;
+        while (activePage(workbench, finalEditor) != 0
+                && System.currentTimeMillis() < navDeadline) {
+            Thread.sleep(100);
+        }
+        assertEquals(0, activePage(workbench, finalEditor),
+                "the in-page navigation bridge must return to Inference");
 
         // 4. Single instance: reopening with the same stable input returns the
         //    same part — no duplicate editors.
@@ -148,5 +211,12 @@ final class RcpMultiPageEditorChecks {
         assertTrue(finalRestored.isWebLoaded(),
                 "the Web tab must be loaded after Reset Perspective");
         return finalEditor;
+    }
+
+    /** Reads the active editor page on the workbench thread. */
+    private static int activePage(IWorkbench workbench, DCodeMultiPageEditor editor) {
+        final int[] index = {-1};
+        workbench.getDisplay().syncExec(() -> index[0] = editor.activePageIndex());
+        return index[0];
     }
 }

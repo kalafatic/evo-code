@@ -21,6 +21,18 @@ window.DCodeApp = (function () {
 
     // ---- shared runtime/model selection (single source of truth) ----
     const selectionListeners = [];
+    const WORKSPACE_KEY = 'dcode.workspace.id';
+
+    function readSavedWorkspaceId() {
+        try { return localStorage.getItem(WORKSPACE_KEY) || ''; } catch (e) { return ''; }
+    }
+
+    function saveWorkspaceId(id) {
+        try {
+            if (id) { localStorage.setItem(WORKSPACE_KEY, id); }
+            else { localStorage.removeItem(WORKSPACE_KEY); }
+        } catch (e) { /* storage unavailable */ }
+    }
 
     function readSavedSelection() {
         try {
@@ -58,6 +70,72 @@ window.DCodeApp = (function () {
         if (typeof fn !== 'function') { return; }
         selectionListeners.push(fn);
         try { fn(getSelection()); } catch (e) { /* initial call isolated */ }
+    }
+
+    // ---- per-model failure memory (guides the selector away from broken models) ----
+    const MODEL_HEALTH_KEY = 'dcode.model.health.v1';
+
+    function readModelHealth() {
+        try {
+            const raw = localStorage.getItem(MODEL_HEALTH_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function modelHealthKey(runtimeId, modelId) {
+        return String(runtimeId || '') + '|' + String(modelId || '');
+    }
+
+    function modelHealth(runtimeId, modelId) {
+        if (!runtimeId || !modelId) { return null; }
+        return readModelHealth()[modelHealthKey(runtimeId, modelId)] || null;
+    }
+
+    function recordModelFailure(runtimeId, modelId, message) {
+        if (!runtimeId || !modelId) { return; }
+        try {
+            const health = readModelHealth();
+            health[modelHealthKey(runtimeId, modelId)] = {
+                message: message || 'inference failed',
+                at: new Date().toISOString()
+            };
+            localStorage.setItem(MODEL_HEALTH_KEY, JSON.stringify(health));
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    function clearModelHealth(runtimeId, modelId) {
+        if (!runtimeId || !modelId) { return; }
+        try {
+            const health = readModelHealth();
+            delete health[modelHealthKey(runtimeId, modelId)];
+            localStorage.setItem(MODEL_HEALTH_KEY, JSON.stringify(health));
+        } catch (e) { /* storage unavailable */ }
+    }
+
+    /** True when a runtime with this id is registered. */
+    function hasRuntime(runtimeId) {
+        return (state.runtimes || []).some((runtime) => runtime.id === runtimeId);
+    }
+
+    /** A different enabled Ollama-type runtime, used as a one-click recovery path. */
+    function alternativeRuntime(currentId) {
+        const runtimes = (state.runtimes || []).filter((runtime) =>
+            runtime.enabled !== false && runtime.id !== currentId);
+        return runtimes.find((runtime) => runtime.id === 'ollama')
+            || runtimes.find((runtime) => runtime.type === 'ollama')
+            || null;
+    }
+
+    /** Switches the top-bar runtime and selects a usable/loaded model for it. */
+    function switchRuntime(runtimeId, modelId) {
+        const rtSel = document.getElementById('top-runtime');
+        if (!rtSel || !runtimeId || !hasRuntime(runtimeId)) { return false; }
+        rtSel.value = runtimeId;
+        setSelection({ runtimeId: runtimeId, modelId: modelId || null });
+        loadTopModels(runtimeId, true, modelId || null);
+        return true;
     }
 
 
@@ -484,6 +562,10 @@ window.DCodeApp = (function () {
             const ws = (state.workspaces || []).find((w) => w.id === wsSel.value);
             if (ws) { openWorkspace(ws); }
         };
+        const newWorkspace = document.getElementById('btn-workspace-new');
+        if (newWorkspace) { newWorkspace.onclick = () => openModal('new-workspace'); }
+        const openFolder = document.getElementById('btn-workspace-open');
+        if (openFolder) { openFolder.onclick = () => openFolderAsWorkspace(); }
         rtSel.onchange = () => {
             const rt = (state.runtimes || []).find((r) => r.id === rtSel.value);
             if (rt && rt.status && rt.status.healthy === false) {
@@ -517,10 +599,13 @@ window.DCodeApp = (function () {
                 return;
             }
             state.workspaces.forEach((w) => wsSel.appendChild(new Option(w.name, w.id)));
+            const savedId = readSavedWorkspaceId();
             const active = state.workspace
+                || state.workspaces.find((w) => w.id === savedId)
                 || state.workspaces.find((w) => w.id === wsSel.value)
                 || state.workspaces[0];
             wsSel.value = active.id;
+            if (!state.workspace) { state.workspace = active; }
         }).catch(() => {});
         DCodeApi.get('/api/v1/runtimes').then((runtimes) => {
             state.runtimes = runtimes || [];
@@ -553,20 +638,44 @@ window.DCodeApp = (function () {
         if (status) { status.textContent = '…'; status.className = 'top-status'; }
         return DCodeApi.get('/api/v1/runtimes/' + runtimeId + '/models').then((models) => {
             const list = (models || []).filter((m) => m.available !== false);
-            list.forEach((m) => mdSel.appendChild(new Option(m.id, m.id)));
+            list.forEach((m) => {
+                const failed = modelHealth(runtimeId, m.id);
+                const suffix = (m.loaded ? ' ●' : '') + (failed ? ' ⚠' : '');
+                const option = new Option(m.id + suffix, m.id);
+                option.title = failed
+                    ? 'Last failure: ' + (failed.message || 'inference failed')
+                    : (m.loaded ? 'Loaded in the runtime' : '');
+                mdSel.appendChild(option);
+            });
             if (!list.length) { mdSel.appendChild(new Option('(no models)', '')); }
-            if (preferredModelId && list.some((m) => m.id === preferredModelId)) {
-                mdSel.value = preferredModelId;
+            const usable = list.filter((m) => !modelHealth(runtimeId, m.id));
+            let chosen = null;
+            if (preferredModelId && list.some((m) => m.id === preferredModelId)
+                && !modelHealth(runtimeId, preferredModelId)) {
+                chosen = list.find((m) => m.id === preferredModelId);
             } else if (autoSelect && list.length) {
-                mdSel.selectedIndex = 0;
+                chosen = usable.find((m) => m.loaded) || usable[0]
+                    || list.find((m) => m.loaded) || list[0];
+                if (preferredModelId && chosen && preferredModelId !== chosen.id) {
+                    logConsole('warning', 'Model ' + preferredModelId + ' previously '
+                        + 'failed on this runtime; selected ' + chosen.id
+                        + ' instead. Pick another model in the top bar if needed.');
+                }
             }
+            if (chosen) { mdSel.value = chosen.id; }
             setSelection({ runtimeId: runtimeId, modelId: list.length ? mdSel.value : null });
             const rt = (state.runtimes || []).find((r) => r.id === runtimeId);
             const healthy = rt && rt.status ? rt.status.healthy !== false : true;
+            const selectedHealth = modelHealth(runtimeId, mdSel.value);
             if (status) {
-                if (healthy) {
+                if (selectedHealth) {
+                    status.textContent = 'model failed';
+                    status.className = 'top-status warn';
+                    status.title = selectedHealth.message || 'inference failed';
+                } else if (healthy) {
                     status.textContent = list.length + ' model(s)';
                     status.className = 'top-status ok';
+                    status.title = '';
                 } else {
                     status.textContent = 'not running';
                     status.className = 'top-status warn';
@@ -643,9 +752,93 @@ window.DCodeApp = (function () {
     }
 
     function openWorkspace(workspace) {
+        if (!workspace) { return; }
         state.workspace = workspace;
+        saveWorkspaceId(workspace.id);
         const wsSel = document.getElementById('top-workspace');
-        if (wsSel && workspace) { wsSel.value = workspace.id; }
+        if (wsSel) { wsSel.value = workspace.id; }
+        if (!workspace.rootPath || !String(workspace.rootPath).trim()) {
+            logConsole('warning', 'Workspace "' + (workspace.name || workspace.id)
+                + '" has no root folder; choose one to browse it.');
+            openModal('set-workspace-root', { workspace: workspace });
+            return;
+        }
+        // Show the workspace contents in the main work area so switching the
+        // workspace has a visible, useful effect (the explorer remains on the left).
+        openTab('workspace:' + workspace.id, 'Workspace — ' + (workspace.name || workspace.id),
+            () => DCodeExplorer.renderFileTree(workspace));
+        logConsole('info', 'Active workspace: ' + (workspace.name || workspace.id));
+    }
+
+    /** Last path segment of a filesystem path (local helper, no dependencies). */
+    function folderName(path) {
+        const parts = String(path || '').split(/[\\/]+/).filter(Boolean);
+        return parts.length ? parts[parts.length - 1] : 'workspace';
+    }
+
+    /**
+     * Selects a workspace by id (used by the Settings page "Use" action through
+     * the embedded bridge). Opens its file tree like the top-bar selector.
+     */
+    function selectWorkspaceById(id) {
+        if (!id) { return; }
+        const workspace = (state.workspaces || []).find((w) => w.id === id);
+        if (workspace) {
+            openWorkspace(workspace);
+        } else {
+            saveWorkspaceId(id);
+            refreshTopbarControls();
+        }
+    }
+
+    /**
+     * Opens a native folder chooser (embedded EVO-Code desktop app) and creates a
+     * workspace whose root is the selected folder. In an external browser the
+     * bridge is unavailable, so the create-workspace dialog is shown instead.
+     */
+    async function openFolderAsWorkspace() {
+        const nav = window.DCodeNav;
+        if (!nav || !nav.hasFolderBridge()) {
+            openModal('folder-browser', {
+                initialPath: '',
+                onSelect: async (selected) => {
+                    const name = folderName(selected);
+                    try {
+                        const created = await DCodeApi.post('/api/v1/workspaces', {
+                            name: name,
+                            rootPath: selected
+                        });
+                        saveWorkspaceId(created.id);
+                        state.workspace = created;
+                        logConsole('success', 'workspace created from folder: '
+                            + created.id);
+                        refreshTopbarControls();
+                        renderView('workspace');
+                        openWorkspace(created);
+                    } catch (e) {
+                        reportError('open folder as workspace', e);
+                    }
+                }
+            });
+            return;
+        }
+        const selected = nav.pickFolder('');
+        if (!selected) { return; }
+        const name = folderName(selected);
+        try {
+            const created = await DCodeApi.post('/api/v1/workspaces', {
+                name: name,
+                rootPath: selected
+            });
+            saveWorkspaceId(created.id);
+            state.workspace = created;
+            logConsole('success', 'workspace created from folder: ' + created.id);
+            refreshTopbarControls();
+            renderView('workspace');
+            openWorkspace(created);
+        } catch (e) {
+            reportError('open folder as workspace', e);
+        }
     }
 
     function openSession(session) {
@@ -970,23 +1163,116 @@ window.DCodeApp = (function () {
             }]);
             return;
         }
+        if (kind === 'folder-browser') {
+            buildFolderBrowser(modal, overlay, payload || {});
+            return;
+        }
+        if (kind === 'set-workspace-root') {
+            buildSetWorkspaceRoot(modal, overlay, payload || {});
+            return;
+        }
         if (kind === 'new-workspace') {
             modalTitle(modal, 'Create workspace', overlay);
             const body = modalBody(modal);
             body.appendChild(field('Name', 'ws-name'));
-            body.appendChild(field('Root path (optional)', 'ws-root'));
+            const rootField = document.createElement('div');
+            rootField.className = 'field';
+            rootField.innerHTML = '<label>Root folder (server path)</label>';
+            const rootRow = document.createElement('div');
+            rootRow.className = 'field-row';
+            const rootInput = document.createElement('input');
+            rootInput.type = 'text';
+            rootInput.id = 'ws-root';
+            const browse = document.createElement('button');
+            browse.className = 'btn btn-small';
+            browse.textContent = 'Browse…';
+            browse.title = 'Choose a folder on the machine running EVO-Code';
+            browse.onclick = () => {
+                const nav = window.DCodeNav;
+                if (nav && nav.hasFolderBridge()) {
+                    const selected = nav.pickFolder(rootInput.value);
+                    if (!selected) { return; }
+                    rootInput.value = selected;
+                    const nameInput = document.getElementById('ws-name');
+                    if (nameInput && !nameInput.value.trim()) {
+                        nameInput.value = folderName(selected);
+                    }
+                    return;
+                }
+                openModal('folder-browser', {
+                    initialPath: rootInput.value.trim(),
+                    onSelect: (selected) => {
+                        rootInput.value = selected;
+                        const nameInput = document.getElementById('ws-name');
+                        if (nameInput && !nameInput.value.trim()) {
+                            nameInput.value = folderName(selected);
+                        }
+                    }
+                });
+            };
+            rootRow.appendChild(rootInput);
+            rootRow.appendChild(browse);
+            rootField.appendChild(rootRow);
+            body.appendChild(rootField);
+            body.appendChild(field('Repository name (optional)', 'ws-repo'));
+            const hint = document.createElement('div');
+            hint.className = 'muted';
+            hint.textContent = 'Root folder is required. Use Browse… to choose (or create) '
+                + 'a folder on the server. Leave the repository name empty to skip adding '
+                + 'the folder as a repository.';
+            body.appendChild(hint);
+            const createError = document.createElement('div');
+            createError.className = 'muted';
+            createError.style.color = 'var(--err)';
+            body.appendChild(createError);
             modalActions(modal, [{
                 label: 'Create', primary: true,
                 action: async () => {
+                    const nameInput = document.getElementById('ws-name');
+                    const rootInput = document.getElementById('ws-root');
+                    const repoInput = document.getElementById('ws-repo');
+                    const rootPath = rootInput.value.trim();
+                    let name = nameInput.value.trim();
+                    if (!name && rootPath) { name = folderName(rootPath); }
+                    if (!name) {
+                        createError.textContent = 'Workspace name is required.';
+                        nameInput.focus();
+                        return;
+                    }
+                    if (!rootPath) {
+                        createError.textContent = 'Choose a server-side root folder '
+                            + '(Browse…).';
+                        rootInput.focus();
+                        return;
+                    }
                     try {
                         const created = await DCodeApi.post('/api/v1/workspaces', {
-                            name: document.getElementById('ws-name').value,
-                            rootPath: document.getElementById('ws-root').value || null
+                            name: name,
+                            rootPath: rootPath
                         });
+                        const repoName = repoInput.value.trim();
+                        if (repoName && rootPath) {
+                            try {
+                                await DCodeApi.post('/api/v1/workspaces/'
+                                    + created.id + '/repositories', {
+                                    name: repoName,
+                                    localPath: rootPath
+                                });
+                            } catch (repoError) {
+                                logConsole('warning', 'workspace created but the '
+                                    + 'repository could not be added: '
+                                    + repoError.message);
+                            }
+                        }
                         logConsole('success', 'workspace created: ' + created.id);
+                        saveWorkspaceId(created.id);
+                        state.workspace = created;
                         overlay.remove();
+                        refreshTopbarControls();
                         renderView('workspace');
+                        openWorkspace(created);
                     } catch (e) {
+                        createError.textContent = e.message || String(e);
                         reportError('create workspace', e);
                     }
                 }
@@ -1216,6 +1502,228 @@ window.DCodeApp = (function () {
         return row;
     }
 
+    /**
+     * Server-side folder browser. The backend lists real folders on the machine running
+     * EVO-Code, so this works in an external browser where the native desktop folder
+     * bridge is unavailable.
+     */
+    function buildFolderBrowser(modal, overlay, payload) {
+        modalTitle(modal, 'Select server folder', overlay);
+        const body = modalBody(modal);
+
+        const pathRow = document.createElement('div');
+        pathRow.className = 'field-row';
+        const pathInput = document.createElement('input');
+        pathInput.type = 'text';
+        pathInput.placeholder = 'Server-side folder path (e.g. ~/projects)';
+        pathInput.style.flex = '1 1 auto';
+        pathRow.appendChild(pathInput);
+
+        const go = document.createElement('button');
+        go.className = 'btn btn-small';
+        go.textContent = 'Go';
+        pathRow.appendChild(go);
+
+        const up = document.createElement('button');
+        up.className = 'btn btn-small';
+        up.textContent = 'Up';
+        pathRow.appendChild(up);
+
+        const home = document.createElement('button');
+        home.className = 'btn btn-small';
+        home.textContent = 'Home';
+        pathRow.appendChild(home);
+
+        const newFolder = document.createElement('button');
+        newFolder.className = 'btn btn-small';
+        newFolder.textContent = 'New folder…';
+        pathRow.appendChild(newFolder);
+        body.appendChild(pathRow);
+
+        const roots = document.createElement('div');
+        roots.className = 'folder-roots';
+        body.appendChild(roots);
+
+        const list = document.createElement('div');
+        list.className = 'folder-list';
+        body.appendChild(list);
+
+        const hint = document.createElement('div');
+        hint.className = 'muted';
+        hint.textContent = 'Only folders are listed. The selected folder must exist on the '
+            + 'machine running EVO-Code.';
+        body.appendChild(hint);
+
+        let currentPath = '';
+
+        const renderEntry = (name, path, hidden) => {
+            const row = document.createElement('div');
+            row.className = 'folder-entry' + (hidden ? ' folder-entry-hidden' : '');
+            row.innerHTML = '<span class="folder-icon">📁</span>'
+                + '<span class="mono">' + escapeHtml(name) + '</span>';
+            row.onclick = () => load(path);
+            list.appendChild(row);
+        };
+
+        const load = async (path) => {
+            list.innerHTML = '<div class="muted">Loading…</div>';
+            try {
+                const query = path ? '?path=' + encodeURIComponent(path) : '';
+                const data = await DCodeApi.get('/api/v1/filesystem' + query);
+                currentPath = data.path || '';
+                pathInput.value = currentPath;
+                roots.innerHTML = '';
+                (data.roots || []).forEach((root) => {
+                    const chip = document.createElement('button');
+                    chip.className = 'btn btn-small';
+                    chip.textContent = root.name;
+                    chip.title = root.path;
+                    chip.onclick = () => load(root.path);
+                    roots.appendChild(chip);
+                });
+                list.innerHTML = '';
+                if (data.parent) {
+                    renderEntry('..', data.parent, false);
+                }
+                (data.entries || []).forEach((entry) => {
+                    renderEntry(entry.name + (entry.hidden ? ' (hidden)' : ''),
+                        entry.path, entry.hidden);
+                });
+                if (!(data.entries || []).length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'muted';
+                    empty.textContent = '(no subfolders)';
+                    list.appendChild(empty);
+                }
+                if (data.truncated) {
+                    const truncated = document.createElement('div');
+                    truncated.className = 'muted';
+                    truncated.textContent = 'Showing the first 2000 folders.';
+                    list.appendChild(truncated);
+                }
+            } catch (e) {
+                list.innerHTML = '<div class="warning-box">'
+                    + escapeHtml(e.message || String(e)) + '</div>';
+            }
+        };
+
+        go.onclick = () => load(pathInput.value.trim());
+        pathInput.onkeydown = (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                load(pathInput.value.trim());
+            }
+        };
+        up.onclick = () => {
+            // Ask the server for the current path's parent by re-listing it after
+            // trimming one segment; the server response also supplies a parent path.
+            if (!currentPath) { return; }
+            const trimmed = currentPath.replace(/[\\/]+$/, '');
+            const index = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+            load(index > 0 ? trimmed.slice(0, index) : currentPath);
+        };
+        home.onclick = () => load('');
+        newFolder.onclick = async () => {
+            const name = window.prompt('New folder name');
+            if (!name || !name.trim()) { return; }
+            try {
+                const created = await DCodeApi.post('/api/v1/filesystem/directory', {
+                    path: (currentPath || '') + '/' + name.trim()
+                });
+                await load(created.path || currentPath);
+            } catch (e) {
+                reportError('create folder', e);
+            }
+        };
+
+        modalActions(modal, [{
+            label: 'Cancel',
+            action: () => overlay.remove()
+        }, {
+            label: 'Select this folder', primary: true,
+            action: () => {
+                if (!currentPath) { return; }
+                const selected = currentPath;
+                overlay.remove();
+                if (typeof payload.onSelect === 'function') {
+                    payload.onSelect(selected);
+                }
+            }
+        }]);
+
+        load(payload.initialPath || '');
+    }
+
+    /** Repairs a workspace whose root folder was never set. */
+    function buildSetWorkspaceRoot(modal, overlay, payload) {
+        const workspace = payload.workspace;
+        modalTitle(modal, 'Set workspace root', overlay);
+        const body = modalBody(modal);
+
+        const info = document.createElement('div');
+        info.className = 'muted';
+        info.textContent = workspace && workspace.rootPath
+            ? 'Current root: ' + workspace.rootPath
+            : 'This workspace has no root folder, so its tree cannot be browsed.';
+        body.appendChild(info);
+
+        const rootField = document.createElement('div');
+        rootField.className = 'field';
+        rootField.innerHTML = '<label>Root folder (server path)</label>';
+        const rootRow = document.createElement('div');
+        rootRow.className = 'field-row';
+        const rootInput = document.createElement('input');
+        rootInput.type = 'text';
+        rootInput.value = (workspace && workspace.rootPath) || '';
+        rootInput.placeholder = 'e.g. ~/projects/my-project';
+        rootRow.appendChild(rootInput);
+        const browse = document.createElement('button');
+        browse.className = 'btn btn-small';
+        browse.textContent = 'Browse…';
+        browse.onclick = () => {
+            openModal('folder-browser', {
+                initialPath: rootInput.value.trim(),
+                onSelect: (selected) => { rootInput.value = selected; }
+            });
+        };
+        rootRow.appendChild(browse);
+        rootField.appendChild(rootRow);
+        body.appendChild(rootField);
+
+        const error = document.createElement('div');
+        error.className = 'muted';
+        error.style.color = 'var(--err)';
+        body.appendChild(error);
+
+        modalActions(modal, [{
+            label: 'Cancel',
+            action: () => overlay.remove()
+        }, {
+            label: 'Save root', primary: true,
+            action: async () => {
+                const rootPath = rootInput.value.trim();
+                if (!rootPath) {
+                    error.textContent = 'Choose or enter a server-side folder.';
+                    rootInput.focus();
+                    return;
+                }
+                try {
+                    const updated = await DCodeApi.post('/api/v1/workspaces/'
+                        + workspace.id + '/root', { rootPath: rootPath });
+                    const index = (state.workspaces || []).findIndex(
+                        (candidate) => candidate.id === updated.id);
+                    if (index >= 0) { state.workspaces[index] = updated; }
+                    overlay.remove();
+                    logConsole('success', 'workspace root set: ' + updated.rootPath);
+                    openWorkspace(updated);
+                } catch (e) {
+                    error.textContent = e.message || String(e);
+                    reportError('set workspace root', e);
+                }
+            }
+        }]);
+    }
+
     function modalTitle(modal, text, overlay) {
         const title = document.createElement('div');
         title.className = 'modal-title';
@@ -1265,6 +1773,7 @@ window.DCodeApp = (function () {
         init,
         openTab,
         openWorkspace,
+        selectWorkspaceById,
         openSession,
         openModal,
         showContextMenu,
@@ -1277,6 +1786,14 @@ window.DCodeApp = (function () {
         getSelection: getSelection,
         setSelection: setSelection,
         onSelection: onSelection,
+        modelHealth: modelHealth,
+        recordModelFailure: recordModelFailure,
+        clearModelHealth: clearModelHealth,
+        hasRuntime: hasRuntime,
+        switchRuntime: switchRuntime,
+        alternativeRuntime: alternativeRuntime,
+        openWorkspaceRootEditor: (workspace) =>
+            openModal('set-workspace-root', { workspace: workspace }),
         renderRuntimesNow: () => {
             if (state.view === 'runtimes') {
                 DCodeRuntimes.renderRuntimes(document.getElementById('left-content'));

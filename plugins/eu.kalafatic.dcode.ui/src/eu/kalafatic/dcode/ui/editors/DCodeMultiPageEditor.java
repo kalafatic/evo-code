@@ -5,6 +5,7 @@ import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.browser.Browser;
+import org.eclipse.swt.browser.BrowserFunction;
 import org.eclipse.swt.browser.LocationEvent;
 import org.eclipse.swt.browser.LocationListener;
 import org.eclipse.swt.browser.ProgressEvent;
@@ -16,6 +17,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.ui.part.MultiPageEditorPart;
@@ -64,6 +66,7 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
     private final AtomicLong readinessGeneration = new AtomicLong();
     private volatile boolean disposed;
     private volatile boolean webLoaded;
+    private volatile boolean webReady;
     private volatile String resolvedWebUrl;
     private volatile String webStatusSnapshot = "Connecting to the EVO-Code web "
             + "application…";
@@ -110,6 +113,7 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
             webBrowser.setJavascriptEnabled(true);
             webBrowser.setLayoutData(new GridData(GridData.FILL_BOTH));
             installWebListeners(webBrowser);
+            installBrowserBridges(webBrowser);
             System.out.println("[EVO-Code:editor] Web Browser created (WebKit).");
         } catch (org.eclipse.swt.SWTError | RuntimeException error) {
             webBrowser = null;
@@ -151,6 +155,7 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
                 settingsBrowser = new Browser(parent, SWT.NONE);
                 settingsBrowser.setJavascriptEnabled(true);
                 settingsBrowser.setLayoutData(new GridData(GridData.FILL_BOTH));
+                installBrowserBridges(settingsBrowser);
                 settingsBrowser.addTitleListener(new TitleListener() {
                     @Override
                     public void changed(TitleEvent event) {
@@ -180,6 +185,7 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
                 controlRoomBrowser = new Browser(parent, SWT.NONE);
                 controlRoomBrowser.setJavascriptEnabled(true);
                 controlRoomBrowser.setLayoutData(new GridData(GridData.FILL_BOTH));
+                installBrowserBridges(controlRoomBrowser);
                 loadControlRoomPage();
             } catch (org.eclipse.swt.SWTError | RuntimeException error) {
                 Label fallback = new Label(parent, SWT.WRAP);
@@ -189,6 +195,136 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
             }
             parent.layout(true, true);
         }
+    }
+
+    /**
+     * Optional JavaScript bridges for the embedded pages. They are progressive
+     * enhancements only: the same pages remain plain HTTP pages in an external
+     * browser, where the shared navigation links fall back to normal navigation and
+     * the folder browser falls back to typing a server-side path.
+     *
+     * <ul>
+     *   <li>{@code dcodeSwitchPage(page)} — switch the editor tab instead of
+     *       reloading the page (settings ⇄ inference ⇄ control room).</li>
+     *   <li>{@code dcodePickFolder(initial)} — native directory chooser for the
+     *       workspace root folder.</li>
+     *   <li>{@code dcodeSelectWorkspace(id)} — apply the workspace chosen on the
+     *       Settings page to the already-loaded inference page.</li>
+     * </ul>
+     */
+    private void installBrowserBridges(Browser browser) {
+        if (browser == null || browser.isDisposed()) {
+            return;
+        }
+        new BrowserFunction(browser, "dcodeSwitchPage") {
+            @Override
+            public Object function(Object[] arguments) {
+                String page = arguments.length > 0 && arguments[0] != null
+                        ? String.valueOf(arguments[0]) : "";
+                // Defer: the callback runs inside WebKit's synchronous call into
+                // Java, and switching pages may create another Browser.
+                browser.getDisplay().asyncExec(() -> showPageByName(page));
+                return Boolean.TRUE;
+            }
+        };
+        new BrowserFunction(browser, "dcodePickFolder") {
+            @Override
+            public Object function(Object[] arguments) {
+                String initial = arguments.length > 0 && arguments[0] != null
+                        ? String.valueOf(arguments[0]) : null;
+                return chooseFolder(browser, initial);
+            }
+        };
+        new BrowserFunction(browser, "dcodeSelectWorkspace") {
+            @Override
+            public Object function(Object[] arguments) {
+                String workspaceId = arguments.length > 0 && arguments[0] != null
+                        ? String.valueOf(arguments[0]) : "";
+                // Defer: evaluating in the Web view from inside this Settings-page
+                // callback must not re-enter WebKit synchronously.
+                browser.getDisplay().asyncExec(
+                        () -> selectWorkspaceInWebPage(workspaceId));
+                return Boolean.TRUE;
+            }
+        };
+    }
+
+    /**
+     * Applies a workspace selection made on the Settings page to the already-loaded
+     * inference page (the pages share one backend, so no reload is required).
+     */
+    private void selectWorkspaceInWebPage(String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()) {
+            return;
+        }
+        if (webBrowser != null && !webBrowser.isDisposed()) {
+            setActivePage(0);
+            String safeId = workspaceId.replace("\\", "\\\\").replace("'", "\\'");
+            webBrowser.evaluate("return (window.DCodeApp && DCodeApp.selectWorkspaceById)"
+                    + " ? DCodeApp.selectWorkspaceById('" + safeId + "') : null;");
+        }
+    }
+
+    /** Maps a page name used by the shared navigation to the editor page index. */
+    private void showPageByName(String page) {
+        if (page == null || page.isBlank()) {
+            return;
+        }
+        String normalized = page.trim().toLowerCase(java.util.Locale.ROOT);
+        int index;
+        switch (normalized) {
+            case "inference":
+            case "web":
+            case "index":
+            case "home":
+                index = 0;
+                break;
+            case "settings":
+                index = 1;
+                break;
+            case "controlroom":
+            case "control-room":
+            case "control":
+            case "room":
+                index = 2;
+                break;
+            default:
+                return;
+        }
+        if (index < getPageCount()) {
+            setActivePage(index);
+        }
+    }
+
+    /** Opens a native directory chooser on the UI thread and returns its path. */
+    private String chooseFolder(Browser browser, String initial) {
+        if (browser == null || browser.isDisposed()) {
+            return null;
+        }
+        Display display = browser.getDisplay();
+        if (display.getThread() == Thread.currentThread()) {
+            return openDirectoryDialog(browser, initial);
+        }
+        String[] selected = {null};
+        display.syncExec(() -> selected[0] = openDirectoryDialog(browser, initial));
+        return selected[0];
+    }
+
+    private String openDirectoryDialog(Browser browser, String initial) {
+        DirectoryDialog dialog = new DirectoryDialog(browser.getShell(), SWT.OPEN);
+        dialog.setText("Select a folder");
+        dialog.setMessage("Choose the folder to use as an EVO-Code workspace root.");
+        if (initial != null && !initial.isBlank()) {
+            try {
+                java.nio.file.Path path = java.nio.file.Path.of(initial.trim());
+                if (java.nio.file.Files.isDirectory(path)) {
+                    dialog.setFilterPath(path.toAbsolutePath().toString());
+                }
+            } catch (RuntimeException ignored) {
+                // invalid/foreign path: keep the platform default location
+            }
+        }
+        return dialog.open();
     }
 
     // ---- Web application page ----
@@ -209,6 +345,7 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
                 }
                 if (location.startsWith("http://") || location.startsWith("https://")) {
                     webLoaded = true;
+                    webReady = false;
                     Ui.log("info", "Web application navigated to " + location);
                 }
             }
@@ -221,6 +358,9 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
 
             @Override
             public void completed(ProgressEvent event) {
+                if (webLoaded) {
+                    webReady = true;
+                }
                 Ui.log("info", "Web application page loaded.");
             }
         });
@@ -462,6 +602,7 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
     public void reloadWeb() {
         Ui.log("info", "Manual reload of the EVO-Code web application requested.");
         webLoaded = false;
+        webReady = false;
         resolvedWebUrl = null;
         settingsReady = false;
         connectWebApplication();
@@ -547,9 +688,38 @@ public final class DCodeMultiPageEditor extends MultiPageEditorPart {
         }
     }
 
+    /** Active page index (workbench automation / smoke tests). */
+    public int activePageIndex() {
+        return getActivePage();
+    }
+
+    /**
+     * Executes a script in the Web page without waiting for a result (workbench
+     * automation / smoke tests). Use this for scripts that call the embedded
+     * JavaScript bridges; {@link #evaluateInWebPage(String)} is for value probes.
+     */
+    public void executeInWebPage(String script) {
+        if (webBrowser != null && !webBrowser.isDisposed()) {
+            webBrowser.execute(script);
+        }
+    }
+
+    /** Evaluates a script in the Web page (workbench automation / smoke tests). */
+    public Object evaluateInWebPage(String script) {
+        if (webBrowser == null || webBrowser.isDisposed()) {
+            return null;
+        }
+        return webBrowser.evaluate(script);
+    }
+
     /** True once the Browser navigated to the real web application. */
     public boolean isWebLoaded() {
         return webLoaded;
+    }
+
+    /** True once the web application document completed loading. */
+    public boolean isWebReady() {
+        return webReady;
     }
 
     /** Whether the SWT Browser widget exists (WebKit available). */

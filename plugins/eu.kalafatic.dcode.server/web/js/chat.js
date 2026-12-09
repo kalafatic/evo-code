@@ -685,11 +685,12 @@ window.DCodeChat = (function () {
         };
 
         function addFiles(files) {
-            (files || []).forEach((file) => {
+            (files || []).forEach((incoming) => {
+                const file = namedFile(incoming);
                 const extension = extensionOf(file.name);
-                if (!SUPPORTED_EXTENSIONS.has(extension)) {
+                if (!isSupportedFile(file, extension)) {
                     DCodeApp.logConsole('error', 'Unsupported file type "'
-                        + (extension || 'unknown') + '" for ' + file.name
+                        + (extension || file.type || 'unknown') + '" for ' + file.name
                         + '. Supported: source/config/text files, images and PDFs.');
                     showTransientProblem('Unsupported file type',
                         file.name + ' (.' + (extension || '?') + ') is not supported. '
@@ -721,6 +722,103 @@ window.DCodeChat = (function () {
                 renderPendingContext();
                 uploadAttachment(file, entry);
             });
+        }
+
+        /**
+         * Gives clipboard/drag payloads a usable filename. Pasted screenshots are often
+         * exposed as a nameless Blob (or "blob"/"image") with only a MIME type; without a
+         * name the server-side type/extension validation would reject them.
+         */
+        function namedFile(file) {
+            if (!file) { return file; }
+            const original = String(file.name || '').trim();
+            const hasExtension = extensionOf(original) !== '';
+            if (hasExtension) { return file; }
+            const mime = String(file.type || '').toLowerCase();
+            const extension = mimeExtension(mime);
+            const base = original && original !== 'blob' && original !== 'image'
+                ? original : 'pasted-' + Date.now();
+            const name = base + (extension ? '.' + extension : '');
+            try {
+                return new File([file], name, {
+                    type: file.type || 'application/octet-stream',
+                    lastModified: file.lastModified || Date.now()
+                });
+            } catch (e) {
+                return file; // File constructor unavailable: keep the original blob
+            }
+        }
+
+        function mimeExtension(mime) {
+            if (mime === 'image/png') { return 'png'; }
+            if (mime === 'image/jpeg' || mime === 'image/jpg') { return 'jpg'; }
+            if (mime === 'image/gif') { return 'gif'; }
+            if (mime === 'image/webp') { return 'webp'; }
+            if (mime === 'image/bmp') { return 'bmp'; }
+            if (mime === 'image/svg+xml') { return 'svg'; }
+            if (mime === 'application/pdf') { return 'pdf'; }
+            if (mime === 'application/json') { return 'json'; }
+            if (mime === 'application/xml' || mime === 'text/xml') { return 'xml'; }
+            if (mime === 'application/yaml' || mime === 'text/yaml') { return 'yaml'; }
+            if (mime.startsWith('text/')) { return 'txt'; }
+            return '';
+        }
+
+        /**
+         * The extension whitelist is the primary check, but pasted screenshots and some
+         * dropped files have no extension. Accept them when the MIME type is a supported
+         * text/config/image/document type.
+         */
+        function isSupportedFile(file, extension) {
+            if (SUPPORTED_EXTENSIONS.has(extension)) { return true; }
+            const mime = String(file.type || '').toLowerCase();
+            if (!mime || mime === 'application/octet-stream') { return false; }
+            return mime.startsWith('image/')
+                || mime.startsWith('text/')
+                || mime === 'application/pdf'
+                || mime.includes('json')
+                || mime.includes('xml')
+                || mime.includes('yaml');
+        }
+
+        /**
+         * Collects every file in a DataTransfer/Clipboard payload. Browsers expose pasted
+         * screenshots through `items` (kind=file) even when `files` is empty, so both are
+         * read and de-duplicated.
+         */
+        function collectFiles(dataTransfer) {
+            const files = [];
+            if (!dataTransfer) { return files; }
+            const seen = new Set();
+            const add = (file) => {
+                if (!file) { return; }
+                const key = [file.name, file.size, file.type].join('|');
+                if (seen.has(key)) { return; }
+                seen.add(key);
+                files.push(file);
+            };
+            if (dataTransfer.files) {
+                Array.from(dataTransfer.files).forEach(add);
+            }
+            if (dataTransfer.items) {
+                for (const item of Array.from(dataTransfer.items)) {
+                    if (item.kind === 'file' && typeof item.getAsFile === 'function') {
+                        add(item.getAsFile());
+                    }
+                }
+            }
+            return files;
+        }
+
+        function hasFiles(dataTransfer) {
+            if (!dataTransfer) { return false; }
+            if (dataTransfer.files && dataTransfer.files.length) { return true; }
+            if (dataTransfer.items) {
+                for (const item of Array.from(dataTransfer.items)) {
+                    if (item.kind === 'file') { return true; }
+                }
+            }
+            return Array.from(dataTransfer.types || []).includes('Files');
         }
 
         async function uploadAttachment(file, entry) {
@@ -770,26 +868,59 @@ window.DCodeChat = (function () {
             return String(mimeType || '').startsWith('image/');
         }
 
-        composerWrap.addEventListener('dragover', (event) => {
+        // Drag/drop and paste are accepted anywhere in the chat view (not only over the
+        // composer), because users naturally drop screenshots/files onto the transcript
+        // or the input area.
+        let dragDepth = 0;
+
+        function highlightDropZone(active) {
+            composerWrap.classList.toggle('chat-drop-active', active);
+        }
+
+        function resetDropZone() {
+            dragDepth = 0;
+            highlightDropZone(false);
+        }
+
+        root.addEventListener('dragenter', (event) => {
+            if (!hasFiles(event.dataTransfer)) { return; }
             event.preventDefault();
-            composerWrap.classList.add('chat-drop-active');
-        });
-        composerWrap.addEventListener('dragleave', () => {
-            composerWrap.classList.remove('chat-drop-active');
-        });
-        composerWrap.addEventListener('drop', (event) => {
+            dragDepth++;
+            highlightDropZone(true);
+        }, true);
+        root.addEventListener('dragover', (event) => {
+            if (!hasFiles(event.dataTransfer)) { return; }
             event.preventDefault();
-            composerWrap.classList.remove('chat-drop-active');
-            addFiles(Array.from((event.dataTransfer && event.dataTransfer.files) || []));
-        });
-        composer.addEventListener('paste', (event) => {
-            const items = Array.from((event.clipboardData && event.clipboardData.files) || []);
-            const files = items.filter((file) => file && file.size > 0);
+            if (event.dataTransfer) { event.dataTransfer.dropEffect = 'copy'; }
+            highlightDropZone(true);
+        }, true);
+        root.addEventListener('dragleave', (event) => {
+            if (!hasFiles(event.dataTransfer)) { return; }
+            const next = event.relatedTarget;
+            if (!next || !root.contains(next)) {
+                resetDropZone();
+                return;
+            }
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0) { highlightDropZone(false); }
+        }, true);
+        root.addEventListener('dragend', resetDropZone, true);
+        root.addEventListener('drop', (event) => {
+            if (!hasFiles(event.dataTransfer)) { return; }
+            event.preventDefault();
+            event.stopPropagation();
+            resetDropZone();
+            addFiles(collectFiles(event.dataTransfer));
+        }, true);
+        root.addEventListener('paste', (event) => {
+            const files = collectFiles(event.clipboardData)
+                .filter((file) => file && file.size > 0);
             if (files.length) {
                 event.preventDefault();
                 addFiles(files);
             }
-        });
+            // No files: let the browser paste ordinary text normally.
+        }, true);
 
         // ============================================================ streaming
 
@@ -933,19 +1064,50 @@ window.DCodeChat = (function () {
                         if (parsed.cancelled) {
                             assistantBody.appendChild(
                                 el('span', 'chat-note', ' [cancelled]'));
+                        } else if (!text || !text.trim()) {
+                            assistantBody.appendChild(el('div', 'chat-note',
+                                'The model returned no content. Choose another model or '
+                                + 'runtime in the top bar.'));
+                        } else if (window.DCodeApp && DCodeApp.clearModelHealth) {
+                            DCodeApp.clearModelHealth(selection.runtimeId,
+                                selection.modelId);
                         }
                         if (!sessionId) {
                             history.push({ role: 'assistant', content: text });
                         }
                         endStream();
+                        scrollToBottom();
                         if (sessionId) { historyPromise = refreshHistory(sessionId); }
                     } else if (event === 'error') {
                         finished = true;
                         assistantBody.classList.remove('chat-streaming');
+                        const message = parsed.message || 'failed';
                         assistantBody.appendChild(
-                            el('span', 'chat-error', ' ⚠ '
-                                + (parsed.message || 'failed')));
+                            el('span', 'chat-error', ' ⚠ ' + message));
+                        if (window.DCodeApp && DCodeApp.recordModelFailure) {
+                            DCodeApp.recordModelFailure(selection.runtimeId,
+                                selection.modelId, message);
+                        }
+                        if (window.DCodeApp && DCodeApp.logConsole) {
+                            DCodeApp.logConsole('error', 'inference ('
+                                + selection.runtimeId + '/' + selection.modelId + '): '
+                                + message);
+                        }
+                        const alternative = window.DCodeApp
+                            && DCodeApp.alternativeRuntime
+                            ? DCodeApp.alternativeRuntime(selection.runtimeId) : null;
+                        if (alternative) {
+                            const switchButton = el('button', 'chat-error-action',
+                                'Use ' + (alternative.name || alternative.id) + ' instead');
+                            switchButton.type = 'button';
+                            switchButton.onclick = () => {
+                                DCodeApp.switchRuntime(alternative.id);
+                                switchButton.disabled = true;
+                            };
+                            assistantBody.appendChild(switchButton);
+                        }
                         endStream();
+                        scrollToBottom();
                         if (sessionId) { historyPromise = refreshHistory(sessionId); }
                     } else if (typeof parsed.token === 'string') {
                         full += parsed.token;
@@ -962,6 +1124,17 @@ window.DCodeChat = (function () {
                             el('span', 'chat-error', ' ⚠ ' + e.message));
                     }
                 }
+                if (e.name !== 'AbortError') {
+                    if (window.DCodeApp && DCodeApp.recordModelFailure) {
+                        DCodeApp.recordModelFailure(selection.runtimeId,
+                            selection.modelId, e.message || 'no response');
+                    }
+                    if (window.DCodeApp && DCodeApp.logConsole) {
+                        DCodeApp.logConsole('error', 'inference ('
+                            + selection.runtimeId + '/' + selection.modelId + '): '
+                            + e.message);
+                    }
+                }
                 if (!accepted) {
                     // Nothing was submitted: keep the composer and all pending items.
                     DCodeApp.logConsole('error', 'Submission failed: ' + e.message);
@@ -971,6 +1144,7 @@ window.DCodeChat = (function () {
                     }
                 }
                 endStream();
+                scrollToBottom();
             }
         }
 

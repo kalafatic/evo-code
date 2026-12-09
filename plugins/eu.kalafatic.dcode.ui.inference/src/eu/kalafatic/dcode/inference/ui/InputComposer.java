@@ -4,6 +4,20 @@ import eu.kalafatic.dcode.inference.ui.model.AnchoredComment;
 import eu.kalafatic.dcode.inference.ui.model.QuoteSelection;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.dnd.Clipboard;
+import org.eclipse.swt.dnd.DND;
+import org.eclipse.swt.dnd.DropTarget;
+import org.eclipse.swt.dnd.DropTargetAdapter;
+import org.eclipse.swt.dnd.DropTargetEvent;
+import org.eclipse.swt.dnd.FileTransfer;
+import org.eclipse.swt.dnd.ImageTransfer;
+import org.eclipse.swt.dnd.Transfer;
+import org.eclipse.swt.dnd.TransferData;
+import org.eclipse.swt.events.KeyAdapter;
+import org.eclipse.swt.events.KeyEvent;
+import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -12,6 +26,9 @@ import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -69,6 +86,7 @@ public final class InputComposer {
     private final Listener listener;
     private long order;
     private boolean busy;
+    private DropTarget dropTarget;
 
     private String lastText = "";
     private List<QuoteSelection> lastQuotes = List.of();
@@ -119,6 +137,7 @@ public final class InputComposer {
                 // nothing
             }
         });
+        installDropAndPaste();
 
         Composite buttons = new Composite(parent, SWT.NONE);
         GridLayout buttonsLayout = new GridLayout(7, false);
@@ -466,6 +485,129 @@ public final class InputComposer {
         listener.onSendStructured(text, quoteSnapshot, commentSnapshot, paths, task);
     }
 
+    /**
+     * Native SWT drag/drop and image/file clipboard paste. Multiple files and pasted
+     * screenshots are accepted; ordinary text paste is untouched.
+     */
+    private void installDropAndPaste() {
+        dropTarget = new DropTarget(input, DND.DROP_COPY | DND.DROP_DEFAULT);
+        dropTarget.setTransfer(new Transfer[]{FileTransfer.getInstance(),
+                ImageTransfer.getInstance()});
+        dropTarget.addDropListener(new DropTargetAdapter() {
+            @Override
+            public void dragEnter(DropTargetEvent event) {
+                if (FileTransfer.getInstance().isSupportedType(event.currentDataType)
+                        || ImageTransfer.getInstance().isSupportedType(
+                                event.currentDataType)) {
+                    event.detail = DND.DROP_COPY;
+                }
+            }
+
+            @Override
+            public void dragOperationChanged(DropTargetEvent event) {
+                if (FileTransfer.getInstance().isSupportedType(event.currentDataType)
+                        || ImageTransfer.getInstance().isSupportedType(
+                                event.currentDataType)) {
+                    event.detail = DND.DROP_COPY;
+                }
+            }
+
+            @Override
+            public void drop(DropTargetEvent event) {
+                if (FileTransfer.getInstance().isSupportedType(event.currentDataType)) {
+                    if (event.data instanceof String[] files) {
+                        for (String file : files) {
+                            addAttachment(file);
+                        }
+                    }
+                    return;
+                }
+                if (ImageTransfer.getInstance().isSupportedType(event.currentDataType)) {
+                    if (event.data instanceof Image image) {
+                        addImage(image);
+                    }
+                }
+            }
+        });
+
+        input.addKeyListener(new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent event) {
+                boolean paste = (event.stateMask & SWT.CTRL) != 0
+                        && (event.keyCode == 'v' || event.keyCode == 'V');
+                if (paste && pasteFromClipboard()) {
+                    event.doit = false;
+                }
+            }
+        });
+    }
+
+    /** Returns true when clipboard content was consumed as files/images. */
+    private boolean pasteFromClipboard() {
+        Clipboard clipboard = new Clipboard(parent.getDisplay());
+        try {
+            for (TransferData data : clipboard.getAvailableTypes()) {
+                if (ImageTransfer.getInstance().isSupportedType(data)) {
+                    Object content = clipboard.getContents(ImageTransfer.getInstance());
+                    if (content instanceof Image image) {
+                        addImage(image);
+                        return true;
+                    }
+                }
+                if (FileTransfer.getInstance().isSupportedType(data)) {
+                    Object content = clipboard.getContents(FileTransfer.getInstance());
+                    if (content instanceof String[] files && files.length > 0) {
+                        for (String file : files) {
+                            addAttachment(file);
+                        }
+                        return true;
+                    }
+                }
+            }
+        } finally {
+            clipboard.dispose();
+        }
+        return false;
+    }
+
+    private void addAttachment(String path) {
+        if (path == null || path.isBlank()) {
+            return;
+        }
+        Path file;
+        try {
+            file = Path.of(path);
+            if (!Files.isRegularFile(file)) {
+                return;
+            }
+        } catch (RuntimeException e) {
+            return;
+        }
+        String normalized = file.toAbsolutePath().toString();
+        if (!attachments.contains(normalized)) {
+            attachments.add(normalized);
+        }
+        renderAttachmentsSummary();
+        renderContext();
+    }
+
+    /** Persists a pasted/dropped SWT image as a PNG attachment. */
+    private void addImage(Image image) {
+        try {
+            ImageLoader loader = new ImageLoader();
+            loader.data = new ImageData[]{image.getImageData()};
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            loader.save(out, SWT.IMAGE_PNG);
+            Path file = Files.createTempFile("dcode-paste-", ".png");
+            Files.write(file, out.toByteArray());
+            addAttachment(file.toString());
+        } catch (RuntimeException | java.io.IOException e) {
+            // Unreadable clipboard/drop image: leave the composer unchanged.
+        } finally {
+            image.dispose();
+        }
+    }
+
     private void chooseFiles() {
         FileDialog dialog = new FileDialog(parent.getShell(), SWT.OPEN | SWT.MULTI);
         dialog.setText("Attach files to the prompt");
@@ -516,6 +658,18 @@ public final class InputComposer {
 
     public boolean isBusy() {
         return busy;
+    }
+
+    /** Disposes native DND resources held by the composer. */
+    public void dispose() {
+        if (dropTarget != null) {
+            try {
+                dropTarget.dispose();
+            } catch (RuntimeException ignored) {
+                // already disposed with the control
+            }
+            dropTarget = null;
+        }
     }
 
     public void setFocus() {

@@ -10,6 +10,12 @@
 <body>
 <header>
   <div class="brand"><span class="logo">E</span> EVO-Code <small>Settings &amp; persistence</small></div>
+  <nav class="page-nav" aria-label="EVO-Code pages">
+    <a class="page-back" href="index.html" data-dcode-page="inference"
+       title="Back to the inference workspace">‹ Inference</a>
+    <a class="active" href="settings.html" data-dcode-page="settings">Settings</a>
+    <a href="controlroom.html" data-dcode-page="controlroom">Control Room</a>
+  </nav>
   <div class="spacer"></div>
   <div id="connChip"><span class="dot" id="dot"></span><span id="connText">connecting…</span></div>
   <button class="small" id="themeBtn" title="Toggle light/dark theme">theme</button>
@@ -78,15 +84,22 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="workspaces">
       <h4>Workspaces (projects)</h4>
       <table id="workspaceTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
-      <div class="row" style="margin-top:8px;margin-bottom:0">
+      <div class="row" style="margin-top:8px">
         <input id="wsName" type="text" placeholder="workspace name" style="width:130px"/>
-        <input id="wsPath" type="text" placeholder="root path (optional)" style="width:190px"/>
+        <input id="wsPath" type="text" placeholder="root folder (server path)" style="width:190px"/>
+        <button class="small" id="wsBrowseBtn" title="Select a folder (EVO-Code desktop app)">Browse…</button>
+      </div>
+      <div class="row" style="margin-top:6px;margin-bottom:0">
         <button class="small" id="wsCreateBtn">Create workspace</button>
         <button class="small" id="wsRefreshBtn">Refresh</button>
+        <span class="muted">Use makes a workspace active on the inference page.</span>
       </div>
+      <div class="muted" style="margin-top:6px">The root folder is the server-side
+        folder the inference workspace browses. Folder browsing is available in the
+        EVO-Code desktop app; in an external browser type the folder path.</div>
     </div>
 
     <div class="card">
@@ -335,12 +348,63 @@ function renderAll() {
   listTable("agentTable", S.agents, [{ key: "name" }, { key: "role" }]);
   listTable("profileTable", S.profiles, [{ key: "name" }, { key: "id" }]);
   listTable("portTable", arrOf(S.ports), [{ key: "service" }, { key: "expected" }, { key: "actual" }, { key: "bind" }, { key: "state" }]);
-  listTable("workspaceTable", S.workspaces, [{ key: "name" }, { key: "rootPath" }]);
+  renderWorkspaceTable();
   fillSelect($("selRuntime"), runtimeItems(), sel.runtime, "no runtime");
   fillSelect($("selModel"), modelItems(), sel.model, "no model");
   fillSelect($("selHarness"), harnessItems(), sel.harness, "no harness");
   fillSelect($("selAgent"), agentItems(), sel.agent, "no agent");
   fillSelect($("selProfile"), profileItems(), sel.profile, "no profile");
+}
+
+const ACTIVE_WORKSPACE_KEY = "dcode.workspace.id";
+function activeWorkspaceId() {
+  try { return localStorage.getItem(ACTIVE_WORKSPACE_KEY) || ""; } catch (e) { return ""; }
+}
+function setActiveWorkspace(id) {
+  try { localStorage.setItem(ACTIVE_WORKSPACE_KEY, id || ""); } catch (e) { /* ignore */ }
+}
+function goToInference() {
+  if (window.DCodeNav && window.DCodeNav.switchPage) {
+    window.DCodeNav.switchPage("inference", "index.html");
+  } else {
+    window.location.href = "index.html";
+  }
+}
+function basename(path) {
+  const parts = String(path || "").split(/[\\/]+/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : "workspace";
+}
+function pickFolder(initial) {
+  if (!window.DCodeNav) { return null; }
+  return window.DCodeNav.pickFolder(initial || "");
+}
+function renderWorkspaceTable() {
+  const table = $("workspaceTable");
+  if (!table) { return; }
+  if (!S.workspaces.length) {
+    table.innerHTML = "<tbody><tr><td class=\"muted\">none — create one below</td></tr></tbody>";
+    return;
+  }
+  const active = activeWorkspaceId();
+  const rows = S.workspaces.map(ws => {
+    const id = String(val(ws, "id"));
+    const root = String(val(ws, "rootPath") || "");
+    const isActive = active === id;
+    return "<tr><td>" + esc(val(ws, "name"))
+      + (isActive ? " <span class=\"badge ok\">ACTIVE</span>" : "")
+      + "</td><td style=\"word-break:break-all\">" + esc(root || "(no root folder)")
+      + "</td><td style=\"text-align:right\"><button class=\"small\" data-use=\""
+      + esc(id) + "\" title=\"Use this workspace on the inference page\">Use</button></td></tr>";
+  }).join("");
+  table.innerHTML = "<tbody>" + rows + "</tbody>";
+  document.querySelectorAll("#workspaceTable [data-use]").forEach(btn => btn.onclick = () => {
+    if (window.DCodeNav && window.DCodeNav.selectWorkspace) {
+      window.DCodeNav.selectWorkspace(btn.dataset.use);
+    } else {
+      setActiveWorkspace(btn.dataset.use);
+      goToInference();
+    }
+  });
 }
 
 async function loadAllModels() {
@@ -454,12 +518,29 @@ $("applyDefaults").onclick = async () => {
     boot();
   } catch (e) { toast("Failed: " + e.message); }
 };
+$("wsPath").oninput = () => {
+  if (!$("wsName").value.trim()) { $("wsName").value = basename($("wsPath").value.trim()); }
+};
+$("wsBrowseBtn").onclick = () => {
+  if (!window.DCodeNav || !window.DCodeNav.hasFolderBridge()) {
+    toast("Folder browsing is available in the EVO-Code desktop app. Type the server-side folder path.");
+    return;
+  }
+  const selected = pickFolder($("wsPath").value.trim());
+  if (selected) {
+    $("wsPath").value = selected;
+    if (!$("wsName").value.trim()) { $("wsName").value = basename(selected); }
+  }
+};
 $("wsCreateBtn").onclick = async () => {
-  const name = $("wsName").value.trim();
+  let name = $("wsName").value.trim();
+  const rootPath = $("wsPath").value.trim();
+  if (!name && rootPath) { name = basename(rootPath); $("wsName").value = name; }
   if (!name) { toast("Workspace name is required."); return; }
   try {
-    await api(API + "/workspaces", { method: "POST", body: JSON.stringify({ name, rootPath: $("wsPath").value.trim() || undefined }) });
-    toast("Workspace created.");
+    const created = await api(API + "/workspaces", { method: "POST", body: JSON.stringify({ name, rootPath: rootPath || undefined }) });
+    setActiveWorkspace(created && created.id ? created.id : "");
+    toast("Workspace created and selected.");
     $("wsName").value = ""; $("wsPath").value = "";
     S.workspaces = arrOf(await api(API + "/workspaces"));
     renderAll();
@@ -468,5 +549,6 @@ $("wsCreateBtn").onclick = async () => {
 applyTheme();
 boot();
 </script>
+<script src="shared/nav.js"></script>
 </body>
 </html>

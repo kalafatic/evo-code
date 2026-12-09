@@ -109,8 +109,21 @@ class PersistenceRoundTripTest {
     }
 
     @Test
-    void workspaceRegistryPersistence() {
-        var ws = workspaceService.createWorkspace("multi", WorkspaceMode.LOCAL,
+    void workspaceRootPathCanBeRepairedAndSurvivesRestart() {
+        var ws = workspaceService.createWorkspace("broken", WorkspaceMode.LOCAL, null);
+        Path root = temp.resolve("repaired-root");
+        var repaired = workspaceService.setRootPath(ws.id(), root.toString());
+        assertEquals(root.toString(), repaired.rootPath());
+
+        SqliteWorkspaceService restarted = new SqliteWorkspaceService(database, bus);
+        assertEquals(root.toString(),
+                restarted.getWorkspace(ws.id()).orElseThrow().rootPath());
+        assertThrows(IllegalArgumentException.class,
+                () -> restarted.setRootPath("missing-workspace", root.toString()));
+    }
+
+    @Test
+    void workspaceRegistryPersistence() {        var ws = workspaceService.createWorkspace("multi", WorkspaceMode.LOCAL,
                 temp.resolve("root").toString());
         workspaceService.addRepository(ws.id(), new RepositoryRef("a", "repo-a",
                 temp.resolve("a").toString(), "https://example.org/a.git", "main",

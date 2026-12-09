@@ -27,4 +27,8 @@ public record Workspace(
     public Workspace withRepositories(List<RepositoryRef> updated) {
         return new Workspace(id, name, mode, rootPath, updated, createdAt);
     }
+
+    public Workspace withRootPath(String updatedRootPath) {
+        return new Workspace(id, name, mode, updatedRootPath, repositories, createdAt);
+    }
 }

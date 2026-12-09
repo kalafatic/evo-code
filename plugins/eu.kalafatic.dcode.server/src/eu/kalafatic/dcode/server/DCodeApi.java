@@ -40,6 +40,7 @@ import fi.iki.elonen.NanoHTTPD;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -59,7 +60,7 @@ public final class DCodeApi {
 
     /** Frontend revision the web UI reports; must match web/js/api.js
      *  DCODE_FRONTEND_BUILD (asserted by FrontendDeliveryTest). */
-    public static final String FRONTEND_VERSION = "web-20261130-r1";
+    public static final String FRONTEND_VERSION = "web-20261208-r1";
 
     private final Supplier<SessionService> sessionSupplier;
     private final Supplier<WorkspaceService> workspaceSupplier;
@@ -375,6 +376,9 @@ public final class DCodeApi {
             if (parts.length >= 2 && parts[1].equals("workspaces")) {
                 return payload(handleWorkspaces(method, parts, session));
             }
+            if (parts.length >= 2 && parts[1].equals("filesystem")) {
+                return payload(handleFilesystem(method, parts, session));
+            }
             if (parts.length >= 2 && parts[1].equals("sessions")) {
                 return payload(handleSessions(method, parts, session));
             }
@@ -435,6 +439,100 @@ public final class DCodeApi {
         }
     }
 
+    // ---- filesystem browsing (server-side folder picker) ----
+
+    private String handleFilesystem(String method, String[] parts,
+                                    NanoHTTPD.IHTTPSession session) throws IOException {
+        if (parts.length == 3 && parts[2].equals("directory") && method.equals("POST")) {
+            JsonNode body = parseBody(session);
+            String value = body.path("path").asText("");
+            if (value.isBlank()) {
+                throw new IllegalArgumentException("Field 'path' is required");
+            }
+            Path dir;
+            try {
+                dir = FilesystemBrowser.createDirectory(value);
+            } catch (IOException e) {
+                throw new IllegalArgumentException("Cannot create folder '" + value
+                        + "': " + e.getMessage());
+            }
+            ObjectNode node = mapper.createObjectNode();
+            node.put("path", dir.toString());
+            node.put("created", true);
+            return ok(node);
+        }
+        if (parts.length != 2 || !method.equals("GET")) {
+            throw new NotFoundException("Unknown route segment");
+        }
+        String requested = session.getParms().get("path");
+        Path dir;
+        try {
+            dir = requested == null || requested.isBlank()
+                    ? Path.of(System.getProperty("user.home", "."))
+                    : FilesystemBrowser.expand(requested);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Invalid folder path: " + requested);
+        }
+        FilesystemBrowser.Listing listing;
+        try {
+            listing = FilesystemBrowser.list(dir);
+        } catch (AccessDeniedException e) {
+            throw new IllegalArgumentException("Cannot browse folder '" + dir
+                    + "': permission denied");
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Cannot browse folder '" + dir
+                    + "': " + e.getMessage());
+        }
+
+        ObjectNode node = mapper.createObjectNode();
+        node.put("path", listing.path().toString());
+        node.put("parent", listing.parent() != null ? listing.parent().toString() : "");
+        node.put("home", listing.home());
+        ArrayNode roots = node.putArray("roots");
+        addBrowseRoot(roots, "Home", System.getProperty("user.home"));
+        addBrowseRoot(roots, "Working directory", System.getProperty("user.dir"));
+        addBrowseRoot(roots, "DCode data",
+                configuration.getConfiguration().dataDir() == null ? null
+                        : configuration.getConfiguration().dataDir().toString());
+        addBrowseRoot(roots, "Workspaces",
+                configuration.getConfiguration().workspacesDir() == null ? null
+                        : configuration.getConfiguration().workspacesDir().toString());
+        addBrowseRoot(roots, "Filesystem", "/");
+
+        ArrayNode entries = node.putArray("entries");
+        for (FilesystemBrowser.Entry entry : listing.entries()) {
+            ObjectNode item = entries.addObject();
+            item.put("name", entry.name());
+            item.put("path", entry.path());
+            item.put("hidden", entry.hidden());
+        }
+        node.put("truncated", listing.truncated());
+        return ok(node);
+    }
+
+    private static void addBrowseRoot(ArrayNode roots, String name, String path) {
+        if (path == null || path.isBlank()) {
+            return;
+        }
+        Path candidate = Path.of(path).toAbsolutePath().normalize();
+        if (!Files.isDirectory(candidate)) {
+            return;
+        }
+        ObjectNode root = roots.addObject();
+        root.put("name", name);
+        root.put("path", candidate.toString());
+    }
+
+    private static Path expandPath(String value) {
+        return FilesystemBrowser.expand(value);
+    }
+
+    private static void requireExistingDirectory(Path path, String label) {
+        FilesystemBrowser.requireDirectory(path, label);
+    }
+
     // ---- control room (read-only observability) ----
 
     private String handleControlRoom(String method, String[] parts) {
@@ -491,7 +589,14 @@ public final class DCodeApi {
                 if (name.isBlank()) {
                     throw new IllegalArgumentException("Field 'name' is required");
                 }
-                var ws = workspaces.createWorkspace(name, WorkspaceMode.LOCAL, rootPath);
+                if (rootPath == null || rootPath.isBlank()) {
+                    throw new IllegalArgumentException("Field 'rootPath' is required: choose "
+                            + "or create a server-side folder");
+                }
+                Path root = expandPath(rootPath);
+                requireExistingDirectory(root, "Workspace root folder");
+                var ws = workspaces.createWorkspace(name, WorkspaceMode.LOCAL,
+                        root.toString());
                 return ok(workspaceNode(ws));
             }
         }
@@ -499,6 +604,16 @@ public final class DCodeApi {
             var ws = workspaces.getWorkspace(parts[2])
                     .orElseThrow(() -> new NotFoundException("Unknown workspace"));
             return ok(workspaceNode(ws));
+        }
+        if (parts.length == 4 && parts[3].equals("root") && method.equals("POST")) {
+            JsonNode body = parseBody(session);
+            String rootPath = body.path("rootPath").asText(null);
+            if (rootPath == null || rootPath.isBlank()) {
+                throw new IllegalArgumentException("Field 'rootPath' is required");
+            }
+            Path root = expandPath(rootPath);
+            requireExistingDirectory(root, "Workspace root folder");
+            return ok(workspaceNode(workspaces.setRootPath(parts[2], root.toString())));
         }
         if (parts.length == 4 && parts[3].equals("repositories")) {
             if (method.equals("POST")) {

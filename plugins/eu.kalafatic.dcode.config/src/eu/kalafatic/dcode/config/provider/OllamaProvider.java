@@ -99,6 +99,7 @@ public final class OllamaProvider implements RuntimeAdapter {
         if (!models.isArray()) {
             throw new ProviderException("Ollama response has no models array");
         }
+        Set<String> loaded = loadedModelNames();
         List<ModelDefinition> result = new ArrayList<>();
         for (JsonNode model : models) {
             String name = model.path("name").asText("");
@@ -112,10 +113,41 @@ public final class OllamaProvider implements RuntimeAdapter {
             String family = details.path("family").asText("");
             long contextLength = details.path("context_length").asLong(0);
             Set<String> capabilities = modelCapabilities(model);
+            boolean isLoaded = loaded.contains(normalizeModelName(name))
+                    || loaded.contains(name);
             result.add(new ModelDefinition(name, name, providerId, contextLength,
-                    chatCapable, sizeBytes, quantization, false, capabilities));
+                    chatCapable, sizeBytes, quantization, isLoaded, capabilities));
         }
         return result;
+    }
+
+    /** Currently loaded model names from {@code /api/ps}; empty when unsupported. */
+    private Set<String> loadedModelNames() {
+        try {
+            JsonNode root = http.getJson(baseUrl + "/api/ps", Duration.ofSeconds(5));
+            JsonNode models = root.path("models");
+            Set<String> names = new LinkedHashSet<>();
+            if (models.isArray()) {
+                for (JsonNode model : models) {
+                    String name = model.path("name").asText("");
+                    if (name.isBlank()) {
+                        name = model.path("model").asText("");
+                    }
+                    if (!name.isBlank()) {
+                        names.add(name);
+                        names.add(normalizeModelName(name));
+                    }
+                }
+            }
+            return names;
+        } catch (ProviderException e) {
+            return Set.of();
+        }
+    }
+
+    private static String normalizeModelName(String name) {
+        return name.endsWith(":latest")
+                ? name.substring(0, name.length() - ":latest".length()) : name;
     }
 
     /**
@@ -237,6 +269,13 @@ public final class OllamaProvider implements RuntimeAdapter {
 
                     @Override
                     public void onFinished() {
+                        if (content.length() == 0 && finishReason == null) {
+                            listener.onError(new ProviderException("Runtime '"
+                                    + displayName + "' returned no content for model '"
+                                    + request.model() + "'. The model may not be loadable "
+                                    + "by this runtime or may have failed to load."));
+                            return;
+                        }
                         listener.onComplete(new StreamResult(new ChatResponse(
                                 content.toString(), finishReason != null ? finishReason
                                 : "stop", promptTokens, completionTokens), false, null));

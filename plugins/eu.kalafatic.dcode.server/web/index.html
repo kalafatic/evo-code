@@ -18,6 +18,10 @@
         <label class="top-field" title="Active workspace (working repositories)">
             <span class="top-field-label">workspace</span>
             <select id="top-workspace" class="top-select"></select>
+            <span class="top-actions">
+                <button id="btn-workspace-new" class="btn btn-small" title="Create a new workspace">＋</button>
+                <button id="btn-workspace-open" class="btn btn-small" title="Open a folder as a workspace">📂</button>
+            </span>
         </label>
         <label class="top-field" title="Inference runtime">
             <span class="top-field-label">runtime</span>
@@ -30,12 +34,16 @@
         <span id="top-runtime-status" class="top-status" title="Selected runtime reachability">—</span>
     </div>
     <div class="topbar-right">
-        <span id="frontend-build" class="build-badge" title="Frontend revision">web r7</span>
+        <span id="frontend-build" class="build-badge" title="Frontend revision">web-20261207-r1</span>
         <span id="connection-status" class="conn conn-disconnected" title="Server connection">● offline</span>
+        <nav class="page-nav" aria-label="EVO-Code pages">
+            <a class="btn btn-small active" href="index.html" data-dcode-page="inference" title="Inference workspace">Inference</a>
+            <a id="btn-settings" class="btn btn-small" href="settings.html" data-dcode-page="settings" title="Providers, models, runtimes, projects">Settings</a>
+            <a class="btn btn-small" href="controlroom.html" data-dcode-page="controlroom" title="Control Room observability">Control Room</a>
+        </nav>
         <button id="btn-chat" class="btn btn-chat" title="Open the chat / inference view (Ctrl+Enter)">💬 Chat</button>
         <button id="btn-conn" class="btn btn-small" title="Connection state and diagnostics">connection</button>
         <button id="btn-auth" class="btn btn-small" title="Set server token">auth</button>
-        <a id="btn-settings" class="btn btn-small" href="settings.html" title="Providers, models, runtimes, projects">settings</a>
         <button id="btn-theme" class="btn btn-small" title="Toggle light/dark theme (UPM design standard)">theme</button>
         <a id="btn-help" class="btn btn-small" href="help.html" target="_blank" rel="noopener" title="Help and documentation">help</a>
     </div>
@@ -107,7 +115,7 @@
     <span id="sb-connection" class="sb-item">offline</span>
     <span id="sb-session" class="sb-item">no session</span>
     <span class="spacer"></span>
-    <span id="sb-build" class="sb-item">web r7</span>
+    <span id="sb-build" class="sb-item">web-20261207-r1</span>
 </footer>
 
 <div id="modal-root"></div>
@@ -127,5 +135,6 @@
 <script src="js/app.js"></script>
 <script src="shared/shell.js"></script>
 <script src="shared/shell-init.js"></script>
+<script src="shared/nav.js"></script>
 </body>
 </html>

@@ -116,6 +116,14 @@ body { display: flex; flex-direction: column; }
     white-space: nowrap;
 }
 .topbar-right { display: flex; align-items: center; gap: var(--evo-ctl-gap); }
+.page-nav { display: flex; align-items: center; gap: 4px; }
+.page-nav a.btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+}
+.top-actions { display: inline-flex; align-items: center; gap: 3px; }
+.top-actions .btn { padding: 0 6px; }
 .top-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .top-field-label {
     color: var(--fg-2); font-size: 10.5px; text-transform: uppercase;
@@ -381,6 +389,35 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 /* ---------- forms ---------- */
 .field { margin-bottom: 8px; }
 .field label { display: block; font-size: 11px; color: var(--fg-2); margin-bottom: 3px; }
+.field-row { display: flex; align-items: center; gap: 6px; }
+.field-row input { flex: 1 1 auto; min-width: 0; }
+.field-row .btn { flex: none; }
+
+/* Server-side folder browser */
+.folder-roots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0;
+}
+.folder-list {
+    max-height: 260px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    margin-bottom: 6px;
+}
+.folder-entry {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    cursor: pointer;
+    font-size: 12px;
+}
+.folder-entry:hover { background: var(--sel, var(--panel)); }
+.folder-entry-hidden { opacity: .65; }
+.folder-icon { width: 16px; flex: none; }
 input[type="text"], input[type="password"], select, textarea {
     width: 100%;
     background: var(--bg-0);
@@ -876,6 +913,17 @@ td.sev-warning { color: var(--yellow); }
 @keyframes chat-caret { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
 .chat-note { color: var(--muted); font-size: 12px; }
 .chat-error { color: var(--err); font-size: 12.5px; }
+.chat-error-action {
+    display: block;
+    margin-top: 4px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 11px;
+    padding: 2px 8px;
+    cursor: pointer;
+}
+.chat-error-action:hover { background: var(--accent-soft); }
 
 /* Composer: structure and metrics come from the shared .evo-composer* layer
    (web/shared/shell.css) so EVO-Code and EVO-Studio render the same box. */

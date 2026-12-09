@@ -58,6 +58,12 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
                 openNewWorkspaceDialog();
             }
         });
+        getViewSite().getActionBars().getToolBarManager().add(new Action("Open folder…") {
+            @Override
+            public void run() {
+                openFolderAsWorkspace();
+            }
+        });
         getViewSite().getActionBars().getToolBarManager().add(new Action("Connection…") {
             @Override
             public void run() {
@@ -116,20 +122,52 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
     }
 
     private void openNewWorkspaceDialog() {
-        InputDialog dialog = new InputDialog(tree.getShell(), "New workspace",
-                "Workspace name:", "", null);
-        if (dialog.open() == org.eclipse.jface.dialogs.Dialog.OK) {
-            String name = dialog.getValue().trim();
-            if (name.isEmpty()) {
-                return;
-            }
-            Ui.run(RuntimeConnection.instance().api().createWorkspace(name, null),
-                    workspace -> {
-                        Ui.log("success", "Workspace '" + workspace.name()
-                                + "' created");
-                        refreshContent();
-                    }, "create workspace");
+        NewWorkspaceDialog dialog = new NewWorkspaceDialog(tree.getShell());
+        dialog.open();
+        refreshContent();
+    }
+
+    /**
+     * Creates a workspace in one step from a folder selected with the native
+     * directory chooser, and registers the folder as a repository so Git actions
+     * are available immediately.
+     */
+    private void openFolderAsWorkspace() {
+        org.eclipse.swt.widgets.DirectoryDialog dialog =
+                new org.eclipse.swt.widgets.DirectoryDialog(tree.getShell(), SWT.OPEN);
+        dialog.setText("Open folder as workspace");
+        dialog.setMessage("Select a folder to use as the workspace root.");
+        dialog.setFilterPath(System.getProperty("user.home"));
+        String selected = dialog.open();
+        if (selected == null) {
+            return;
         }
+        java.nio.file.Path folder;
+        try {
+            folder = java.nio.file.Path.of(selected).toAbsolutePath().normalize();
+        } catch (RuntimeException e) {
+            Ui.log("error", "Invalid folder path: " + e.getMessage());
+            return;
+        }
+        String name = folder.getFileName() != null
+                ? folder.getFileName().toString() : "workspace";
+        Ui.run(RuntimeConnection.instance().api()
+                        .createWorkspace(name, folder.toString()),
+                workspace -> {
+                    Ui.log("success", "Workspace '" + workspace.name()
+                            + "' created from " + folder);
+                    RuntimeConnection.instance().api()
+                            .addRepository(workspace.id(), name, folder.toString(),
+                                    null, false)
+                            .whenComplete((updated, error) -> {
+                                if (error != null) {
+                                    Ui.log("warning", "Workspace created, but the "
+                                            + "folder could not be registered as a "
+                                            + "repository: " + error.getMessage());
+                                }
+                                refreshContent();
+                            });
+                }, "open folder as workspace", error -> refreshContent());
     }
 
     private void hookContextMenu() {
@@ -332,11 +370,13 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
     private void openAddRepositoryDialog() {
         Ui.run(RuntimeConnection.instance().api().listWorkspaces(), workspaces -> {
             if (workspaces.isEmpty()) {
-                Ui.log("error", "create a workspace first (no workspaces exist)");
+                Ui.log("error", "Create a workspace first (no workspaces exist) — "
+                        + "opening the new workspace dialog.");
+                openNewWorkspaceDialog();
                 return;
             }
-            Workspace workspace = workspaces.get(0);
-            AddRepositoryDialog dialog = new AddRepositoryDialog(tree.getShell(), workspace);
+            AddRepositoryDialog dialog = new AddRepositoryDialog(tree.getShell(),
+                    workspaces, workspaces.get(0));
             dialog.open();
             refreshContent();
         }, "list workspaces");
@@ -370,8 +410,9 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
             tree.setRedraw(false);
             Ui.run(RuntimeConnection.instance().api().listWorkspaces(), workspaces -> {
                 if (workspaces.isEmpty()) {
-                    status.setText("No workspaces yet — use \"New workspace…\" "
-                            + "to create one, or \"Add repository…\" to attach a "
+                    status.setText("No workspaces yet — use \"New workspace…\" to "
+                            + "create one from a folder, \"Open folder…\" to select a "
+                            + "folder directly, or \"Add repository…\" to attach a "
                             + "repository to the first workspace.");
                     return;
                 }

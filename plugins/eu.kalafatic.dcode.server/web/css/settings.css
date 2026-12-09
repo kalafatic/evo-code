@@ -21,6 +21,16 @@ header {
     color: #0b0e14;
 }
 header small { color: var(--muted); font-weight: 400; }
+.page-nav { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+.page-nav a {
+    color: var(--muted); text-decoration: none; font-size: 11.5px;
+    padding: 3px 8px; border-radius: 5px; border: 1px solid transparent;
+}
+.page-nav a:hover { color: var(--text); border-color: var(--border-strong); }
+.page-nav a.active {
+    color: var(--accent); border-color: var(--accent); background: var(--accent-soft);
+}
+.page-nav a.page-back { color: var(--accent); }
 .spacer { flex: 1; }
 #connChip { font-size: 11px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }

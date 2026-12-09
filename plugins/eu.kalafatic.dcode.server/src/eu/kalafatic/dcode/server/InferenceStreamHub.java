@@ -79,12 +79,24 @@ public final class InferenceStreamHub {
 
                     @Override
                     public void onComplete(StreamResult result) {
+                        String content = result.response().content();
+                        if (!result.cancelled() && (content == null || content.isBlank())) {
+                            ObjectNode error = mapper.createObjectNode();
+                            error.put("message", "The runtime returned an empty response "
+                                    + "for model '" + request.model() + "'. The model may "
+                                    + "not be loadable by this runtime, may have failed to "
+                                    + "load, or the runtime may not support streaming. "
+                                    + "Choose another model or runtime.");
+                            queue.offer("event: error\ndata: " + compact(error) + "\n\n");
+                            active.remove(requestId);
+                            return;
+                        }
                         // Persist the completed turn before the client observes `done`,
                         // so a client immediately refreshing history sees the answer. The
                         // persisted message id is echoed so clients can remap source refs.
                         String messageId = notifyComplete(lifecycle, result);
                         ObjectNode node = mapper.createObjectNode();
-                        node.put("content", result.response().content());
+                        node.put("content", content);
                         node.put("finishReason", result.response().finishReason());
                         node.put("promptTokens", result.response().promptTokens());
                         node.put("completionTokens", result.response().completionTokens());

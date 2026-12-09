@@ -20,6 +20,12 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
 nav a { color: var(--muted); text-decoration: none; font-size: 12.5px; padding: 4px 9px;
   border-radius: 4px; border: 1px solid transparent; }
 nav a:hover { color: var(--text); border-color: var(--border); }
+.page-nav { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.page-nav a { color: var(--muted); text-decoration: none; font-size: 12.5px;
+  padding: 4px 9px; border-radius: 4px; border: 1px solid var(--border); }
+.page-nav a:hover { color: var(--text); border-color: var(--accent); }
+.page-nav a.active { color: var(--accent); border-color: var(--accent);
+  background: rgba(77,163,255,.10); }
 .badge { padding: 3px 11px; border-radius: 4px; font-weight: 600; font-size: 13px; }
 .badge.HEALTHY { background: rgba(46,204,113,.16); color: var(--ok); border: 1px solid var(--ok); }
 .badge.DEGRADED { background: rgba(230,126,34,.16); color: var(--deg); border: 1px solid var(--deg); }
@@ -67,6 +73,12 @@ svg text { fill: var(--text); font-size: 11px; }
 <header>
   <h1>EVO-Code Control Room</h1>
   <span id="healthBadge" class="badge UNKNOWN">UNKNOWN</span>
+  <span class="page-nav" aria-label="EVO-Code pages">
+    <a href="index.html" data-dcode-page="inference"
+       title="Back to the inference workspace">‹ Inference</a>
+    <a href="settings.html" data-dcode-page="settings">Settings</a>
+    <a class="active" href="controlroom.html" data-dcode-page="controlroom">Control Room</a>
+  </span>
   <nav>
     <a href="#live">Live Ops</a><a href="#agents">Agents</a><a href="#evolution">Evolution</a>
     <a href="#performance">Performance</a><a href="#quality">Quality</a>
@@ -296,5 +308,6 @@ svg text { fill: var(--text); font-size: 11px; }
   setInterval(refresh, 5000);
 })();
 </script>
+<script src="shared/nav.js"></script>
 </body>
 </html>

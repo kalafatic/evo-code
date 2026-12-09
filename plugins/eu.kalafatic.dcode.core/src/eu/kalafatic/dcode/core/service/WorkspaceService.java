@@ -33,4 +33,13 @@ public interface WorkspaceService {
     Workspace removeRepository(String workspaceId, String repositoryId);
 
     List<RepositoryRef> listRepositories(String workspaceId);
+
+    /**
+     * Sets or repairs the server-side root folder of a workspace. Implementations that
+     * do not support mutation keep the historical behavior.
+     */
+    default Workspace setRootPath(String workspaceId, String rootPath) {
+        throw new UnsupportedOperationException(
+                "Workspace root update is not supported by this implementation");
+    }
 }

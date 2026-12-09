@@ -59,11 +59,30 @@ public final class SqliteWorkspaceService implements WorkspaceService {
     }
 
     @Override
+    public Workspace setRootPath(String workspaceId, String rootPath) {
+        if (rootPath == null || rootPath.isBlank()) {
+            throw new IllegalArgumentException("Workspace root path must not be blank");
+        }
+        database.inTransaction(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "UPDATE workspaces SET root_path = ? WHERE id = ?")) {
+                statement.setString(1, rootPath);
+                statement.setString(2, workspaceId);
+                if (statement.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("Unknown workspace: " + workspaceId);
+                }
+            }
+        });
+        return getWorkspace(workspaceId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown workspace: "
+                        + workspaceId));
+    }
+
+    @Override
     public Optional<Workspace> getWorkspace(String workspaceId) {
         return database.query(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT * FROM workspaces WHERE id = ?")) {
-                statement.setString(1, workspaceId);
+                    "SELECT * FROM workspaces WHERE id = ?")) {                statement.setString(1, workspaceId);
                 try (ResultSet rs = statement.executeQuery()) {
                     if (!rs.next()) {
                         return Optional.<Workspace>empty();

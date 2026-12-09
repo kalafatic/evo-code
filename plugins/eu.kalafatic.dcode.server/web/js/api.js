@@ -6,7 +6,7 @@ window.DCodeApi = (function () {
     const base = location.origin;
     // Frontend revision — visible in the UI, logged at boot and asserted by the
     // backend `/api/v1/health` frontendVersion field (FrontendDeliveryTest).
-    window.DCODE_FRONTEND_BUILD = 'web-20261130-r1';
+    window.DCODE_FRONTEND_BUILD = 'web-20261208-r1';
     // Shared with settings.html so one sign-in covers both pages of the same
     // browser (mirrors the DStudio web client's dstudio.web.token behavior).
     const TOKEN_KEY = 'dcode.web.token';

@@ -32,9 +32,10 @@ class FrontendDeliveryTest {
             "web/js/diff.js",
             "web/css/app.css", "web/settings.html", "web/css/settings.css",
             "web/help.html", "web/controlroom.html",
-            "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js");
+            "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js",
+            "web/shared/nav.js");
 
-    private static final String BUILD = "web-20261130-r1";
+    private static final String BUILD = "web-20261208-r1";
 
     @Test
     void firstRowSelectorsAndProviderPopupAreDelivered() throws Exception {
@@ -44,6 +45,27 @@ class FrontendDeliveryTest {
         assertTrue(index.contains("id=\"top-workspace\""), "index must expose a workspace selector");
         assertTrue(index.contains("id=\"top-runtime\""), "index must expose a runtime selector");
         assertTrue(index.contains("id=\"top-model\""), "index must expose a model selector");
+        assertTrue(index.contains("id=\"btn-workspace-new\""),
+                "index must expose workspace creation");
+        assertTrue(index.contains("id=\"btn-workspace-open\""),
+                "index must expose open-folder-as-workspace");
+        assertTrue(index.contains("data-dcode-page=\"settings\""),
+                "index must navigate to the settings page");
+        String settings = readBundle(bundle, "web/settings.html");
+        assertTrue(settings.contains("data-dcode-page=\"inference\""),
+                "settings must link back to the inference page");
+        assertTrue(settings.contains("shared/nav.js"),
+                "settings must load the shared page navigation");
+        String controlRoom = readBundle(bundle, "web/controlroom.html");
+        assertTrue(controlRoom.contains("data-dcode-page=\"inference\""),
+                "control room must link back to the inference page");
+        String navigation = readBundle(bundle, "web/shared/nav.js");
+        assertTrue(navigation.contains("dcodeSwitchPage"),
+                "navigation must switch embedded editor pages");
+        assertTrue(navigation.contains("dcodePickFolder"),
+                "navigation must expose the optional folder picker");
+        assertTrue(navigation.contains("dcodeSelectWorkspace"),
+                "navigation must expose the workspace-selection bridge");
         String app = readBundle(bundle, "web/js/app.js");
         assertTrue(app.contains("provider-problem"), "app must support the provider-problem modal");
         assertTrue(app.contains("showProviderProblem"), "app must expose the provider popup");
@@ -57,6 +79,21 @@ class FrontendDeliveryTest {
         assertFalse(chat.contains("chat-header"),
                 "chat must not render a redundant header row");
         assertTrue(chat.contains("chat-selection-menu"), "chat must offer a selection action menu");
+        assertTrue(chat.contains("collectFiles"), "chat must collect files from drop/paste payloads");
+        assertTrue(chat.contains("dataTransfer.items"), "drop must read item-based file payloads");
+        assertTrue(chat.contains("clipboardData"), "paste must read clipboard contents");
+        assertTrue(chat.contains("dragenter"), "drag/drop must be accepted across the chat view");
+        assertTrue(chat.contains("namedFile"), "pasted screenshots must receive a usable filename");
+        assertTrue(chat.contains("alternativeRuntime"),
+                "inference failures must offer a working-runtime recovery action");
+        assertTrue(app.contains("folder-browser"),
+                "the workspace dialog must provide a server-side folder browser");
+        assertTrue(app.contains("/api/v1/filesystem"),
+                "the folder browser must use the server-side filesystem API");
+        assertTrue(app.contains("set-workspace-root"),
+                "workspaces without a root folder must be repairable");
+        assertTrue(app.contains("switchRuntime"),
+                "the top bar must support switching to an alternative runtime");
         assertTrue(chat.contains("pendingComments"), "chat must support multiple pending comments");
         assertTrue(chat.contains("pendingQuotes"), "chat must support multiple pending quotes");
         assertTrue(chat.contains("/api/v1/attachments"), "chat must upload attachments");

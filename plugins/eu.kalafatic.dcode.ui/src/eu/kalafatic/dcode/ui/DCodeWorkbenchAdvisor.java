@@ -77,11 +77,23 @@ public final class DCodeWorkbenchAdvisor extends WorkbenchAdvisor {
      * auto-open, the navigator double-click and perspective-reset recovery.
      */
     public static void openInferenceEditor(org.eclipse.ui.IWorkbenchPage page) {
+        openInferenceEditor(page, 0);
+    }
+
+    /**
+     * Opens (or activates) the shared harness editor and selects one of its pages:
+     * 0 = Web / Inference, 1 = Settings, 2 = Control Room.
+     */
+    public static void openInferenceEditor(org.eclipse.ui.IWorkbenchPage page,
+                                           int pageIndex) {
         try {
             eu.kalafatic.dcode.ui.editors.DCodeMultiPageEditorInput input =
                     new eu.kalafatic.dcode.ui.editors.DCodeMultiPageEditorInput();
             org.eclipse.ui.IEditorPart editor = page.openEditor(input,
                     eu.kalafatic.dcode.ui.editors.DCodeMultiPageEditor.EDITOR_ID);
+            if (editor instanceof eu.kalafatic.dcode.ui.editors.DCodeMultiPageEditor multi) {
+                multi.showPage(pageIndex);
+            }
             page.activate(editor);
             Ui.log("success", "Inference editor ready: " + editor.getTitle());
         } catch (org.eclipse.ui.PartInitException e) {

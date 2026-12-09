@@ -65,9 +65,11 @@ class DirectInferenceStructuredTest {
         sessions = new InMemorySessionService(bus, workspaces);
 
         DefaultRuntimeRegistry runtimes = new DefaultRuntimeRegistry();
-        runtime = new CapturingRuntime();
+        runtime = new CapturingRuntime("fake", false);
         runtimes.register(RuntimeRegistration.of("fake", "Fake", RuntimeType.OLLAMA,
                 "http://fake.local"), runtime);
+        runtimes.register(RuntimeRegistration.of("empty", "Empty", RuntimeType.OLLAMA,
+                "http://empty.local"), new CapturingRuntime("empty", true));
         runtimes.setDefault("fake", "fake-model");
 
         CoreConfiguration configuration = CoreConfiguration.defaults(temp.resolve("home"));
@@ -139,6 +141,17 @@ class DirectInferenceStructuredTest {
                 .anyMatch(message -> message.content().contains("hello")));
     }
 
+    @Test
+    void emptyResponseIsReportedAsAnError() throws Exception {
+        String body = """
+                {"runtimeId":"empty","model":"fake-model","text":"hello"}
+                """;
+        String sse = readStream(api.openInferenceStream(body));
+        assertTrue(sse.contains("event: error"), sse);
+        assertTrue(sse.contains("empty response"), sse);
+        assertTrue(sse.contains("Choose another model or runtime"), sse);
+    }
+
     private static String readStream(InputStream stream) throws Exception {
         try (stream) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
@@ -147,11 +160,18 @@ class DirectInferenceStructuredTest {
 
     /** Runtime adapter capturing the exact model-facing request. */
     private static final class CapturingRuntime implements RuntimeAdapter {
+        private final String id;
+        private final boolean empty;
         private volatile ChatRequest lastRequest;
+
+        CapturingRuntime(String id, boolean empty) {
+            this.id = id;
+            this.empty = empty;
+        }
 
         @Override
         public String id() {
-            return "fake";
+            return id;
         }
 
         @Override
@@ -161,12 +181,12 @@ class DirectInferenceStructuredTest {
 
         @Override
         public String endpoint() {
-            return "http://fake.local";
+            return "http://" + id + ".local";
         }
 
         @Override
         public String displayName() {
-            return "Fake runtime";
+            return "Fake runtime " + id;
         }
 
         @Override
@@ -176,18 +196,18 @@ class DirectInferenceStructuredTest {
 
         @Override
         public List<ModelDefinition> listModels() {
-            return List.of(new ModelDefinition("fake-model", "Fake", "fake", 4096, true));
+            return List.of(new ModelDefinition("fake-model", "Fake", id, 4096, true));
         }
 
         @Override
         public ConnectionTestResult testConnection() {
-            return ConnectionTestResult.ok("fake runtime");
+            return ConnectionTestResult.ok("fake runtime " + id);
         }
 
         @Override
         public ChatResponse complete(ChatRequest request) {
             this.lastRequest = request;
-            return new ChatResponse("fake answer", "stop", 1, 1);
+            return new ChatResponse(empty ? "" : "fake answer", "stop", 1, 1);
         }
     }
 }

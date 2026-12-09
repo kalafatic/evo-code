@@ -467,6 +467,41 @@ public final class DCodeActionBarAdvisor extends ActionBarAdvisor {
                     });
 
             new MenuItem(parent, SWT.SEPARATOR, index++);
+            MenuItem inferenceItem = new MenuItem(parent, SWT.PUSH, index++);
+            inferenceItem.setText("Open Inference Page");
+            inferenceItem.setToolTipText("Show the embedded web inference page");
+            inferenceItem.addSelectionListener(
+                    new org.eclipse.swt.events.SelectionAdapter() {
+                        @Override
+                        public void widgetSelected(
+                                org.eclipse.swt.events.SelectionEvent e) {
+                            openEditorPage(0);
+                        }
+                    });
+            MenuItem settingsItem = new MenuItem(parent, SWT.PUSH, index++);
+            settingsItem.setText("Open Settings Page");
+            settingsItem.setToolTipText("Show the embedded web settings page");
+            settingsItem.addSelectionListener(
+                    new org.eclipse.swt.events.SelectionAdapter() {
+                        @Override
+                        public void widgetSelected(
+                                org.eclipse.swt.events.SelectionEvent e) {
+                            openEditorPage(1);
+                        }
+                    });
+            MenuItem controlRoomItem = new MenuItem(parent, SWT.PUSH, index++);
+            controlRoomItem.setText("Open Control Room");
+            controlRoomItem.setToolTipText("Show the embedded web control room page");
+            controlRoomItem.addSelectionListener(
+                    new org.eclipse.swt.events.SelectionAdapter() {
+                        @Override
+                        public void widgetSelected(
+                                org.eclipse.swt.events.SelectionEvent e) {
+                            openEditorPage(2);
+                        }
+                    });
+
+            new MenuItem(parent, SWT.SEPARATOR, index++);
 
             var state = localControl ? control.state() : null;
             boolean startable = localControl
@@ -563,6 +598,24 @@ public final class DCodeActionBarAdvisor extends ActionBarAdvisor {
                         getActionBarConfigurer().getWindowConfigurer().getWindow()
                                 .getShell(),
                         "Web Server " + operation + " failed", e.getMessage());
+            }
+        }
+
+        /** Opens the embedded harness editor on Web (0), Settings (1) or Control Room (2). */
+        private void openEditorPage(int pageIndex) {
+            try {
+                org.eclipse.ui.IWorkbenchWindow window =
+                        org.eclipse.ui.PlatformUI.getWorkbench()
+                                .getActiveWorkbenchWindow();
+                if (window == null || window.getActivePage() == null) {
+                    Ui.log("warning", "Cannot open the embedded page: no active "
+                            + "workbench window.");
+                    return;
+                }
+                DCodeWorkbenchAdvisor.openInferenceEditor(window.getActivePage(),
+                        pageIndex);
+            } catch (RuntimeException e) {
+                Ui.log("error", "Cannot open the embedded page: " + e.getMessage());
             }
         }
     }

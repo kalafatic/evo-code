@@ -4,6 +4,9 @@ import eu.kalafatic.dcode.config.provider.ChatRequest;
 import eu.kalafatic.dcode.config.provider.ChatMessage;
 import eu.kalafatic.dcode.config.provider.ChatResponse;
 import eu.kalafatic.dcode.config.provider.OllamaProvider;
+import eu.kalafatic.dcode.config.provider.ProviderException;
+import eu.kalafatic.dcode.config.runtime.StreamListener;
+import eu.kalafatic.dcode.config.runtime.StreamResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,9 +14,13 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OllamaProviderTest {
@@ -99,5 +106,43 @@ class OllamaProviderTest {
         MockHttpServer.Request request = mock.requests().get(0);
         assertTrue(request.body().contains("\"images\":[\"data:image/png;base64,AAE=\"]"),
                 request.body());
+    }
+
+    @Test
+    void marksModelsLoadedFromPs() throws IOException {
+        mock.on("GET", "/api/tags", exchange -> mock.respond(exchange, 200,
+                "{\"models\":[{\"name\":\"m1:latest\",\"size\":1}]}"));
+        mock.on("GET", "/api/ps", exchange -> mock.respond(exchange, 200,
+                "{\"models\":[{\"name\":\"m1\"}]}"));
+        var models = provider.listModels();
+        assertEquals(1, models.size());
+        assertTrue(models.get(0).loaded(), "loaded state must come from /api/ps");
+    }
+
+    @Test
+    void emptyStreamIsReportedAsAnError() throws Exception {
+        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200, ""));
+        AtomicReference<String> error = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        provider.stream(new ChatRequest("m1", List.of(ChatMessage.user("hi")), 0, 0),
+                new StreamListener() {
+                    @Override
+                    public void onToken(String token) {
+                    }
+
+                    @Override
+                    public void onComplete(StreamResult result) {
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(ProviderException exception) {
+                        error.set(exception.getMessage());
+                        latch.countDown();
+                    }
+                });
+        assertTrue(latch.await(5, TimeUnit.SECONDS), "stream must terminate");
+        assertNotNull(error.get(), "empty stream must be reported as an error");
+        assertTrue(error.get().contains("no content"), error.get());
     }
 }

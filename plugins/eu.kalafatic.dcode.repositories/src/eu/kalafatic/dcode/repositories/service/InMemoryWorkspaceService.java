@@ -45,6 +45,20 @@ public final class InMemoryWorkspaceService implements WorkspaceService {
     }
 
     @Override
+    public Workspace setRootPath(String workspaceId, String rootPath) {
+        if (rootPath == null || rootPath.isBlank()) {
+            throw new IllegalArgumentException("Workspace root path must not be blank");
+        }
+        Workspace updated = workspaces.compute(workspaceId, (id, current) -> {
+            if (current == null) {
+                throw new IllegalArgumentException("Unknown workspace: " + workspaceId);
+            }
+            return current.withRootPath(rootPath);
+        });
+        return updated;
+    }
+
+    @Override
     public Optional<Workspace> getWorkspace(String workspaceId) {
         return Optional.ofNullable(workspaces.get(workspaceId));
     }

@@ -351,6 +351,7 @@ public final class ChatWorkspaceComposite implements ChatWorkspaceUi {
     public void dispose() {
         markdown.dispose();
         conversation.dispose();
+        composer.dispose();
         statusNone.dispose();
         statusBusy.dispose();
         statusSuccess.dispose();

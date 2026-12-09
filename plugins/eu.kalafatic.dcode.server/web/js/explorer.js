@@ -95,6 +95,8 @@ window.DCodeExplorer = (function () {
             expanded.clear();
             paint();
         });
+        const create = iconButton('＋', 'New workspace', () => DCodeApp.openModal('new-workspace'));
+        bar.appendChild(create);
         bar.appendChild(expand);
         bar.appendChild(collapse);
         bar.appendChild(refresh);
@@ -224,6 +226,7 @@ window.DCodeExplorer = (function () {
         item.oncontextmenu = (event) => {
             DCodeApp.showContextMenu(event, [
                 { label: 'Refresh', action: () => render(root) },
+                { label: 'Use as active workspace', action: () => DCodeApp.openWorkspace(workspace) },
                 { label: 'Open workspace', action: () => DCodeApp.openWorkspace(workspace) },
                 '-',
                 { label: 'Expand', action: () => { expanded.add('ws:' + workspace.id); paint(); } },
@@ -310,6 +313,11 @@ window.DCodeExplorer = (function () {
             }
         } catch (e) {
             DCodeApp.logConsole('error', 'tree: ' + e.message);
+            if (!path && DCodeApp.openWorkspaceRootEditor
+                && /root path|does not exist|not a folder|not a directory|cannot browse|permission/i
+                    .test(e.message || '')) {
+                DCodeApp.openWorkspaceRootEditor(workspace);
+            }
         }
         return ul;
     }
@@ -351,7 +359,22 @@ window.DCodeExplorer = (function () {
             renderFileTree(workspace);
         };
         toolbarEl.appendChild(refresh);
+        const use = document.createElement('button');
+        use.className = 'btn btn-small';
+        use.textContent = 'Use as active workspace';
+        use.onclick = () => DCodeApp.openWorkspace(workspace);
+        toolbarEl.appendChild(use);
         container.appendChild(toolbarEl);
+        if (!workspace.repositories || !workspace.repositories.length) {
+            // A workspace may be created from a folder without repository metadata;
+            // the tree endpoint is workspace-rooted, so render the root directly.
+            const section = document.createElement('div');
+            section.className = 'section-title';
+            section.textContent = workspace.name + ' (workspace root)';
+            container.appendChild(section);
+            container.appendChild(await renderTreeLevel(workspace, '', ''));
+            return container;
+        }
         for (const repo of workspace.repositories) {
             const section = document.createElement('div');
             section.className = 'section-title';
