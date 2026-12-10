@@ -36,7 +36,7 @@ class RuntimeScannerTest {
     @Test
     void detectsDCodeBackend() throws IOException {
         mock.on("GET", "/api/v1/health", exchange -> mock.respond(exchange, 200,
-                "{\"application\":\"DCODE\",\"version\":\"2.6.11\",\"ready\":true,"
+                "{\"application\":\"DCODE\",\"version\":\"2.6.12\",\"ready\":true,"
                         + "\"status\":\"UP\"}"));
         var findings = scanner.scan(List.of(mock.baseUrl()));
         assertEquals(1, findings.size());
@@ -49,7 +49,7 @@ class RuntimeScannerTest {
         mock.on("GET", "/api/v1/health", exchange -> mock.respond(exchange, 200,
                 "{\"status\":\"healthy\",\"checks\":[]}"));
         mock.on("GET", "/api/v1/status", exchange -> mock.respond(exchange, 200,
-                "{\"running\":true,\"version\":\"2.6.11\"}"));
+                "{\"running\":true,\"version\":\"2.6.12\"}"));
         mock.on("GET", "/api/v1/models", exchange -> mock.respond(exchange, 200,
                 "{\"models\":[{\"id\":\"tiny-evo\"},{\"id\":\"evo\"}]}"));
         var findings = scanner.scan(List.of(mock.baseUrl()));

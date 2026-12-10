@@ -2,7 +2,7 @@
 <feature
       id="eu.kalafatic.dcode.feature"
       label="EVO-Code Feature"
-      version="2.6.11.qualifier"
+      version="2.6.12.qualifier"
       provider-name="Kalafatic">
 
    <description>

@@ -3,7 +3,7 @@
 <product name="EVO-Code" uid="eu.kalafatic.dcode.ui.rcp"
          id="eu.kalafatic.dcode.ui.rcp"
          application="eu.kalafatic.dcode.ui.application"
-         version="2.6.11.qualifier" useFeatures="true"
+         version="2.6.12.qualifier" useFeatures="true"
          includeLaunchers="true">
 
    <aboutInfo>

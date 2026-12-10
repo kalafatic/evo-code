@@ -1,21 +1,21 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <units size='1'>
-  <unit id='eu.kalafatic.dcode.ui.inference' version='2.6.11.202612091924' generation='2'>
-    <update id='eu.kalafatic.dcode.ui.inference' range='[0.0.0,2.6.11.202612091924)' severity='0'/>
+  <unit id='eu.kalafatic.dcode.ui.inference' version='2.6.12.202612100514' generation='2'>
+    <update id='eu.kalafatic.dcode.ui.inference' range='[0.0.0,2.6.12.202612100514)' severity='0'/>
     <properties size='6'>
       <property name='org.eclipse.equinox.p2.name' value='DCode Inference Presentation'/>
       <property name='org.eclipse.equinox.p2.provider' value='Kalafatic'/>
       <property name='maven-groupId' value='eu.kalafatic.dcode'/>
       <property name='maven-artifactId' value='eu.kalafatic.dcode.ui.inference'/>
-      <property name='maven-version' value='2.6.11-SNAPSHOT'/>
+      <property name='maven-version' value='2.6.12-SNAPSHOT'/>
       <property name='maven-type' value='eclipse-plugin'/>
     </properties>
     <provides size='6'>
-      <provided namespace='org.eclipse.equinox.p2.iu' name='eu.kalafatic.dcode.ui.inference' version='2.6.11.202612091924'/>
-      <provided namespace='osgi.bundle' name='eu.kalafatic.dcode.ui.inference' version='2.6.11.202612091924'/>
+      <provided namespace='org.eclipse.equinox.p2.iu' name='eu.kalafatic.dcode.ui.inference' version='2.6.12.202612100514'/>
+      <provided namespace='osgi.bundle' name='eu.kalafatic.dcode.ui.inference' version='2.6.12.202612100514'/>
       <provided namespace='java.package' name='eu.kalafatic.dcode.inference.ui' version='0.0.0'/>
       <provided namespace='java.package' name='eu.kalafatic.dcode.inference.ui.model' version='0.0.0'/>
-      <provided namespace='osgi.identity' name='eu.kalafatic.dcode.ui.inference' version='2.6.11.202612091924'>
+      <provided namespace='osgi.identity' name='eu.kalafatic.dcode.ui.inference' version='2.6.12.202612100514'>
         <properties size='1'>
           <property name='type' value='osgi.bundle'/>
         </properties>
@@ -33,20 +33,20 @@
           eu.kalafatic.dcode.ui.inference
         </description>
       </requiredProperties>
-      <required namespace='org.eclipse.equinox.p2.iu' name='eu.kalafatic.dcode.ui.inference.source' range='[2.6.11.202612091924,2.6.11.202612091924]' optional='true'>
+      <required namespace='org.eclipse.equinox.p2.iu' name='eu.kalafatic.dcode.ui.inference.source' range='[2.6.12.202612100514,2.6.12.202612100514]' optional='true'>
         <filter>
           (org.eclipse.update.install.sources=true)
         </filter>
       </required>
     </requires>
     <artifacts size='1'>
-      <artifact classifier='osgi.bundle' id='eu.kalafatic.dcode.ui.inference' version='2.6.11.202612091924'/>
+      <artifact classifier='osgi.bundle' id='eu.kalafatic.dcode.ui.inference' version='2.6.12.202612100514'/>
     </artifacts>
     <touchpoint id='org.eclipse.equinox.p2.osgi' version='1.0.0'/>
     <touchpointData size='1'>
       <instructions size='1'>
         <instruction key='manifest'>
-          Bundle-SymbolicName: eu.kalafatic.dcode.ui.inference;singleton:=true&#xA;Bundle-Version: 2.6.11.202612091924&#xA;
+          Bundle-SymbolicName: eu.kalafatic.dcode.ui.inference;singleton:=true&#xA;Bundle-Version: 2.6.12.202612100514&#xA;
         </instruction>
       </instructions>
     </touchpointData>

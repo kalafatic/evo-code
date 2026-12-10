@@ -205,7 +205,9 @@ public final class DCodeHttpServer extends NanoHTTPD {
 
     static Response json(Response.Status status, String body) {
         Response response = newFixedLengthResponse(status, "application/json", body);
-        response.addHeader("Access-Control-Allow-Origin", "*");
+        // Same-origin web UI; no wildcard CORS. A reverse proxy may add an explicit
+        // allow-list when a separate browser origin is genuinely required.
+        response.addHeader("Vary", "Origin");
         return response;
     }
 

@@ -507,6 +507,8 @@ window.DCodeApp = (function () {
             DCodeSessions.render(content);
         } else if (view === 'runtimes') {
             DCodeRuntimes.renderRuntimes(content);
+        } else if (view === 'monitor') {
+            DCodeMonitor.render(content);
         } else if (view === 'models') {
             DCodeRuntimes.renderModels(content);
         } else if (view === 'modelmanager') {

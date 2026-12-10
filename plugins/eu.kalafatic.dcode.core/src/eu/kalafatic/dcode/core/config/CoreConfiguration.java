@@ -73,7 +73,7 @@ public record CoreConfiguration(
                 0,
                 "127.0.0.1",
                 "dcode-node-01",
-                "2.6.11",
+                "2.6.12",
                 "ollama",           // defaultProvider
                 "http://127.0.0.1:11434", // providerEndpoint
                 "dcode",            // harnessType

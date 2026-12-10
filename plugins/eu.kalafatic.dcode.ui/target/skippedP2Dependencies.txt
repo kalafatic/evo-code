@@ -1,6 +1,6 @@
-eu.kalafatic.dcode:eu.kalafatic.dcode.client:eclipse-plugin:lib/jackson-annotations-2.20.jar @ /home/petr/git/evo-code-221126/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.11-SNAPSHOT.jar
-eu.kalafatic.dcode:eu.kalafatic.dcode.client:eclipse-plugin:lib/jackson-core-2.20.0.jar @ /home/petr/git/evo-code-221126/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.11-SNAPSHOT.jar
-eu.kalafatic.dcode:eu.kalafatic.dcode.client:eclipse-plugin:lib/jackson-databind-2.20.0.jar @ /home/petr/git/evo-code-221126/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.11-SNAPSHOT.jar
+eu.kalafatic.dcode:eu.kalafatic.dcode.client:eclipse-plugin:lib/jackson-annotations-2.20.jar @ /home/petr/git/evo-code-221126/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.12-SNAPSHOT.jar
+eu.kalafatic.dcode:eu.kalafatic.dcode.client:eclipse-plugin:lib/jackson-core-2.20.0.jar @ /home/petr/git/evo-code-221126/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.12-SNAPSHOT.jar
+eu.kalafatic.dcode:eu.kalafatic.dcode.client:eclipse-plugin:lib/jackson-databind-2.20.0.jar @ /home/petr/git/evo-code-221126/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.12-SNAPSHOT.jar
 p2.eclipse.plugin:com.sun.jna:eclipse-plugin @ /home/petr/.m2/repository/p2/osgi/bundle/com.sun.jna/5.18.1.v20251001-0800/com.sun.jna-5.18.1.v20251001-0800.jar
 p2.eclipse.plugin:org.apache.batik.constants:eclipse-plugin @ /home/petr/.m2/repository/p2/osgi/bundle/org.apache.batik.constants/1.19.0.v20250506-1400/org.apache.batik.constants-1.19.0.v20250506-1400.jar
 p2.eclipse.plugin:org.apache.batik.css:eclipse-plugin @ /home/petr/.m2/repository/p2/osgi/bundle/org.apache.batik.css/1.19.0.v20250506-1400/org.apache.batik.css-1.19.0.v20250506-1400.jar

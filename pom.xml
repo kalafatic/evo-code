@@ -6,7 +6,7 @@
 
     <groupId>eu.kalafatic.dcode</groupId>
     <artifactId>eu.kalafatic.dcode.parent</artifactId>
-    <version>2.6.11-SNAPSHOT</version>
+    <version>2.6.12-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>DCode - Parent</name>
     <description>Parent POM for DCode Darwin Code - Native Coding Harness Platform</description>

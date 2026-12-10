@@ -28,8 +28,8 @@ class FrontendDeliveryTest {
 
     private static final List<String> FILES = List.of(
             "web/index.html", "web/js/api.js", "web/js/app.js", "web/js/chat.js",
-            "web/js/markdown.js", "web/js/runtimes.js", "web/js/sessions.js",
-            "web/js/diff.js",
+            "web/js/markdown.js", "web/js/runtimes.js", "web/js/monitor.js",
+            "web/js/sessions.js", "web/js/diff.js",
             "web/css/app.css", "web/settings.html", "web/css/settings.css",
             "web/help.html", "web/controlroom.html",
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js",

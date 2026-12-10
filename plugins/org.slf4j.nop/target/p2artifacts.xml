@@ -1,15 +1,15 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <?artifactRepository version='1.1.0'?>
 <artifacts size='1'>
-  <artifact classifier='osgi.bundle' id='org.slf4j.nop' version='2.6.11.202612091924'>
+  <artifact classifier='osgi.bundle' id='org.slf4j.nop' version='2.6.12.202612100514'>
     <properties size='8'>
       <property name='artifact.size' value='5707'/>
       <property name='download.size' value='5707'/>
-      <property name='download.checksum.sha-512' value='37bcccdbd92ee0409c4f4ba2d12ac260da14157bddc77e854d0b521896a7144569324afe574b5836ce1f4b2968fb5ef5e383c1b8446f629aa551d449454a2ed7'/>
-      <property name='download.checksum.sha-256' value='a7bb652c7c5fe8ee828176c536797052ba35815eddf25ca92b92de2d0405173c'/>
+      <property name='download.checksum.sha-512' value='d905ab3d6daf0650809748824ad2b57430a7243a490a738cdf9072a04593f0ac558b2f6e569d96c3847990064a0cce335f665f52ad7bdc36377fcc82541015ff'/>
+      <property name='download.checksum.sha-256' value='9e8b12e91e90d16e3e02f694f9e7aafb5843fbe1a95060cb23ffbef5e18d1bca'/>
       <property name='maven-groupId' value='eu.kalafatic.dcode'/>
       <property name='maven-artifactId' value='org.slf4j.nop'/>
-      <property name='maven-version' value='2.6.11-SNAPSHOT'/>
+      <property name='maven-version' value='2.6.12-SNAPSHOT'/>
       <property name='maven-type' value='eclipse-plugin'/>
     </properties>
   </artifact>

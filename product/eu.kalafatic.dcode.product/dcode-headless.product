@@ -3,7 +3,7 @@
 <product name="EVO-Code Headless" uid="eu.kalafatic.dcode.server.headless"
          id="eu.kalafatic.dcode.server.headless"
          application="eu.kalafatic.dcode.server.application"
-         version="2.6.11.qualifier" useFeatures="true"
+         version="2.6.12.qualifier" useFeatures="true"
          includeLaunchers="true">
 
    <aboutInfo>

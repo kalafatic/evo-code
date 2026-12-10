@@ -117,7 +117,7 @@ public class DCodeSplashHandler extends BasicSplashHandler {
             }
         }
         if (version == null || version.isBlank()) {
-            version = "2.6.11";
+            version = "2.6.12";
         }
         if (version.endsWith(".qualifier")) {
             version = version.substring(0, version.length() - ".qualifier".length());

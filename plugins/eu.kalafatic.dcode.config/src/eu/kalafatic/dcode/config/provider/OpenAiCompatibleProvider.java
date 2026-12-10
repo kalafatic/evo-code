@@ -28,6 +28,12 @@ import java.util.function.Supplier;
  * credential vault) and is never stored in this instance's visible state. Model
  * discovery is attempted through {@code /models}; endpoints that do not implement it
  * fail with a clear error instead of inventing models.</p>
+ *
+ * <p>Native function calling is negotiated when the request carries a tool schema
+ * ({@link ChatRequest#hasTools()}) and the runtime configuration does not disable it
+ * ({@code nativeToolCalling=false}). Responses are normalized into
+ * {@link ToolCallSpec}s in both the blocking and streaming paths, with call ids and
+ * argument fragments preserved across delta chunks.</p>
  */
 public final class OpenAiCompatibleProvider implements RuntimeAdapter {
 
@@ -92,6 +98,12 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                 "OPENAI_STREAMING", "OPENAI_MODEL_DISCOVERY"));
     }
 
+    /** Whether native function calling is enabled for this runtime (default true). */
+    private boolean nativeToolCallingEnabled() {
+        String value = configuration.get("nativeToolCalling");
+        return value == null || !value.equalsIgnoreCase("false");
+    }
+
     @Override
     public List<ModelDefinition> listModels() {
         JsonNode root = http.getJson(baseUrl + "/models", Duration.ofSeconds(30));
@@ -136,15 +148,14 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
         JsonNode message = choices.get(0).path("message");
         String content = message.path("content").asText("");
         String finish = choices.get(0).path("finish_reason").asText(null);
-        boolean toolCall = message.path("tool_calls").isArray()
-                && !message.path("tool_calls").isEmpty();
+        List<ToolCallSpec> toolCalls = parseToolCalls(message.path("tool_calls"));
         int promptTokens = response.path("usage").path("prompt_tokens").asInt(0);
         int completionTokens = response.path("usage").path("completion_tokens").asInt(0);
         int reasoning = reasoningTokens(response, message);
         boolean incomplete = (finish == null || finish.isBlank())
-                && content.isBlank() && !toolCall;
+                && content.isBlank() && toolCalls.isEmpty();
         return new ChatResponse(content, finish, promptTokens, completionTokens,
-                reasoning, incomplete);
+                reasoning, incomplete, toolCalls);
     }
 
     @Override
@@ -158,7 +169,8 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                     private int promptTokens;
                     private int completionTokens;
                     private int reasoningTokens;
-                    private boolean sawToolCall;
+                    private final List<ToolCallAccumulator> toolCallAccumulators =
+                            new ArrayList<>();
 
                     @Override
                     public void onEvent(HttpLlmSupport.SseEvent event) {
@@ -180,9 +192,10 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                                 if (hasNonBlank(delta, "reasoning_content", "reasoning")) {
                                     reasoningTokens++;
                                 }
-                                if (delta.path("tool_calls").isArray()
-                                        && !delta.path("tool_calls").isEmpty()) {
-                                    sawToolCall = true;
+                                if (delta.path("tool_calls").isArray()) {
+                                    for (JsonNode call : delta.path("tool_calls")) {
+                                        accumulateToolCall(call);
+                                    }
                                 }
                                 String reason = choices.get(0).path("finish_reason")
                                         .asText(null);
@@ -207,14 +220,43 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                         }
                     }
 
+                    /** Merges one streaming tool-call delta into the indexed accumulator. */
+                    private void accumulateToolCall(JsonNode call) {
+                        int index = call.path("index").asInt(0);
+                        while (toolCallAccumulators.size() <= index) {
+                            toolCallAccumulators.add(new ToolCallAccumulator());
+                        }
+                        ToolCallAccumulator accumulator = toolCallAccumulators.get(index);
+                        String id = call.path("id").asText(null);
+                        if (id != null && !id.isBlank()) {
+                            accumulator.id = id;
+                        }
+                        String name = call.path("function").path("name").asText(null);
+                        if (name != null && !name.isBlank()) {
+                            accumulator.name = name;
+                        }
+                        String arguments = call.path("function").path("arguments")
+                                .asText(null);
+                        if (arguments != null) {
+                            accumulator.arguments.append(arguments);
+                        }
+                    }
+
                     @Override
                     public void onFinished() {
+                        List<ToolCallSpec> toolCalls = new ArrayList<>();
+                        for (ToolCallAccumulator accumulator : toolCallAccumulators) {
+                            if (accumulator.name != null) {
+                                toolCalls.add(new ToolCallSpec(accumulator.id,
+                                        accumulator.name, accumulator.arguments.toString()));
+                            }
+                        }
                         boolean incomplete = finishReason == null
-                                && content.isEmpty() && !sawToolCall;
+                                && content.isEmpty() && toolCalls.isEmpty();
                         listener.onComplete(new StreamResult(new ChatResponse(
                                 content.toString(), finishReason != null ? finishReason
                                 : "stop", promptTokens, completionTokens, reasoningTokens,
-                                incomplete), false, null));
+                                incomplete, toolCalls), false, null));
                     }
 
                     @Override
@@ -237,7 +279,13 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
         for (ChatMessage message : request.messages()) {
             ObjectNode entry = messages.addObject();
             entry.put("role", message.role().name().toLowerCase());
-            if (message.hasImages()) {
+            if (message.role().name().equalsIgnoreCase("tool")) {
+                // Native tool result: bind to the originating call id.
+                if (message.toolCallId() != null) {
+                    entry.put("tool_call_id", message.toolCallId());
+                }
+                entry.put("content", message.content());
+            } else if (message.hasImages()) {
                 ArrayNode content = entry.putArray("content");
                 content.addObject().put("type", "text").put("text", message.content());
                 for (String image : message.images()) {
@@ -247,6 +295,19 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
             } else {
                 entry.put("content", message.content());
             }
+            if (message.hasToolCalls()) {
+                ArrayNode toolCalls = entry.putArray("tool_calls");
+                for (ToolCallSpec call : message.toolCalls()) {
+                    ObjectNode callNode = toolCalls.addObject();
+                    if (call.id() != null) {
+                        callNode.put("id", call.id());
+                    }
+                    callNode.put("type", "function");
+                    callNode.putObject("function")
+                            .put("name", call.name())
+                            .put("arguments", call.argumentsJson());
+                }
+            }
         }
         if (request.temperature() > 0) {
             body.put("temperature", request.temperature());
@@ -254,7 +315,42 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
         if (request.maxTokens() > 0) {
             body.put("max_tokens", request.maxTokens());
         }
+        if (request.hasTools() && nativeToolCallingEnabled()) {
+            ArrayNode tools = body.putArray("tools");
+            for (ToolSchema schema : request.tools()) {
+                ObjectNode tool = tools.addObject();
+                tool.put("type", "function");
+                ObjectNode function = tool.putObject("function");
+                function.put("name", schema.name());
+                function.put("description", schema.description());
+                try {
+                    function.set("parameters",
+                            new com.fasterxml.jackson.databind.ObjectMapper()
+                                    .readTree(schema.parametersJson()));
+                } catch (Exception e) {
+                    function.putObject("parameters").put("type", "object");
+                }
+            }
+            body.put("tool_choice", "auto");
+        }
         return body;
+    }
+
+    /** Parses a complete (non-streaming) {@code tool_calls} array into normalized calls. */
+    private static List<ToolCallSpec> parseToolCalls(JsonNode toolCalls) {
+        List<ToolCallSpec> result = new ArrayList<>();
+        if (!toolCalls.isArray()) {
+            return result;
+        }
+        for (JsonNode call : toolCalls) {
+            String name = call.path("function").path("name").asText(null);
+            if (name == null || name.isBlank()) {
+                continue;
+            }
+            String arguments = call.path("function").path("arguments").asText("{}");
+            result.add(new ToolCallSpec(call.path("id").asText(null), name, arguments));
+        }
+        return result;
     }
 
     @Override
@@ -300,5 +396,12 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
 
     private static String stripTrailingSlash(String url) {
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    /** Accumulates one streaming tool call across delta fragments (id/name/arguments). */
+    private static final class ToolCallAccumulator {
+        String id;
+        String name;
+        final StringBuilder arguments = new StringBuilder();
     }
 }

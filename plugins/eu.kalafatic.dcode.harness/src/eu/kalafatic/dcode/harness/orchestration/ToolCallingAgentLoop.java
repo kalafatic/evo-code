@@ -4,8 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.kalafatic.dcode.config.provider.ChatMessage;
 import eu.kalafatic.dcode.config.provider.ChatRequest;
+import eu.kalafatic.dcode.config.provider.ChatResponse;
 import eu.kalafatic.dcode.config.provider.ProviderException;
 import eu.kalafatic.dcode.config.provider.ProviderRegistry;
+import eu.kalafatic.dcode.config.provider.ToolCallSpec;
+import eu.kalafatic.dcode.config.provider.ToolSchema;
 import eu.kalafatic.dcode.config.runtime.RuntimeRegistry;
 import eu.kalafatic.dcode.config.runtime.StreamHandle;
 import eu.kalafatic.dcode.config.runtime.StreamListener;
@@ -217,22 +220,57 @@ public final class ToolCallingAgentLoop {
             collection.forEach(item -> copy.add(String.valueOf(item)));
             blockedTools = java.util.Set.copyOf(copy);
         }
+        // Provider-independent tool schemas for native function calling. Adapters that do
+        // not support native tool calling ignore them; the text protocol remains available.
+        List<ToolSchema> toolSchemas = toolRegistry.definitions().stream()
+                .map(definition -> new ToolSchema(definition.name(), definition.description(),
+                        definition.parametersJson()))
+                .toList();
         try {
             for (int iteration = 0; iteration < maxIterations; iteration++) {
                 if (cancellationRequested.getAsBoolean()) {
                     return new Outcome(false, "Cancelled by user", iteration, toolCalls, null);
                 }
-                java.util.function.Supplier<String> completeText = () ->
+                java.util.function.Supplier<ChatResponse> complete = () ->
                         providers instanceof RuntimeRegistry runtimes
                                 ? streamCompletion(runtimes, providerId, modelId, messages,
-                                        session.getId(), services, cancellationRequested)
+                                        toolSchemas, session.getId(), services,
+                                        cancellationRequested)
                                 : providers.complete(providerId, new ChatRequest(modelId,
-                                        messages, 0.2, 4096)).content().strip();
-                String text = completeText.get();
+                                        messages, 0.2, 4096, toolSchemas));
+                ChatResponse response = complete.get();
+                List<ToolCallSpec> nativeCalls = response.toolCalls();
+                String text = response.content() == null ? "" : response.content().strip();
+
+                // Native function calling: the adapter already normalized provider tool
+                // calls. Execute them directly and continue the same session.
+                if (!nativeCalls.isEmpty()) {
+                    NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
+                            response.content(), workspace, session, services, messages,
+                            effectiveSessionService, blockedTools, cancellationRequested);
+                    toolCalls += nativeResult.executed();
+                    if (nativeResult.mutatingFailed()) {
+                        mutatingToolFailed = true;
+                    }
+                    continue;
+                }
+
                 if (text.isEmpty() && !cancellationRequested.getAsBoolean()) {
                     // Reasoning models can return an empty first pass (reasoning-only or a
                     // transient empty completion); retry once before failing.
-                    text = completeText.get();
+                    response = complete.get();
+                    nativeCalls = response.toolCalls();
+                    if (!nativeCalls.isEmpty()) {
+                        NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
+                                response.content(), workspace, session, services, messages,
+                                effectiveSessionService, blockedTools, cancellationRequested);
+                        toolCalls += nativeResult.executed();
+                        if (nativeResult.mutatingFailed()) {
+                            mutatingToolFailed = true;
+                        }
+                        continue;
+                    }
+                    text = response.content() == null ? "" : response.content().strip();
                 }
                 if (text.isEmpty()) {
                     // No usable content and no tool call: fail explicitly rather than
@@ -436,25 +474,116 @@ public final class ToolCallingAgentLoop {
         }
     }
 
+    /** Result of executing one native tool-call batch. */
+    private record NativeResult(int executed, boolean mutatingFailed) {
+    }
+
+    /**
+     * Executes a batch of provider-normalized tool calls in order, appends the assistant
+     * tool-call message and the corresponding tool results to the conversation, and
+     * returns the execution accounting. Unknown, blocked and failing tools are surfaced
+     * as tool results (never executed) so the model can recover; mutating failures are
+     * recorded so completion is never certified from a final message alone.
+     */
+    private NativeResult executeNativeToolCalls(List<ToolCallSpec> calls, String assistantText,
+            Workspace workspace, Session session, Map<String, Object> services,
+            List<ChatMessage> messages, SessionService effectiveSessionService,
+            java.util.Set<String> blockedTools, BooleanSupplier cancellationRequested) {
+        // One assistant message carrying the native tool calls (so providers that require
+        // the assistant tool_calls message round-trip get it), then one TOOL result per
+        // call, in order.
+        messages.add(ChatMessage.assistant(assistantText == null ? "" : assistantText, calls));
+        String sessionAssistant = assistantText != null && !assistantText.isBlank()
+                ? assistantText : "[tool calls: " + calls.stream().map(ToolCallSpec::name)
+                        .collect(java.util.stream.Collectors.joining(", ")) + "]";
+        effectiveSessionService.appendMessage(session.getId(), MessageRole.ASSISTANT,
+                sessionAssistant);
+        int executed = 0;
+        boolean mutatingFailed = false;
+        for (ToolCallSpec call : calls) {
+            String output;
+            if (blockedTools.contains(call.name())) {
+                String diagnostic = "Tool '" + call.name() + "' is blocked by the "
+                        + "approval policy. Call eclipse_propose_edit.";
+                output = "ERROR: " + diagnostic;
+            } else {
+                var tool = toolRegistry.find(call.name());
+                if (tool.isEmpty()) {
+                    output = "ERROR: Unknown tool '" + call.name() + "'. Available tools: "
+                            + toolRegistry.definitions().stream()
+                                    .map(eu.kalafatic.dcode.harness.tool.ToolDefinition::name)
+                                    .sorted().toList();
+                } else {
+                    Map<String, Object> arguments = toArguments(call.argumentsJson());
+                    try {
+                        ToolContext context = new ToolContext(session, workspace,
+                                java.nio.file.Path.of(workspace.rootPath()),
+                                (eu.kalafatic.dcode.repositories.service.RepositoryOperations)
+                                        services.get("repositoryOperations"),
+                                (eu.kalafatic.dcode.config.git.GitAccountManager)
+                                        services.get("gitAccounts"),
+                                cancellationRequested,
+                                message -> effectiveSessionService.appendMessage(
+                                        session.getId(), MessageRole.SYSTEM, message),
+                                null, (String) services.get("agentRunId"));
+                        var toolCall = toolEngine.execute(context, call.name(), arguments);
+                        executed++;
+                        output = toolCall.errorMessage() != null
+                                ? "ERROR: " + toolCall.errorMessage()
+                                : toolCall.resultJson() != null
+                                        ? extractOutput(toolCall.resultJson()) : "";
+                        if (toolCall.errorMessage() != null
+                                && !tool.get().definition().readOnly()) {
+                            mutatingFailed = true;
+                        }
+                    } catch (RuntimeException e) {
+                        if (!tool.get().definition().readOnly()) {
+                            mutatingFailed = true;
+                        }
+                        output = "ERROR: Tool '" + call.name() + "' failed: " + e.getMessage();
+                    }
+                }
+            }
+            messages.add(ChatMessage.tool(call.id(), output));
+            effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
+                    call.name() + ": " + output);
+        }
+        return new NativeResult(executed, mutatingFailed);
+    }
+
+    /** Parses a JSON-arguments string into an argument map (never null). */
+    private Map<String, Object> toArguments(String argumentsJson) {
+        try {
+            JsonNode node = mapper.readTree(argumentsJson == null || argumentsJson.isBlank()
+                    ? "{}" : argumentsJson);
+            return toArguments(node);
+        } catch (Exception e) {
+            return new LinkedHashMap<>();
+        }
+    }
+
     /**
      * Streams one completion through a runtime with token-level progress events
      * ({@code MESSAGE_PARTIAL}), blocking until the terminal callback or cancellation.
      * Partial tokens are batched (>= 256 chars or >= 100 ms) to keep the event stream
      * useful without flooding it.
      */
-    private String streamCompletion(RuntimeRegistry runtimes, String providerId,
-                                    String modelId, List<ChatMessage> messages,
-                                    String sessionId, Map<String, Object> services,
-                                    BooleanSupplier cancellationRequested) {
+    private ChatResponse streamCompletion(RuntimeRegistry runtimes, String providerId,
+                                          String modelId, List<ChatMessage> messages,
+                                          List<ToolSchema> tools, String sessionId,
+                                          Map<String, Object> services,
+                                          BooleanSupplier cancellationRequested) {
         StringBuilder buffer = new StringBuilder();
         StringBuilder delta = new StringBuilder();
         long[] lastFlush = {System.currentTimeMillis()};
         final boolean[] terminated = {false};
         final ProviderException[] failure = {null};
+        final ChatResponse[] result = {null};
         EventBus eventBus = (EventBus) services.get("eventBus");
         java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         StreamHandle[] handle = {StreamHandle.noop()};
-        handle[0] = runtimes.stream(providerId, new ChatRequest(modelId, messages, 0.2, 4096),
+        handle[0] = runtimes.stream(providerId, new ChatRequest(modelId, messages, 0.2, 4096,
+                        tools),
                 new StreamListener() {
                     @Override
                     public void onToken(String token) {
@@ -478,7 +607,8 @@ public final class ToolCallingAgentLoop {
                     }
 
                     @Override
-                    public void onComplete(StreamResult result) {
+                    public void onComplete(StreamResult streamResult) {
+                        result[0] = streamResult.response();
                         terminated[0] = true;
                         latch.countDown();
                     }
@@ -517,7 +647,15 @@ public final class ToolCallingAgentLoop {
         if (failure[0] != null) {
             throw failure[0];
         }
-        return buffer.toString().strip();
+        if (result[0] != null) {
+            // The adapter already aggregated the full response (content + native tool
+            // calls). Text protocol content is in the token buffer; native tool calls
+            // are in the response. Merge when the adapter only reported tool calls.
+            if (result[0].hasToolCalls()) {
+                return result[0];
+            }
+        }
+        return new ChatResponse(buffer.toString(), null, 0, 0);
     }
 
     private static void publishPartial(EventBus eventBus, String sessionId, String delta) {
@@ -540,14 +678,20 @@ public final class ToolCallingAgentLoop {
      */
     public ActionParse classifyAction(String text) {
         String trimmed = text == null ? "" : text.strip();
-        // DeepSeek (and DeepSeek-routed) models emit tool calls in their native DSML
-        // markup rather than the plain JSON the harness instructs. Normalize DSML to
-        // the same {"tool": ..., "arguments": {...}} shape before JSON parsing.
-        if (trimmed.contains("<｜DSML｜")) {
-            JsonNode dsml = parseDsml(trimmed);
-            if (dsml != null) {
-                return classifyNode(dsml, false);
+        // Provider-independent DSML-style tool-call markup (fullwidth <｜DSML｜>, bare
+        // <invoke>, and <response><tool_calls><invoke> wrappers). Normalize every dialect
+        // to the same {"tool": ..., "arguments": {...}} action shape.
+        List<ToolCallSpec> dsmlCalls = ToolCallParser.parse(trimmed);
+        if (!dsmlCalls.isEmpty()) {
+            if (dsmlCalls.size() == 1) {
+                return new ActionParse(ActionKind.TOOL,
+                        toActionNode(dsmlCalls.get(0)), "", false);
             }
+            List<JsonNode> actions = new ArrayList<>();
+            for (ToolCallSpec call : dsmlCalls) {
+                actions.add(toActionNode(call));
+            }
+            return ActionParse.multi(actions);
         }
         if (actionKeyCount(trimmed) > 1) {
             // Real models frequently emit several tool calls in one message. Execute
@@ -702,8 +846,28 @@ public final class ToolCallingAgentLoop {
             return false;
         }
         String trimmed = text.strip();
-        return trimmed.startsWith("{") || trimmed.contains("\"tool\"")
-                || trimmed.contains("\"final\"");
+        if (trimmed.startsWith("{") || trimmed.contains("\"tool\"")
+                || trimmed.contains("\"final\"")) {
+            return true;
+        }
+        // Tool-shaped markup that the DSML parser could not normalize (W9): an invoke
+        // element whose arguments are malformed, unclosed, or otherwise unparseable must
+        // still be treated as a tool attempt, never as a plain final answer.
+        return ToolCallParser.toolShaped(trimmed);
+    }
+
+    /** Converts a normalized tool call into the internal JSON action shape. */
+    private com.fasterxml.jackson.databind.node.ObjectNode toActionNode(ToolCallSpec call) {
+        com.fasterxml.jackson.databind.node.ObjectNode node = mapper.createObjectNode();
+        node.put("tool", call.name());
+        try {
+            JsonNode arguments = mapper.readTree(call.argumentsJson());
+            node.set("arguments", arguments != null && arguments.isObject()
+                    ? arguments : mapper.createObjectNode());
+        } catch (Exception e) {
+            node.set("arguments", mapper.createObjectNode());
+        }
+        return node;
     }
 
     private static String jsonCandidate(String trimmed) {
@@ -773,82 +937,6 @@ public final class ToolCallingAgentLoop {
         }
         String compact = text.replace('\n', ' ').strip();
         return compact.length() <= 400 ? compact : compact.substring(0, 400) + "…";
-    }
-
-    /**
-     * Parses DeepSeek DSML function-call markup
-     * ({@code <｜DSML｜ invoke name="tool">…<parameter name="arguments">JSON</parameter>})
-     * into the harness action shape. Returns {@code null} when the text is not a
-     * DSML tool invocation (e.g. a DSML thinking block or final answer).
-     */
-    private JsonNode parseDsml(String text) {
-        String invokeMarker = "<｜DSML｜ invoke name=\"";
-        int invokeStart = text.indexOf(invokeMarker);
-        if (invokeStart < 0) {
-            return null;
-        }
-        int nameStart = invokeStart + invokeMarker.length();
-        int nameEnd = text.indexOf('"', nameStart);
-        if (nameEnd < 0) {
-            return null;
-        }
-        String toolName = text.substring(nameStart, nameEnd).trim();
-        if (toolName.isBlank()) {
-            return null;
-        }
-        JsonNode arguments = parseDsmlArguments(text);
-        com.fasterxml.jackson.databind.node.ObjectNode node = mapper.createObjectNode();
-        node.put("tool", toolName);
-        node.set("arguments", arguments);
-        return node;
-    }
-
-    /** Extracts the DSML {@code arguments} parameter (a JSON object) or individual params. */
-    private JsonNode parseDsmlArguments(String text) {
-        String marker = "<｜DSML｜ parameter name=\"arguments\"";
-        int paramStart = text.indexOf(marker);
-        if (paramStart >= 0) {
-            int valueStart = text.indexOf('>', paramStart);
-            if (valueStart >= 0) {
-                int valueEnd = text.indexOf("</｜DSML｜ parameter>", valueStart);
-                if (valueEnd < 0) {
-                    valueEnd = text.length();
-                }
-                String argJson = text.substring(valueStart + 1, valueEnd).trim();
-                try {
-                    JsonNode node = mapper.readTree(argJson);
-                    if (node != null && node.isObject()) {
-                        return node;
-                    }
-                } catch (Exception ignored) {
-                    // fall through to individual parameters
-                }
-            }
-        }
-        // Individual <parameter name="x" string="...">value</parameter> entries.
-        com.fasterxml.jackson.databind.node.ObjectNode params = mapper.createObjectNode();
-        int from = 0;
-        String paramMarker = "<｜DSML｜ parameter name=\"";
-        while ((from = text.indexOf(paramMarker, from)) >= 0) {
-            int nameStart = from + paramMarker.length();
-            int nameEnd = text.indexOf('"', nameStart);
-            if (nameEnd < 0) {
-                break;
-            }
-            String name = text.substring(nameStart, nameEnd);
-            int valueStart = text.indexOf('>', nameEnd);
-            if (valueStart < 0) {
-                break;
-            }
-            int valueEnd = text.indexOf("</｜DSML｜ parameter>", valueStart);
-            if (valueEnd < 0) {
-                break;
-            }
-            String value = text.substring(valueStart + 1, valueEnd).trim();
-            params.put(name, value);
-            from = valueEnd + 1;
-        }
-        return params;
     }
 
     private Map<String, Object> toArguments(JsonNode node) {

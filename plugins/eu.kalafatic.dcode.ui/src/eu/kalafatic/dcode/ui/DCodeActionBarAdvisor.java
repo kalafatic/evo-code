@@ -60,7 +60,7 @@ public final class DCodeActionBarAdvisor extends ActionBarAdvisor {
                 org.eclipse.jface.dialogs.MessageDialog.openInformation(window.getShell(),
                         "EVO-Code",
                         "EVO-Code — Darwin Code\nNative AI coding harness\n"
-                                + "Version 2.6.11");
+                                + "Version 2.6.12");
             }
         };
     }

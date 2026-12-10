@@ -39,19 +39,19 @@ class BackendProbeTest {
     @Test
     void readyDCodeBackendIsReportedAsReady() throws Exception {
         mock.on("GET", "/api/v1/health", exchange -> mock.respond(exchange, 200,
-                "{\"application\":\"DCODE\",\"version\":\"2.6.11\",\"ready\":true,"
+                "{\"application\":\"DCODE\",\"version\":\"2.6.12\",\"ready\":true,"
                         + "\"status\":\"UP\",\"stages\":{\"SERVER\":\"STARTED\"}}"));
         var result = probe.probe(mock.baseUrl()).get(10, TimeUnit.SECONDS);
         assertEquals(ConnectionState.READY, result.state());
         assertTrue(result.isDCode());
         assertEquals("DCODE", result.identity().application());
-        assertEquals("2.6.11", result.identity().version());
+        assertEquals("2.6.12", result.identity().version());
     }
 
     @Test
     void startingBackendIsReportedAsInitializing() throws Exception {
         mock.on("GET", "/api/v1/health", exchange -> mock.respond(exchange, 200,
-                "{\"application\":\"DCODE\",\"version\":\"2.6.11\",\"ready\":false,"
+                "{\"application\":\"DCODE\",\"version\":\"2.6.12\",\"ready\":false,"
                         + "\"status\":\"UP\"}"));
         var result = probe.probe(mock.baseUrl()).get(10, TimeUnit.SECONDS);
         assertEquals(ConnectionState.INITIALIZING, result.state());
@@ -61,7 +61,7 @@ class BackendProbeTest {
     @Test
     void degradedBackendIsReportedAsDegraded() throws Exception {
         mock.on("GET", "/api/v1/health", exchange -> mock.respond(exchange, 200,
-                "{\"application\":\"DCODE\",\"version\":\"2.6.11\",\"ready\":false,"
+                "{\"application\":\"DCODE\",\"version\":\"2.6.12\",\"ready\":false,"
                         + "\"status\":\"DEGRADED\"}"));
         var result = probe.probe(mock.baseUrl()).get(10, TimeUnit.SECONDS);
         assertEquals(ConnectionState.DEGRADED, result.state());

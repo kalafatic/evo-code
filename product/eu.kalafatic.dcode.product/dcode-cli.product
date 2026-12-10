@@ -3,7 +3,7 @@
 <product name="EVO-Code CLI" uid="eu.kalafatic.dcode.cli.client"
          id="eu.kalafatic.dcode.cli.client"
          application="eu.kalafatic.dcode.cli.application"
-         version="2.6.11.qualifier" useFeatures="true"
+         version="2.6.12.qualifier" useFeatures="true"
          includeLaunchers="true">
 
    <aboutInfo>

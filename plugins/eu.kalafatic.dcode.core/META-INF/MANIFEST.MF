@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: DCode Core
 Bundle-SymbolicName: eu.kalafatic.dcode.core;singleton:=true
-Bundle-Version: 2.6.11.qualifier
+Bundle-Version: 2.6.12.qualifier
 Bundle-RequiredExecutionEnvironment: JavaSE-25
 Bundle-Vendor: Kalafatic
 Bundle-ActivationPolicy: lazy

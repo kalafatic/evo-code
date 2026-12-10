@@ -2650,7 +2650,7 @@ public final class DCodeApi {
     private String health() {
         ObjectNode node = mapper.createObjectNode();
         node.put("application", "DCODE");
-        node.put("version", "2.6.11");
+        node.put("version", "2.6.12");
         // Must match web/js/api.js DCODE_FRONTEND_BUILD (FrontendDeliveryTest).
         node.put("frontendVersion", FRONTEND_VERSION);
         // Diagnostic only — never selects a serving path or implementation.
