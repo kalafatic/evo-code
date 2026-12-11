@@ -73,10 +73,14 @@ public final class MockHttpServer implements AutoCloseable {
         return List.copyOf(requests);
     }
 
+    /** Attribute key under which handlers can read the request body. */
+    public static final String BODY_ATTRIBUTE = "mock.request.body";
+
     private void dispatch(HttpExchange exchange) throws IOException {
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         Map<String, String> headers = new HashMap<>();
         exchange.getRequestHeaders().forEach((k, v) -> headers.put(k, v.isEmpty() ? "" : v.get(0)));
+        exchange.setAttribute(BODY_ATTRIBUTE, body);
         requests.add(new Request(exchange.getRequestMethod(), exchange.getRequestURI().getPath(),
                 body, headers));
         String routeKey = exchange.getRequestMethod() + " "

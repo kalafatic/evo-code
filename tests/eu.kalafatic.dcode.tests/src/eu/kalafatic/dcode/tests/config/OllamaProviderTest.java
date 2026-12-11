@@ -145,4 +145,47 @@ class OllamaProviderTest {
         assertNotNull(error.get(), "empty stream must be reported as an error");
         assertTrue(error.get().contains("no content"), error.get());
     }
+
+    @Test
+    void emptyStreamSurfacesRealModelLoadError() throws Exception {
+        // Streaming returns HTTP 200 with an empty body (a runtime shim that hides load
+        // failures), while the blocking probe returns the real error. The adapter must
+        // surface "failed to load" rather than a vague "no content".
+        mock.on("POST", "/api/chat", exchange -> {
+            String requestBody = (String) exchange.getAttribute(
+                    MockHttpServer.BODY_ATTRIBUTE);
+            boolean streaming = requestBody != null && requestBody.contains("\"stream\":true");
+            if (streaming) {
+                mock.respond(exchange, 200, "");
+            } else {
+                mock.respond(exchange, 500,
+                        "{\"error\":\"Model deepseek-coder:6.7b failed to load\"}");
+            }
+        });
+        AtomicReference<ProviderException> failure = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        provider.stream(new ChatRequest("deepseek-coder:6.7b",
+                List.of(ChatMessage.user("hi")), 0, 0), new StreamListener() {
+                    @Override
+                    public void onToken(String token) {
+                    }
+
+                    @Override
+                    public void onComplete(StreamResult result) {
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(ProviderException exception) {
+                        failure.set(exception);
+                        latch.countDown();
+                    }
+                });
+        assertTrue(latch.await(10, TimeUnit.SECONDS), "stream must terminate");
+        assertNotNull(failure.get(), "load failure must be reported as an error");
+        assertTrue(failure.get().getMessage().toLowerCase().contains("failed to load"),
+                failure.get().getMessage());
+        assertEquals(ProviderException.Category.INVALID_MODEL, failure.get().category(),
+                "a model that cannot be loaded must be classified as INVALID_MODEL");
+    }
 }

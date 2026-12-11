@@ -421,6 +421,12 @@ public final class HttpLlmSupport {
         if (lowered.contains("context length") || lowered.contains("maximum context")
                 || lowered.contains("context_length")) {
             category = ProviderException.Category.CONTEXT_LENGTH_EXCEEDED;
+        } else if (lowered.contains("failed to load") || lowered.contains("not installed")
+                || lowered.contains("model not found") || lowered.contains("no such model")
+                || lowered.contains("unknown model") || lowered.contains("not loadable")) {
+            // A model that is missing or cannot be instantiated is a property of the
+            // requested model, not a transient outage: retrying cannot help.
+            category = ProviderException.Category.INVALID_MODEL;
         }
         return new ProviderException("Provider returned HTTP " + status
                 + (snippet.isBlank() ? "" : ": " + snippet), category);

@@ -9,6 +9,7 @@
     <persistedState key="aggregateWorkingSetId"/>
     <persistedState key="show_in_time" value="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?>&#xA;&lt;show_in_time/>"/>
     <tags>topLevel</tags>
+    <tags>shellMaximized</tags>
     <children xsi:type="basic:PartSashContainer" xmi:id="_oRtb8OzVEfGimowno_U5KA" selectedElement="_oRtb8ezVEfGimowno_U5KA" horizontal="true">
       <children xsi:type="advanced:PerspectiveStack" xmi:id="_oRtb8ezVEfGimowno_U5KA" elementId="org.eclipse.ui.ide.perspectivestack" containerData="7500" selectedElement="_oSpQEOzVEfGimowno_U5KA">
         <children xsi:type="advanced:Perspective" xmi:id="_oSpQEOzVEfGimowno_U5KA" elementId="eu.kalafatic.dcode.ui.perspective" selectedElement="_oSpQEezVEfGimowno_U5KA" label="EVO-Code" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/default_persp.svg">
@@ -73,7 +74,6 @@
       <children xsi:type="basic:PartStack" xmi:id="_oSllsezVEfGimowno_U5KA" elementId="org.eclipse.e4.primaryDataStack">
         <tags>EditorStack</tags>
         <tags>org.eclipse.e4.primaryDataStack</tags>
-        <tags>noFocus</tags>
       </children>
     </sharedElements>
     <sharedElements xsi:type="basic:Part" xmi:id="_oSmz0OzVEfGimowno_U5KA" elementId="eu.kalafatic.dcode.ui.views.workspace" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView" label="Workspace Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" closeable="true">

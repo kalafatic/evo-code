@@ -289,6 +289,16 @@ public final class OllamaProvider implements RuntimeAdapter {
                     @Override
                     public void onFinished() {
                         if (content.length() == 0 && finishReason == null) {
+                            // An empty 200 stream hides the real cause (some runtime shims,
+                            // e.g. ENR's Ollama-compatible surface, return HTTP 200 with no
+                            // body when a model fails to load). Probe the blocking endpoint
+                            // once to surface the provider's actual error instead of a vague
+                            // "no content" message.
+                            ProviderException diagnostic = diagnoseEmptyStream(request);
+                            if (diagnostic != null) {
+                                listener.onError(diagnostic);
+                                return;
+                            }
                             listener.onError(new ProviderException("Runtime '"
                                     + displayName + "' returned no content for model '"
                                     + request.model() + "'. The model may not be loadable "
@@ -313,6 +323,35 @@ public final class OllamaProvider implements RuntimeAdapter {
                         listener.onError(error);
                     }
                 });
+    }
+
+    /**
+     * Probes the blocking {@code /api/chat} endpoint after an empty streaming response so
+     * the real provider error (e.g. "model failed to load") can be reported instead of a
+     * generic "no content" message. Returns {@code null} when the blocking call succeeds
+     * (the model genuinely produced an empty answer) or fails without a usable message.
+     */
+    private ProviderException diagnoseEmptyStream(ChatRequest request) {
+        try {
+            complete(request);
+            return null;
+        } catch (ProviderException e) {
+            String message = e.getMessage() == null ? "" : e.getMessage().trim();
+            if (message.isEmpty()) {
+                return null;
+            }
+            ProviderException.Category category = e.category();
+            if (category == ProviderException.Category.PROVIDER_UNAVAILABLE) {
+                // The blocking probe already classified a 5xx; a model-load failure is
+                // non-retryable, so reclassify when the message indicates one.
+                String lowered = message.toLowerCase();
+                if (lowered.contains("failed to load") || lowered.contains("not installed")
+                        || lowered.contains("not found") || lowered.contains("loadable")) {
+                    category = ProviderException.Category.INVALID_MODEL;
+                }
+            }
+            return new ProviderException(message, category);
+        }
     }
 
     @Override

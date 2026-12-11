@@ -623,10 +623,29 @@ window.DCodeApp = (function () {
             const saved = readSavedSelection();
             const savedRuntime = saved && saved.runtimeId
                 ? state.runtimes.find((r) => r.id === saved.runtimeId && r.enabled) : null;
-            const def = savedRuntime || state.runtimes.find((r) => r.default)
+            const serverDefault = state.runtimes.find((r) => r.default)
                 || state.runtimes[0];
+            // Never start in a known-broken state: if the persisted selection points at
+            // a model that already failed (or a runtime that is unreachable), fall back
+            // to the configured default runtime + model and let the selection self-heal.
+            const savedModelFailed = !!(saved && saved.modelId && savedRuntime
+                && modelHealth(saved.runtimeId, saved.modelId));
+            const savedRuntimeUnreachable = !!(savedRuntime && savedRuntime.status
+                && savedRuntime.status.reachable === false);
+            const useSaved = savedRuntime && !savedModelFailed && !savedRuntimeUnreachable;
+            const def = useSaved ? savedRuntime : serverDefault;
             rtSel.value = def.id;
-            loadTopModels(def.id, true, saved ? saved.modelId : null);
+            if (useSaved) {
+                loadTopModels(def.id, true, saved ? saved.modelId : null);
+            } else {
+                if (savedRuntime && (savedModelFailed || savedRuntimeUnreachable)) {
+                    logConsole('warning', 'Previous selection '
+                        + saved.runtimeId + '/' + saved.modelId
+                        + ' is unusable; switching to the configured default '
+                        + def.id + '.');
+                }
+                loadTopModels(def.id, true, def.defaultModel || null);
+            }
         }).catch(() => {});
     }
 
