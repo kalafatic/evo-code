@@ -1,106 +1,262 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-density="standard">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EVO-Code — Darwin Code</title>
+    <!-- Minimal inline safety fallback for constrained embedded browsers (SWT
+         WebKit): only base legibility. All design/composition comes from the
+         canonical stylesheet below. -->
+    <style>
+        html, body { margin: 0; height: 100%; background: #f4f6f9; color: #1b2434;
+            font-family: "Inter", "Segoe UI", "DejaVu Sans", system-ui, sans-serif; }
+        [data-theme="dark"] { background: #12161f; color: #e7ebf3; }
+        [hidden] { display: none !important; }
+    </style>
+    <link rel="stylesheet" href="evo-ui/css/evo.css">
     <link rel="stylesheet" href="shared/shell.css">
     <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <header id="topbar">
-    <div class="brand">
-        <span class="brand-mark">◈</span>
-        <span class="brand-name">EVO-Code</span>
-        <span class="brand-sub">Darwin Code</span>
-    </div>
-    <div class="topbar-center">
-        <label class="top-field" title="Active workspace (working repositories)">
-            <span class="top-field-label">workspace</span>
-            <select id="top-workspace" class="top-select"></select>
-            <span class="top-actions">
-                <button id="btn-workspace-new" class="btn btn-small" title="Create a new workspace">＋</button>
-                <button id="btn-workspace-open" class="btn btn-small" title="Open a folder as a workspace">📂</button>
+    <div class="topbar-row topbar-row-1">
+        <div class="brand" title="EVO-Code — Darwin Code workbench">
+            <span class="brand-mark brand-mark-logo" aria-hidden="true">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7l8-4 8 4-8 4-8-4z"></path>
+                    <path d="M4 12l8 4 8-4"></path>
+                    <path d="M4 17l8 4 8-4"></path>
+                </svg>
             </span>
-        </label>
-        <label class="top-field" title="Inference runtime">
-            <span class="top-field-label">runtime</span>
-            <select id="top-runtime" class="top-select"></select>
-        </label>
-        <label class="top-field" title="Model">
-            <span class="top-field-label">model</span>
-            <select id="top-model" class="top-select"></select>
-        </label>
-        <span id="top-runtime-status" class="top-status" title="Selected runtime reachability">—</span>
-    </div>
-    <div class="topbar-right">
-        <span id="frontend-build" class="build-badge" title="Frontend revision">web-20261209-r1</span>
-        <span id="connection-status" class="conn conn-disconnected" title="Server connection">● offline</span>
-        <nav class="page-nav" aria-label="EVO-Code pages">
-            <a class="btn btn-small active" href="index.html" data-dcode-page="inference" title="Inference workspace">Inference</a>
-            <a id="btn-settings" class="btn btn-small" href="settings.html" data-dcode-page="settings" title="Providers, models, runtimes, projects">Settings</a>
-            <a class="btn btn-small" href="controlroom.html" data-dcode-page="controlroom" title="Control Room observability">Control Room</a>
+            <span class="brand-name">EVO-Code</span>
+            <span class="brand-sub">Darwin Code</span>
+            <span id="env-badge" class="env-badge" title="Environment">LOCAL</span>
+        </div>
+        <nav class="topbar-nav app-nav page-nav" aria-label="EVO-Code pages">
+            <a class="active" href="index.html" data-dcode-page="inference" title="Inference workbench">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
+                Inference
+            </a>
+            <a id="btn-settings" href="settings.html" data-dcode-page="settings" title="Providers, models, runtimes, projects">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-5l-.4 2.6a7 7 0 0 0-1.7 1l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 1.7 1l.4 2.6h5l.4-2.6a7 7 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5a7 7 0 0 0 .1-1z"></path></svg>
+                Settings
+            </a>
+            <a href="controlroom.html" data-dcode-page="controlroom" title="Control Room observability">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2 6 4-14 2 8h6"></path></svg>
+                Control Room
+            </a>
         </nav>
-        <button id="btn-chat" class="btn btn-chat" title="Open the chat / inference view (Ctrl+Enter)">💬 Chat</button>
-        <button id="btn-conn" class="btn btn-small" title="Connection state and diagnostics">connection</button>
-        <button id="btn-auth" class="btn btn-small" title="Set server token">auth</button>
-        <button id="btn-theme" class="btn btn-small" title="Toggle light/dark theme (UPM design standard)">theme</button>
-        <a id="btn-help" class="btn btn-small" href="help.html" target="_blank" rel="noopener" title="Help and documentation">help</a>
+        <div class="topbar-right">
+            <span id="connection-status" class="conn conn-disconnected status-pill err" title="Server connection"><span class="dot"></span>offline</span>
+            <button id="btn-notifications" class="btn-icon" title="Notifications and events" aria-label="Notifications and events">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21a2 2 0 0 0 4 0"></path></svg>
+            </button>
+            <button id="btn-chat" class="btn btn-primary btn-chat" title="Open the chat / inference view (Ctrl+Enter)">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
+                Chat
+            </button>
+            <button id="btn-conn" class="btn-icon" title="Connection state and diagnostics" aria-label="Connection state and diagnostics">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0z"></path><path d="M12 16v5"></path></svg>
+            </button>
+            <button id="btn-auth" class="btn btn-small" title="Set server token">Auth</button>
+            <button id="btn-density" class="btn-icon" title="Change UI density: standard" aria-label="Change UI density">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+            </button>
+            <button id="btn-theme" class="btn-icon" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+            </button>
+            <a id="btn-help" class="btn-icon" href="help.html" target="_blank" rel="noopener" title="Help and documentation" aria-label="Help and documentation">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.6-1.5 1-1.5 2"></path><path d="M12 17h.01"></path></svg>
+            </a>
+            <span id="frontend-build" class="build-badge" title="Frontend revision">web-20261215-r1</span>
+        </div>
+    </div>
+    <div class="topbar-row topbar-row-2">
+        <div class="topbar-center">
+            <label class="top-field" title="Active workspace (working repositories)">
+                <span class="top-field-label">Workspace</span>
+                <select id="top-workspace" class="top-select"></select>
+                <span class="top-actions">
+                    <button id="btn-workspace-new" class="btn-icon" title="Create a new workspace" aria-label="Create a new workspace">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                    </button>
+                    <button id="btn-workspace-open" class="btn-icon" title="Open a folder as a workspace" aria-label="Open a folder as a workspace">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+                    </button>
+                </span>
+            </label>
+            <label class="top-field" title="Repository in the active workspace">
+                <span class="top-field-label">Repository</span>
+                <select id="top-repository" class="top-select"></select>
+            </label>
+            <label class="top-field" title="Inference runtime">
+                <span class="top-field-label">Runtime</span>
+                <select id="top-runtime" class="top-select"></select>
+            </label>
+            <label class="top-field" title="Model">
+                <span class="top-field-label">Model</span>
+                <select id="top-model" class="top-select"></select>
+            </label>
+            <span id="top-runtime-status" class="top-status" title="Selected runtime reachability and inference readiness">inference: —</span>
+            <span class="top-meta" title="Active session">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"></path></svg>
+                <span class="top-field-label">Session</span>
+                <span id="top-session" class="top-meta-value">no session</span>
+            </span>
+        </div>
     </div>
 </header>
 
 <div id="main">
-    <aside id="left-panel">
+    <aside id="left-panel" aria-label="Navigator">
+        <div class="panel-header">
+            <div class="panel-title">Navigator</div>
+            <div class="panel-header-actions">
+                <button id="btn-left-collapse" class="btn-icon" title="Collapse navigator (Ctrl+B)" aria-label="Collapse navigator">
+                    <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+                </button>
+            </div>
+        </div>
+        <div class="nav-search-wrap">
+            <input id="left-search" type="search" placeholder="Filter views…" aria-label="Filter navigation views" autocomplete="off">
+        </div>
         <nav id="left-nav">
-            <div class="nav-group-label">Assistant</div>
-            <div class="nav-group">
-                <button class="nav-btn nav-btn-chat" id="nav-chat" title="Ask the model (opens a chat tab)">💬 Chat</button>
-            </div>
-            <div class="nav-group-label">Workspace</div>
-            <div class="nav-group">
-                <button class="nav-btn active" data-view="workspace">Workspace</button>
-                <button class="nav-btn" data-view="sessions">Sessions</button>
-            </div>
-            <div class="nav-group-label">Manage</div>
-            <div class="nav-group">
-                <button class="nav-btn" data-view="runtimes">Runtimes</button>
-                <button class="nav-btn" data-view="monitor">LLM Monitor</button>
-                <button class="nav-btn" data-view="models">Models</button>
-                <button class="nav-btn" data-view="modelmanager">Model Manager</button>
-                <button class="nav-btn" data-view="tools">Java Tools</button>
-                <button class="nav-btn" data-view="activity">Activity</button>
-            </div>
+            <details class="nav-section" open>
+                <summary>Assistant</summary>
+                <div class="nav-group">
+                    <button class="nav-btn nav-btn-chat" id="nav-chat" title="Ask the model (opens a chat tab)">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
+                        <span>Chat</span>
+                    </button>
+                </div>
+            </details>
+            <details class="nav-section" open>
+                <summary>Workspace</summary>
+                <div class="nav-group">
+                    <button class="nav-btn active" data-view="workspace" title="Workspace explorer">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+                        <span>Workspace</span>
+                    </button>
+                    <button class="nav-btn" data-view="sessions" title="Sessions">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                        <span>Sessions</span>
+                    </button>
+                </div>
+            </details>
+            <details class="nav-section" open>
+                <summary>Models &amp; Runtimes</summary>
+                <div class="nav-group">
+                    <button class="nav-btn" data-view="runtimes" title="Runtimes and providers">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect><path d="M9 9h6v6H9z"></path><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path></svg>
+                        <span>Runtimes</span>
+                    </button>
+                    <button class="nav-btn" data-view="monitor" title="LLM Monitor">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2 6 4-14 2 8h6"></path></svg>
+                        <span>LLM Monitor</span>
+                    </button>
+                    <button class="nav-btn" data-view="models" title="Model catalog">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg>
+                        <span>Models</span>
+                    </button>
+                    <button class="nav-btn" data-view="modelmanager" title="Model Manager">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+                        <span>Model Manager</span>
+                    </button>
+                </div>
+            </details>
+            <details class="nav-section" open>
+                <summary>Development</summary>
+                <div class="nav-group">
+                    <button class="nav-btn" data-view="tools" title="Java Tools">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"></path></svg>
+                        <span>Java Tools</span>
+                    </button>
+                    <button class="nav-btn" data-view="activity" title="Tool activity">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M8 14l3-5 3 3 4-7 2 3"></path></svg>
+                        <span>Activity</span>
+                    </button>
+                </div>
+            </details>
         </nav>
         <div id="left-content"></div>
     </aside>
 
-    <section id="work-area">
-        <div id="tabs-bar"></div>
+    <section id="work-area" aria-label="Workbench">
+        <div id="tabs-bar" role="tablist"></div>
         <div id="tab-content">
             <div id="placeholder" class="placeholder">
                 <div class="placeholder-title">EVO-Code</div>
                 <div class="placeholder-text">
                     Ask the model anything, or open a workspace to run coding tasks.<br>
-                    <button id="placeholder-chat" class="btn btn-chat" style="margin-top:14px">💬 Start chatting</button>
+                    <button id="placeholder-chat" class="btn btn-primary btn-chat">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
+                        Start chatting
+                    </button>
                 </div>
             </div>
         </div>
     </section>
 
-    <aside id="right-panel">
-        <div class="panel-title">Context</div>
-        <div id="right-content" class="panel-scroll">
-            <div class="empty-note">Select an item for details.</div>
+    <aside id="right-panel" aria-label="Context inspector">
+        <div class="panel-header">
+            <div class="panel-title">Inspector</div>
+            <div class="panel-header-actions">
+                <button id="btn-right-collapse" class="btn-icon" title="Hide inspector (Ctrl+Shift+B)" aria-label="Hide inspector">
+                    <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+                </button>
+            </div>
+        </div>
+        <div class="inspector-tabs" role="tablist" aria-label="Inspector sections">
+            <button class="inspector-tab active" data-rtab="context" role="tab" aria-selected="true">Context</button>
+            <button class="inspector-tab" data-rtab="session" role="tab" aria-selected="false">Session</button>
+            <button class="inspector-tab" data-rtab="diagnostics" role="tab" aria-selected="false">Diagnostics</button>
+        </div>
+        <div id="inspector-context" class="inspector-pane active" role="tabpanel">
+            <div id="right-content" class="panel-scroll">
+                <div class="empty-note">Select an item for details.</div>
+            </div>
+        </div>
+        <div id="inspector-session" class="inspector-pane" role="tabpanel">
+            <div class="panel-scroll">
+                <div class="empty-note">No active session.</div>
+            </div>
+        </div>
+        <div id="inspector-diagnostics" class="inspector-pane" role="tabpanel">
+            <div class="panel-scroll">
+                <div class="empty-note">Diagnostics appear after connecting to the server.</div>
+            </div>
         </div>
     </aside>
 </div>
 
 <footer id="bottom-panel">
     <div class="bottom-tabs">
-        <button class="bottom-tab active" data-panel="console">Console</button>
-        <button class="bottom-tab" data-panel="events">Events</button>
-        <button class="bottom-tab" data-panel="problems">Problems</button>
+        <button class="bottom-tab active" data-panel="console">
+            <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-5-6-5"></path><path d="M12 19h8"></path></svg>
+            Console
+        </button>
+        <button class="bottom-tab" data-panel="events">
+            <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2 6 4-14 2 8h6"></path></svg>
+            Events
+        </button>
+        <button class="bottom-tab" data-panel="problems">
+            <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z"></path><path d="M12 9v5M12 17h.01"></path></svg>
+            Problems
+        </button>
         <span class="spacer"></span>
+        <div class="bottom-dock-actions">
+            <button id="btn-bottom-minimize" class="btn-icon" title="Minimize panel (Ctrl+J)" aria-label="Minimize bottom panel">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
+            </button>
+            <button id="btn-bottom-maximize" class="btn-icon" title="Maximize / restore panel" aria-label="Maximize bottom panel">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"></path></svg>
+            </button>
+            <button id="btn-bottom-close" class="btn-icon" title="Hide panel" aria-label="Hide bottom panel">
+                <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+            </button>
+        </div>
+    </div>
+    <div class="bottom-toolbar">
         <div id="console-controls" class="console-controls"></div>
     </div>
     <div id="bottom-content" class="bottom-content">
@@ -116,7 +272,21 @@
     <span id="sb-connection" class="sb-item">offline</span>
     <span id="sb-session" class="sb-item">no session</span>
     <span class="spacer"></span>
-    <span id="sb-build" class="sb-item">web-20261209-r1</span>
+    <span class="statusbar-actions">
+        <button id="btn-toggle-left" class="btn-icon" title="Toggle navigator (Ctrl+B)" aria-label="Toggle navigator">
+            <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg>
+        </button>
+        <button id="btn-toggle-bottom" class="btn-icon" title="Toggle bottom panel (Ctrl+J)" aria-label="Toggle bottom panel">
+            <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 15h18"></path></svg>
+        </button>
+        <button id="btn-toggle-right" class="btn-icon" title="Toggle inspector (Ctrl+Shift+B)" aria-label="Toggle inspector">
+            <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M15 4v16"></path></svg>
+        </button>
+        <button id="btn-restore-layout" class="btn-icon" title="Restore default layout" aria-label="Restore default layout">
+            <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+        </button>
+    </span>
+    <span id="sb-build" class="sb-item">web-20261215-r1</span>
 </footer>
 
 <div id="modal-root"></div>

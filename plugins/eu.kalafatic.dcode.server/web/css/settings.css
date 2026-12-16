@@ -1,6 +1,6 @@
 /* DCode Settings page components.
-   Shares the UPM design tokens and themes defined in css/app.css
-   (light default, [data-theme="dark"] overrides). */
+   Shares the canonical EVO design tokens and themes defined in
+   evo-ui/css/evo.css (light default, [data-theme="dark"] overrides). */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
 body {
@@ -90,7 +90,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.small { padding: 2px 8px; font-size: 11px; }
 button:disabled { opacity: .45; cursor: not-allowed; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 7px; }
-.row label { color: var(--muted); min-width: 64px; font-size: 11.5px; }
+.row label { color: var(--muted); min-width: 64px; font-size: 11.5px; margin: 0; }
 .row select {
     flex: 1; min-width: 130px; background: var(--panel2); color: var(--text);
     border: 1px solid var(--border-strong); border-radius: 4px; padding: 3px 7px; font: inherit;
@@ -119,10 +119,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 /* WebKit-safe token modal (window.prompt is unreliable in the SWT Browser). */
 .modal-overlay {
-    position: fixed; inset: 0; background: var(--overlay);
+    position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: var(--overlay);
     display: flex; align-items: center; justify-content: center; z-index: 100;
 }
-.modal {
+.modal-overlay .modal {
+    position: static; top: auto; right: auto; bottom: auto; left: auto; z-index: auto;
     background: var(--panel); border: 1px solid var(--border-strong);
     border-radius: 7px; padding: 14px 16px; width: min(420px, 92vw);
     display: flex; flex-direction: column; gap: 10px;

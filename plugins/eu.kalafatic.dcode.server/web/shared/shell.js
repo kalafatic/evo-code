@@ -66,6 +66,9 @@
 
         handle.addEventListener("mousedown", function (downEvent) {
             downEvent.preventDefault();
+            if (typeof opts.onResizeStart === "function") {
+                try { opts.onResizeStart(); } catch (e) { /* non-fatal */ }
+            }
             handle.classList.add("evo-splitter--active");
             document.body.classList.add(direction === "horizontal" ? "evo-dragging" : "evo-dragging-vertical");
 
@@ -85,6 +88,9 @@
                 document.body.classList.remove("evo-dragging", "evo-dragging-vertical");
                 var size = direction === "horizontal" ? target.offsetWidth : target.offsetHeight;
                 if (storageKey) write(size);
+                if (typeof opts.onResizeEnd === "function") {
+                    try { opts.onResizeEnd(size); } catch (e) { /* non-fatal */ }
+                }
             }
             document.addEventListener("mousemove", onMove);
             document.addEventListener("mouseup", onUp);

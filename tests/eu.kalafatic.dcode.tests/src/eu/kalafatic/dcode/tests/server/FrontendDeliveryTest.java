@@ -32,10 +32,11 @@ class FrontendDeliveryTest {
             "web/js/sessions.js", "web/js/diff.js",
             "web/css/app.css", "web/settings.html", "web/css/settings.css",
             "web/help.html", "web/controlroom.html",
+            "web/evo-ui/css/evo.css",
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js",
             "web/shared/nav.js");
 
-    private static final String BUILD = "web-20261209-r1";
+    private static final String BUILD = "web-20261215-r1";
 
     @Test
     void firstRowSelectorsAndProviderPopupAreDelivered() throws Exception {
@@ -116,6 +117,102 @@ class FrontendDeliveryTest {
                 "the top bar must never force a single clipped row");
         assertTrue(css.contains("@media (max-width: 1360px)"),
                 "the top bar must degrade controls on narrower widths");
+    }
+
+    @Test
+    void canonicalDesignSystemAndWorkbenchShellAreDelivered() throws Exception {
+        var bundle = FrameworkUtil.getBundle(DCodeApi.class);
+        assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
+        String index = readBundle(bundle, "web/index.html");
+        assertTrue(index.contains("href=\"evo-ui/css/evo.css\""),
+                "index must load the canonical EVO stylesheet");
+        assertTrue(index.indexOf("evo-ui/css/evo.css") < index.indexOf("css/app.css"),
+                "the canonical stylesheet must load before product styles");
+        assertTrue(index.contains("topbar-row-1") && index.contains("topbar-row-2"),
+                "the workbench header must have two rows");
+        assertTrue(index.contains("id=\"top-repository\""),
+                "the header must expose the active repository selector");
+        assertTrue(index.contains("id=\"top-session\""),
+                "the header must expose the active session summary");
+        assertTrue(index.contains("id=\"left-search\""),
+                "the navigator must offer a filter field");
+        assertTrue(index.contains("class=\"inspector-tab") || index.contains("class=\"inspector-tab active\""),
+                "the right inspector must be tabbed");
+        assertTrue(index.contains("data-rtab=\"context\"")
+                && index.contains("data-rtab=\"session\"")
+                && index.contains("data-rtab=\"diagnostics\""),
+                "the inspector must expose context, session and diagnostics tabs");
+        assertTrue(index.contains("id=\"right-content\""),
+                "the context inspector content host must remain");
+        assertTrue(index.contains("id=\"btn-density\""),
+                "the header must expose the density control");
+        assertTrue(index.contains("id=\"btn-toggle-left\"")
+                && index.contains("id=\"btn-toggle-right\"")
+                && index.contains("id=\"btn-toggle-bottom\"")
+                && index.contains("id=\"btn-restore-layout\""),
+                "the shell must expose independent panel visibility and restore controls");
+        assertTrue(index.contains("id=\"btn-bottom-minimize\"")
+                && index.contains("id=\"btn-bottom-maximize\""),
+                "the bottom dock must expose minimize and maximize controls");
+        assertFalse(index.contains("💬") || index.contains("📂") || index.contains("🧑")
+                || index.contains("◈") || index.contains("＋"),
+                "the workbench shell must use iconography rather than emoji");
+
+        String evo = readBundle(bundle, "web/evo-ui/css/evo.css");
+        assertTrue(evo.contains("--bg: #f4f6f9"),
+                "the canonical design system must be light-first");
+        assertTrue(evo.contains("[data-theme=\"dark\"]"),
+                "the canonical design system must provide the dark theme");
+        assertTrue(evo.contains("data-density=\"compact\"")
+                && evo.contains("data-density=\"comfortable\""),
+                "the canonical design system must provide density modes");
+        assertTrue(evo.contains(".evo-icon"),
+                "the canonical design system must provide the shared icon class");
+        assertTrue(evo.contains(".data-table") && evo.contains(".table-toolbar")
+                && evo.contains(".app-header"),
+                "the canonical design system must keep the shared ENR reference components");
+        assertTrue(evo.contains("--evo-ctl-h"),
+                "the canonical design system must expose the family control metric aliases");
+
+        String appCss = readBundle(bundle, "web/css/app.css");
+        assertFalse(appCss.contains("--bg: #12161f"),
+                "product CSS must not redefine canonical palette tokens");
+        assertFalse(appCss.contains("border-radius: 0 !important"),
+                "product CSS must not suppress the canonical radius system");
+        assertTrue(appCss.contains(".topbar-row")
+                && appCss.contains(".inspector-tab")
+                && appCss.contains(".bottom-minimized"),
+                "product CSS must implement the two-row/tabbed workbench shell");
+        assertTrue(appCss.contains("[data-density")
+                || readBundle(bundle, "web/evo-ui/css/evo.css").contains("--panel-head-h"),
+                "density tokens must drive workbench metrics");
+
+        String shellCss = readBundle(bundle, "web/shared/shell.css");
+        assertFalse(shellCss.contains("--evo-bg: #10141c"),
+                "the shell layer must not define a second palette");
+        assertTrue(shellCss.contains("var(--evo-panel)"),
+                "the shell layer must consume canonical EVO tokens");
+
+        for (String page : List.of("web/settings.html", "web/controlroom.html")) {
+            String html = readBundle(bundle, page);
+            assertTrue(html.contains("href=\"evo-ui/css/evo.css\""),
+                    page + " must consume the canonical stylesheet");
+            if (html.contains("<style>")) {
+                assertTrue(html.indexOf("evo-ui/css/evo.css") < html.indexOf("<style>"),
+                        page + " must load the canonical stylesheet before page styles");
+            }
+        }
+        String help = readBundle(bundle, "web/help.html");
+        assertTrue(help.contains("href=\"evo-ui/css/evo.css\""),
+                "help must consume the canonical stylesheet");
+
+        String shellInit = readBundle(bundle, "web/shared/shell-init.js");
+        assertTrue(shellInit.contains("dcode.bottom.state")
+                && shellInit.contains("bottom-minimized")
+                && shellInit.contains("bottom-maximized"),
+                "the shell must persist and apply bottom dock states");
+        assertTrue(shellInit.contains("restoreLayout"),
+                "the shell must implement restore-default layout");
     }
 
     private static String readBundle(org.osgi.framework.Bundle bundle, String file)

@@ -15,9 +15,15 @@ window.DCodeApp = (function () {
         connection: 'DISCONNECTED', // DISCONNECTED|CONNECTING|CONNECTED|INITIALIZING|READY|DEGRADED|ERROR
         identity: null,
         diagnostic: '',
+        repository: null,  // selected repository of the active workspace
         // Single authoritative runtime/model selection shared by the top bar and the chat.
         selection: { runtimeId: null, modelId: null }
     };
+
+    const DENSITY_MODES = ['standard', 'comfortable', 'compact'];
+    const DENSITY_KEY = 'dcode.density';
+    const INSPECTOR_TAB_KEY = 'dcode.inspector.tab';
+    const BOTTOM_TAB_KEY = 'dcode.bottom.tab';
 
     // ---- shared runtime/model selection (single source of truth) ----
     const selectionListeners = [];
@@ -63,6 +69,7 @@ window.DCodeApp = (function () {
             selectionListeners.forEach((fn) => {
                 try { fn(getSelection()); } catch (e) { /* listener failure isolated */ }
             });
+            updateInspector();
         }
     }
 
@@ -156,12 +163,19 @@ window.DCodeApp = (function () {
 
     function init() {
         applyTheme();
+        applyDensity();
+        wireEnvBadge();
         wireNavigation();
+        wireLeftSearch();
         wireBottomTabs();
         wireConsoleControls();
         wireChat();
         initTopbarControls();
-        renderView('workspace');
+        wireInspectorTabs();
+        wireNotifications();
+        renderView(readSavedView());
+        activateSavedNavButton(readSavedView());
+        updateInspector();
         applyAuth();
         const build = document.getElementById('frontend-build');
         if (build) { build.textContent = window.DCODE_FRONTEND_BUILD; }
@@ -172,6 +186,50 @@ window.DCodeApp = (function () {
         probeBackend();
     }
 
+    // ---------- density (comfortable / standard / compact) ----------
+
+    function readDensity() {
+        let saved = null;
+        try { saved = localStorage.getItem(DENSITY_KEY); } catch (e) { /* ignore */ }
+        return DENSITY_MODES.indexOf(saved) >= 0 ? saved : 'standard';
+    }
+
+    function applyDensity(mode) {
+        const density = DENSITY_MODES.indexOf(mode) >= 0 ? mode : readDensity();
+        document.documentElement.setAttribute('data-density', density);
+        const btn = document.getElementById('btn-density');
+        if (btn) {
+            btn.title = 'UI density: ' + density + ' (click to cycle)';
+            btn.setAttribute('aria-label', 'UI density: ' + density);
+            btn.dataset.density = density;
+            btn.onclick = () => cycleDensity();
+        }
+        return density;
+    }
+
+    function cycleDensity() {
+        const current = document.documentElement.getAttribute('data-density') || 'standard';
+        const next = DENSITY_MODES[(DENSITY_MODES.indexOf(current) + 1) % DENSITY_MODES.length];
+        try { localStorage.setItem(DENSITY_KEY, next); } catch (e) { /* ignore */ }
+        applyDensity(next);
+        logConsole('info', 'UI density: ' + next);
+        try {
+            document.dispatchEvent(new CustomEvent('dcode:density-changed',
+                { detail: { density: next } }));
+        } catch (e) { /* CustomEvent unsupported — non-fatal */ }
+        return next;
+    }
+
+    function wireEnvBadge() {
+        const badge = document.getElementById('env-badge');
+        if (!badge) { return; }
+        const host = location.hostname || '';
+        const local = !host || host === 'localhost' || host === '127.0.0.1'
+            || host === '::1';
+        badge.textContent = local ? 'LOCAL' : 'REMOTE';
+        badge.title = (local ? 'Local workbench' : 'Remote workbench') + ' — ' + location.origin;
+    }
+
     // ---------- connection state model ----------
 
     function setConnectionState(newState, identity, diagnostic) {
@@ -179,21 +237,23 @@ window.DCodeApp = (function () {
         state.identity = identity || null;
         state.diagnostic = diagnostic || '';
         const map = {
-            DISCONNECTED: ['conn conn-disconnected', '● disconnected'],
-            CONNECTING: ['conn conn-reconnecting', '● connecting'],
-            CONNECTED: ['conn conn-connected', '● connected'],
-            INITIALIZING: ['conn conn-reconnecting', '● initializing'],
-            READY: ['conn conn-connected', '● ready'],
-            DEGRADED: ['conn conn-connected', '● degraded'],
-            ERROR: ['conn conn-disconnected', '● error']
+            DISCONNECTED: ['conn conn-disconnected', 'offline', 'err'],
+            CONNECTING: ['conn conn-reconnecting', 'connecting', 'warn'],
+            CONNECTED: ['conn conn-connected', 'connected', 'ok'],
+            INITIALIZING: ['conn conn-reconnecting', 'initializing', 'warn'],
+            READY: ['conn conn-connected', 'ready', 'ok'],
+            DEGRADED: ['conn conn-connected', 'degraded', 'warn'],
+            ERROR: ['conn conn-disconnected', 'error', 'err']
         };
         const entry = map[newState] || map.DISCONNECTED;
         const el = document.getElementById('connection-status');
-        el.className = entry[0];
-        el.textContent = entry[1];
-        el.title = diagnostic || newState;
+        if (el) {
+            el.className = entry[0] + ' status-pill ' + entry[2];
+            el.innerHTML = '<span class="dot"></span>' + entry[1];
+            el.title = diagnostic || newState;
+        }
         const sb = document.getElementById('sb-connection');
-        if (sb) { sb.textContent = entry[1].replace('\u25CF ', ''); }
+        if (sb) { sb.textContent = entry[1]; }
         if (identity) {
             const sbApp = document.getElementById('sb-application');
             const sbVer = document.getElementById('sb-version');
@@ -201,6 +261,7 @@ window.DCodeApp = (function () {
             if (sbVer) { sbVer.textContent = 'v' + (identity.version || '—'); }
         }
         renderConnectionBanner();
+        updateInspector();
     }
 
     function renderConnectionBanner() {
@@ -295,23 +356,32 @@ window.DCodeApp = (function () {
         connBtn.onclick = () => openModal('connection-details');
     }
 
-    // Theme toggle: UPM design standard light/dark pair. Default light
-    // (matching the application default); persisted locally per browser.
-    function applyTheme() {
+    // Theme toggle: EVO design standard light/dark pair. Light is the default
+    // (canonical evo-ui/css/evo.css palette); persisted locally per browser.
+    function applyTheme(themeOverride) {
         const saved = (function () {
             try { return localStorage.getItem('dcode.theme'); } catch (e) { return null; }
         })();
-        const theme = saved === 'light' || saved === 'dark' ? saved : 'light';
+        const theme = themeOverride === 'light' || themeOverride === 'dark'
+            ? themeOverride
+            : (saved === 'light' || saved === 'dark' ? saved : 'light');
         document.documentElement.dataset.theme = theme;
         const btn = document.getElementById('btn-theme');
         if (btn) {
+            btn.title = 'Theme: ' + theme + ' (click to toggle)';
+            btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
             btn.onclick = () => {
                 const next = document.documentElement.dataset.theme === 'dark'
                     ? 'light' : 'dark';
-                document.documentElement.dataset.theme = next;
+                applyTheme(next);
                 try { localStorage.setItem('dcode.theme', next); } catch (e) { /* ignore */ }
+                try {
+                    document.dispatchEvent(new CustomEvent('dcode:theme-changed',
+                        { detail: { theme: next } }));
+                } catch (e) { /* ignore */ }
             };
         }
+        return theme;
     }
 
     function setConnectionStatus(status, detail) {
@@ -326,25 +396,88 @@ window.DCodeApp = (function () {
         }
     }
 
+    function readSavedView() {
+        let saved = null;
+        try { saved = localStorage.getItem('dcode.left.view'); } catch (e) { /* ignore */ }
+        if (saved && document.querySelector('.nav-btn[data-view="' + saved + '"]')) {
+            return saved;
+        }
+        return 'workspace';
+    }
+
+    function activateSavedNavButton(view) {
+        document.querySelectorAll('.nav-btn').forEach((b) => {
+            b.classList.toggle('active', b.dataset.view === view);
+        });
+    }
+
     function wireNavigation() {
-        document.querySelectorAll('.nav-btn').forEach((btn) => {
+        document.querySelectorAll('.nav-btn[data-view]').forEach((btn) => {
             btn.onclick = () => {
                 document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
+                try { localStorage.setItem('dcode.left.view', btn.dataset.view); } catch (e) { /* ignore */ }
                 renderView(btn.dataset.view);
             };
         });
     }
 
+    /** Filters the grouped navigator entries by label/keywords. */
+    function wireLeftSearch() {
+        const input = document.getElementById('left-search');
+        if (!input) { return; }
+        const apply = () => {
+            const q = (input.value || '').trim().toLowerCase();
+            document.querySelectorAll('#left-nav .nav-btn').forEach((btn) => {
+                const text = (btn.textContent || '').toLowerCase();
+                const keywords = (btn.dataset.keywords || '').toLowerCase();
+                const match = !q || text.indexOf(q) >= 0 || keywords.indexOf(q) >= 0;
+                btn.classList.toggle('nav-btn-filtered', !match);
+            });
+            document.querySelectorAll('#left-nav .nav-section').forEach((section) => {
+                const visible = Array.prototype.some.call(
+                    section.querySelectorAll('.nav-btn'),
+                    (btn) => !btn.classList.contains('nav-btn-filtered'));
+                section.classList.toggle('nav-section-empty', !visible);
+                if (q && visible) { section.open = true; }
+            });
+        };
+        input.addEventListener('input', apply);
+        apply();
+    }
+
+    function activateBottomTab(panel) {
+        const tab = document.querySelector('.bottom-tab[data-panel="' + panel + '"]');
+        if (!tab) { return false; }
+        document.querySelectorAll('.bottom-tab').forEach((t) => t.classList.remove('active'));
+        document.querySelectorAll('.bottom-pane').forEach((p) => p.classList.remove('active'));
+        tab.classList.add('active');
+        const pane = document.getElementById('panel-' + panel);
+        if (pane) { pane.classList.add('active'); }
+        try { localStorage.setItem(BOTTOM_TAB_KEY, panel); } catch (e) { /* ignore */ }
+        return true;
+    }
+
     function wireBottomTabs() {
         document.querySelectorAll('.bottom-tab').forEach((tab) => {
-            tab.onclick = () => {
-                document.querySelectorAll('.bottom-tab').forEach((t) => t.classList.remove('active'));
-                document.querySelectorAll('.bottom-pane').forEach((p) => p.classList.remove('active'));
-                tab.classList.add('active');
-                document.getElementById('panel-' + tab.dataset.panel).classList.add('active');
-            };
+            tab.onclick = () => activateBottomTab(tab.dataset.panel);
         });
+        let saved = null;
+        try { saved = localStorage.getItem(BOTTOM_TAB_KEY); } catch (e) { /* ignore */ }
+        if (saved === 'events' || saved === 'problems' || saved === 'console') {
+            activateBottomTab(saved);
+        }
+    }
+
+    function wireNotifications() {
+        const btn = document.getElementById('btn-notifications');
+        if (!btn) { return; }
+        btn.onclick = () => {
+            activateBottomTab('events');
+            try {
+                document.dispatchEvent(new CustomEvent('dcode:show-bottom'));
+            } catch (e) { /* ignore */ }
+        };
     }
 
     function wireConsoleControls() {
@@ -354,7 +487,8 @@ window.DCodeApp = (function () {
         }
         CONSOLE_CATEGORIES.forEach((category) => {
             const chip = document.createElement('button');
-            chip.className = 'console-chip' + (category === consoleCategory ? ' active' : '');
+            chip.className = 'console-chip console-cat'
+                + (category === consoleCategory ? ' active' : '');
             chip.textContent = category;
             chip.onclick = () => {
                 consoleCategory = category;
@@ -452,6 +586,9 @@ window.DCodeApp = (function () {
         while (consoleEntries.length > 2000) {
             consoleEntries.shift();
         }
+        if (category === 'ERROR' || category === 'WARNING') {
+            appendBottomLine('panel-problems', category, message || '');
+        }
         // error dedup: identical errors within a short window are aggregated
         if (category === 'ERROR') {
             const key = message || '';
@@ -526,7 +663,7 @@ window.DCodeApp = (function () {
         const id = 'chat';
         if (!state.tabs.has(id)) {
             state.tabs.set(id, {
-                title: '💬 Chat',
+                title: 'Chat',
                 render: () => window.DCodeChat.render()
             });
         }
@@ -564,6 +701,20 @@ window.DCodeApp = (function () {
             const ws = (state.workspaces || []).find((w) => w.id === wsSel.value);
             if (ws) { openWorkspace(ws); }
         };
+        const repoSel = document.getElementById('top-repository');
+        if (repoSel) {
+            repoSel.onchange = () => {
+                const repos = (state.workspace && state.workspace.repositories) || [];
+                const repo = repos.find((r) => r.id === repoSel.value) || null;
+                state.repository = repo;
+                if (repo) {
+                    logConsole('info', 'Active repository: ' + (repo.name || repo.id));
+                } else {
+                    logConsole('info', 'No repository selected.');
+                }
+                updateInspector();
+            };
+        }
         const newWorkspace = document.getElementById('btn-workspace-new');
         if (newWorkspace) { newWorkspace.onclick = () => openModal('new-workspace'); }
         const openFolder = document.getElementById('btn-workspace-open');
@@ -598,6 +749,7 @@ window.DCodeApp = (function () {
             wsSel.innerHTML = '';
             if (!state.workspaces.length) {
                 wsSel.appendChild(new Option('(no workspaces)', ''));
+                refreshRepositorySelector();
                 return;
             }
             state.workspaces.forEach((w) => wsSel.appendChild(new Option(w.name, w.id)));
@@ -608,6 +760,7 @@ window.DCodeApp = (function () {
                 || state.workspaces[0];
             wsSel.value = active.id;
             if (!state.workspace) { state.workspace = active; }
+            refreshRepositorySelector();
         }).catch(() => {});
         DCodeApi.get('/api/v1/runtimes').then((runtimes) => {
             state.runtimes = runtimes || [];
@@ -656,7 +809,7 @@ window.DCodeApp = (function () {
         if (!mdSel) { return; }
         mdSel.innerHTML = '';
         if (!runtimeId) { return; }
-        if (status) { status.textContent = '…'; status.className = 'top-status'; }
+        if (status) { status.textContent = 'inference: checking…'; status.className = 'top-status'; }
         return DCodeApi.get('/api/v1/runtimes/' + runtimeId + '/models').then((models) => {
             const list = (models || []).filter((m) => m.available !== false);
             list.forEach((m) => {
@@ -690,22 +843,22 @@ window.DCodeApp = (function () {
             const selectedHealth = modelHealth(runtimeId, mdSel.value);
             if (status) {
                 if (selectedHealth) {
-                    status.textContent = 'model failed';
+                    status.textContent = 'inference: model failed';
                     status.className = 'top-status warn';
                     status.title = selectedHealth.message || 'inference failed';
                 } else if (healthy) {
-                    status.textContent = list.length + ' model(s)';
+                    status.textContent = 'inference ready · ' + list.length + ' model(s)';
                     status.className = 'top-status ok';
-                    status.title = '';
+                    status.title = 'Selected runtime is reachable and models are available';
                 } else {
-                    status.textContent = 'not running';
+                    status.textContent = 'inference: runtime not running';
                     status.className = 'top-status warn';
                     status.title = (rt && rt.status && rt.status.message) || 'runtime reports not running';
                 }
             }
         }).catch((e) => {
             mdSel.appendChild(new Option('(models unavailable)', ''));
-            if (status) { status.textContent = 'unreachable'; status.className = 'top-status err'; }
+            if (status) { status.textContent = 'inference: unreachable'; status.className = 'top-status err'; }
             logConsole('error', 'Model discovery failed for runtime ' + runtimeId
                 + ': ' + (e.message || e));
             showProviderProblem(runtimeId, e.message || String(e));
@@ -721,6 +874,145 @@ window.DCodeApp = (function () {
             message: message || 'no response',
             runtimeId: runtimeId
         });
+    }
+
+    /** Populates the repository selector from the active workspace's repositories. */
+    function refreshRepositorySelector() {
+        const sel = document.getElementById('top-repository');
+        if (!sel) { return; }
+        const repos = (state.workspace && state.workspace.repositories) || [];
+        sel.innerHTML = '';
+        if (!repos.length) {
+            sel.appendChild(new Option('(no repositories)', ''));
+            state.repository = null;
+            updateInspector();
+            return;
+        }
+        repos.forEach((repo) => {
+            const option = new Option(repo.name || repo.id, repo.id);
+            option.title = repo.localPath || repo.id;
+            sel.appendChild(option);
+        });
+        const previous = state.repository
+            && repos.find((r) => r.id === state.repository.id);
+        const chosen = previous || repos[0];
+        sel.value = chosen.id;
+        state.repository = chosen;
+        updateInspector();
+    }
+
+    /** Updates the tabbed context inspector from the live application state. */
+    function updateInspector() {
+        const context = document.getElementById('right-content');
+        if (context) {
+            const ws = state.workspace;
+            const repo = state.repository;
+            const repoCount = ws && ws.repositories ? ws.repositories.length : 0;
+            const activeTab = state.activeTab ? state.tabs.get(state.activeTab) : null;
+            const row = (label, value) => '<div class="kv-row"><span class="kv-key">'
+                + escapeHtml(label) + '</span><span class="kv-val">'
+                + escapeHtml(value == null || value === '' ? '—' : String(value))
+                + '</span></div>';
+            let html = '<div class="inspector-section">'
+                + '<div class="inspector-section-title">Workspace</div>'
+                + '<div class="inspector-kv">'
+                + row('Name', ws ? (ws.name || ws.id) : '(none)')
+                + row('Workspace ID', ws ? ws.id : '—')
+                + row('Root', ws && ws.rootPath ? ws.rootPath : '—')
+                + row('Repositories', repoCount ? String(repoCount) : '0')
+                + '</div></div>';
+            html += '<div class="inspector-section">'
+                + '<div class="inspector-section-title">Repository</div>'
+                + '<div class="inspector-kv">'
+                + row('Name', repo ? (repo.name || repo.id) : '(none)')
+                + row('Branch', repo ? (repo.branch || '—') : '—')
+                + row('Path', repo ? (repo.localPath || '—') : '—')
+                + row('Policy', repo ? (repo.accessPolicy || '—') : '—')
+                + '</div></div>';
+            html += '<div class="inspector-section">'
+                + '<div class="inspector-section-title">Inference</div>'
+                + '<div class="inspector-kv">'
+                + row('View', state.view || '—')
+                + row('Runtime', state.selection.runtimeId || '—')
+                + row('Model', state.selection.modelId || '—')
+                + row('Session', state.session ? (state.session.title || state.session.id) : 'none')
+                + row('Active tab', activeTab ? activeTab.title : 'none')
+                + '</div></div>';
+            const chips = '<div class="inspector-chip-row">'
+                + '<span class="badge ' + (state.connection === 'READY' ? 'ok' : 'warn') + '">'
+                + escapeHtml(state.connection) + '</span>'
+                + (ws ? '<span class="badge muted">' + repoCount + ' repos</span>' : '')
+                + '</div>';
+            context.innerHTML = html + '<div class="inspector-section">'
+                + '<div class="inspector-section-title">Status</div>' + chips + '</div>';
+        }
+        const sessionPane = document.querySelector('#inspector-session .panel-scroll');
+        if (sessionPane) {
+            const session = state.session;
+            if (!session) {
+                sessionPane.innerHTML = '<div class="empty-note">No active session.</div>';
+            } else {
+                const row = (label, value) => '<div class="kv-row"><span class="kv-key">'
+                    + escapeHtml(label) + '</span><span class="kv-val">'
+                    + escapeHtml(value == null || value === '' ? '—' : String(value))
+                    + '</span></div>';
+                sessionPane.innerHTML = '<div class="inspector-section">'
+                    + '<div class="inspector-section-title">Active session</div>'
+                    + '<div class="inspector-kv">'
+                    + row('Title', session.title || session.id)
+                    + row('Session ID', session.id)
+                    + row('State', session.state || '—')
+                    + row('Workspace', session.workspaceId || (state.workspace ? state.workspace.id : '—'))
+                    + row('Runtime', session.providerId || state.selection.runtimeId || '—')
+                    + row('Model', session.modelId || state.selection.modelId || '—')
+                    + '</div></div>';
+            }
+        }
+        const diagnosticsPane = document.querySelector('#inspector-diagnostics .panel-scroll');
+        if (diagnosticsPane) {
+            const identity = state.identity;
+            const row = (label, value) => '<div class="kv-row"><span class="kv-key">'
+                + escapeHtml(label) + '</span><span class="kv-val">'
+                + escapeHtml(value == null || value === '' ? '—' : String(value))
+                + '</span></div>';
+            diagnosticsPane.innerHTML = '<div class="inspector-section">'
+                + '<div class="inspector-section-title">Connection</div>'
+                + '<div class="inspector-kv">'
+                + row('State', state.connection)
+                + row('Endpoint', DCodeApi.base)
+                + row('Diagnostic', state.diagnostic || '(none)')
+                + row('Backend', identity ? (identity.application || '—')
+                    + (identity.version ? ' ' + identity.version : '') : '—')
+                + row('Health', identity ? (identity.status || '—')
+                    + (identity.ready ? ' (ready)' : '') : '—')
+                + row('Frontend', window.DCODE_FRONTEND_BUILD || '—')
+                + '</div></div>';
+        }
+    }
+
+    function wireInspectorTabs() {
+        const tabs = document.querySelectorAll('.inspector-tab');
+        if (!tabs.length) { return; }
+        const select = (name) => {
+            tabs.forEach((tab) => {
+                const active = tab.dataset.rtab === name;
+                tab.classList.toggle('active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            document.querySelectorAll('.inspector-pane').forEach((pane) => {
+                pane.classList.toggle('active',
+                    pane.id === 'inspector-' + name);
+            });
+            try { localStorage.setItem(INSPECTOR_TAB_KEY, name); } catch (e) { /* ignore */ }
+        };
+        tabs.forEach((tab) => {
+            tab.onclick = () => select(tab.dataset.rtab);
+        });
+        let saved = null;
+        try { saved = localStorage.getItem(INSPECTOR_TAB_KEY); } catch (e) { /* ignore */ }
+        if (saved === 'context' || saved === 'session' || saved === 'diagnostics') {
+            select(saved);
+        }
     }
 
     function renderActivity(container) {
@@ -778,6 +1070,8 @@ window.DCodeApp = (function () {
         saveWorkspaceId(workspace.id);
         const wsSel = document.getElementById('top-workspace');
         if (wsSel) { wsSel.value = workspace.id; }
+        refreshRepositorySelector();
+        updateInspector();
         if (!workspace.rootPath || !String(workspace.rootPath).trim()) {
             logConsole('warning', 'Workspace "' + (workspace.name || workspace.id)
                 + '" has no root folder; choose one to browse it.');
@@ -865,8 +1159,12 @@ window.DCodeApp = (function () {
     function openSession(session) {
         state.session = session;
         state.activeSession = session;
+        const label = session.title || session.id;
         const sb = document.getElementById('sb-session');
-        if (sb) { sb.textContent = session.title || session.id; }
+        if (sb) { sb.textContent = label; }
+        const topSession = document.getElementById('top-session');
+        if (topSession) { topSession.textContent = label; topSession.title = label; }
+        updateInspector();
         setConnectionStatus('reconnecting', 'connecting to session');
         DCodeSse.connect(session.id, onSessionEvent, setConnectionStatus);
         openTab('session:' + session.id, 'Session — ' + (session.title || session.id),
@@ -963,8 +1261,32 @@ window.DCodeApp = (function () {
         return container;
     }
 
+    /** Appends one structured line to the Events / Problems bottom panes. */
+    function appendBottomLine(panelId, category, message) {
+        const pane = document.getElementById(panelId);
+        if (!pane) { return; }
+        const line = document.createElement('div');
+        line.className = 'log-line log-' + String(category || 'info').toLowerCase();
+        const ts = document.createElement('span');
+        ts.className = 'ts';
+        ts.textContent = new Date().toISOString().slice(11, 19) + ' ';
+        line.appendChild(ts);
+        const tag = document.createElement('span');
+        tag.className = 'console-tag console-tag-'
+            + String(category || 'info').toLowerCase() + ' ';
+        tag.textContent = String(category || 'INFO') + ' ';
+        line.appendChild(tag);
+        line.appendChild(document.createTextNode(message || ''));
+        pane.appendChild(line);
+        while (pane.children.length > 400) {
+            pane.removeChild(pane.firstChild);
+        }
+    }
+
     function logEvent(type, dataJson) {
-        logConsole('event', type + ' ' + (dataJson || '{}'));
+        const summary = type + ' ' + (dataJson || '{}');
+        logConsole('event', summary);
+        appendBottomLine('panel-events', 'event', summary);
     }
 
     function openTab(id, title, render) {
@@ -1006,6 +1328,7 @@ window.DCodeApp = (function () {
             bar.appendChild(el);
         }
         renderTab(state.activeTab);
+        updateInspector();
     }
 
     function renderTab(id) {
@@ -1588,7 +1911,10 @@ window.DCodeApp = (function () {
         const renderEntry = (name, path, hidden) => {
             const row = document.createElement('div');
             row.className = 'folder-entry' + (hidden ? ' folder-entry-hidden' : '');
-            row.innerHTML = '<span class="folder-icon">📁</span>'
+            row.innerHTML = '<span class="folder-icon" aria-hidden="true">'
+                + '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24">'
+                + '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>'
+                + '</svg></span>'
                 + '<span class="mono">' + escapeHtml(name) + '</span>';
             row.onclick = () => load(path);
             list.appendChild(row);
@@ -1960,6 +2286,9 @@ window.DCodeApp = (function () {
         getSelection: getSelection,
         setSelection: setSelection,
         onSelection: onSelection,
+        cycleDensity: cycleDensity,
+        getDensity: () => document.documentElement.getAttribute('data-density') || 'standard',
+        updateInspector: updateInspector,
         modelHealth: modelHealth,
         recordModelFailure: recordModelFailure,
         clearModelHealth: clearModelHealth,

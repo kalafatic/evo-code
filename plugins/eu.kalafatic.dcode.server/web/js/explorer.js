@@ -95,7 +95,7 @@ window.DCodeExplorer = (function () {
             expanded.clear();
             paint();
         });
-        const create = iconButton('＋', 'New workspace', () => DCodeApp.openModal('new-workspace'));
+        const create = iconButton('+', 'New workspace', () => DCodeApp.openModal('new-workspace'));
         bar.appendChild(create);
         bar.appendChild(expand);
         bar.appendChild(collapse);

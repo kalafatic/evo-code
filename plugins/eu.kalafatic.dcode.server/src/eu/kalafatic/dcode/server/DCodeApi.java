@@ -60,7 +60,7 @@ public final class DCodeApi {
 
     /** Frontend revision the web UI reports; must match web/js/api.js
      *  DCODE_FRONTEND_BUILD (asserted by FrontendDeliveryTest). */
-    public static final String FRONTEND_VERSION = "web-20261209-r1";
+    public static final String FRONTEND_VERSION = "web-20261215-r1";
 
     private final Supplier<SessionService> sessionSupplier;
     private final Supplier<WorkspaceService> workspaceSupplier;

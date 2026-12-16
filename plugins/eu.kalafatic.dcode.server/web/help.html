@@ -4,19 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>EVO-Code Help</title>
+<link rel="stylesheet" href="evo-ui/css/evo.css">
 <style>
-  /* UPM design standard tokens (UniversalProjectManager/web/app.css). */
-  :root {
-    --bg: #12161f; --bg-2: #181d29; --bg-3: #232b3c; --border: #2e394c;
-    --fg: #e7ebf3; --muted: #93a0b4; --accent: #5b8feb; --green: #46c58a;
-    --yellow: #e2ad4e; --red: #ef7a6f; --mono: "JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono", monospace;
-    --heading: #e7ebf3;
-  }
-  [data-theme="light"] {
-    --bg: #f4f6f9; --bg-2: #eceff4; --bg-3: #f7f9fb; --border: #d7dce4;
-    --fg: #1b2434; --muted: #5c6a7e; --accent: #2f6bd8; --green: #1f8a4c;
-    --yellow: #a86a00; --red: #c23b2e; --heading: #1b2434;
-  }
+  /* Help page layout — palette and shared components come from evo.css. */
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--fg);
@@ -67,9 +57,9 @@
 <body>
 
 <header>
-  <div class="brand">◈ <span>EVO-Code</span> Help</div>
+  <div class="brand"><span class="brand-mark"></span> <span>EVO-Code</span> Help</div>
   <div class="sub">Darwin Code — native AI coding harness</div>
-  <button id="theme-btn" title="Toggle light/dark theme">theme</button>
+  <button id="theme-btn" title="Toggle light/dark theme">Theme</button>
 </header>
 
 <nav class="toc">
@@ -142,6 +132,11 @@
     <tr><td><kbd>Ctrl</kbd>+<kbd>X</kbd> / <kbd>C</kbd> / <kbd>V</kbd> / <kbd>A</kbd></td><td>Cut / Copy / Paste / Select all</td><td>RCP text controls</td></tr>
     <tr><td><kbd>Enter</kbd></td><td>Send the prompt (<kbd>Shift</kbd>+<kbd>Enter</kbd> for a newline)</td><td>Web Direct Inference Chat</td></tr>
     <tr><td><kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd></td><td>Navigate / activate / close a context menu</td><td>Web UI context menus</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>Open the command palette</td><td>Web workbench</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd></td><td>Toggle the navigator panel</td><td>Web workbench</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></td><td>Toggle the context inspector</td><td>Web workbench</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>J</kbd></td><td>Toggle the bottom panel</td><td>Web workbench</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td>Cycle UI density (standard / comfortable / compact)</td><td>Web workbench</td></tr>
   </table>
 </section>
 

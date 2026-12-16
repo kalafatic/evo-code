@@ -84,7 +84,11 @@ window.DCodeChat = (function () {
         // ---- transcript ----
         const transcript = el('div', 'chat-transcript');
         const welcome = el('div', 'chat-welcome');
-        welcome.appendChild(el('div', 'chat-welcome-icon', '◈'));
+        const welcomeIcon = el('div', 'chat-welcome-icon');
+        welcomeIcon.innerHTML = '<svg class="evo-icon evo-icon-lg" viewBox="0 0 24 24" '
+            + 'aria-hidden="true"><path d="M4 7l8-4 8 4-8 4-8-4z"></path>'
+            + '<path d="M4 12l8 4 8-4"></path><path d="M4 17l8 4 8-4"></path></svg>';
+        welcome.appendChild(welcomeIcon);
         welcome.appendChild(el('div', 'chat-welcome-title', 'What would you like to build?'));
         welcome.appendChild(el('div', 'chat-welcome-sub',
             'Select any text in a response to quote or comment on it. Attach files and '
@@ -203,7 +207,7 @@ window.DCodeChat = (function () {
             const row = el('div', 'chat-msg chat-msg-' + role);
             row.dataset.role = role;
             row.dataset.messageId = messageId || uid(role === 'user' ? 'u' : 'a');
-            const avatar = el('div', 'chat-avatar', role === 'user' ? '🧑' : '◈');
+            const avatar = el('div', 'chat-avatar', role === 'user' ? 'You' : 'AI');
             const bubble = el('div', 'chat-bubble');
             const head = el('div', 'chat-msg-head');
             head.appendChild(el('span', 'chat-msg-who', role === 'user' ? 'You' : 'EVO-Code'));
@@ -309,8 +313,17 @@ window.DCodeChat = (function () {
 
         function renderAttachmentCard(attachment) {
             const card = el('div', 'chat-attachment');
-            card.appendChild(el('span', 'chat-attachment-icon',
-                isImage(attachment.mimeType) ? '🖼' : '📎'));
+            const attachIcon = el('span', 'chat-attachment-icon');
+            attachIcon.innerHTML = isImage(attachment.mimeType)
+                ? '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true">'
+                    + '<rect x="3" y="4" width="18" height="16" rx="2"></rect>'
+                    + '<circle cx="8.5" cy="9.5" r="1.5"></circle>'
+                    + '<path d="M21 15l-5-5L5 20"></path></svg>'
+                : '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true">'
+                    + '<path d="M21.4 11.1l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5'
+                    + 'a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8">'
+                    + '</path></svg>';
+            card.appendChild(attachIcon);
             const meta = el('div', 'chat-attachment-meta');
             meta.appendChild(el('div', 'chat-attachment-name', attachment.filename || 'file'));
             meta.appendChild(el('div', 'chat-attachment-sub',
@@ -392,14 +405,14 @@ window.DCodeChat = (function () {
         function showSelectionMenu(payload) {
             hideSelectionMenu();
             const menu = el('div', 'chat-selection-menu');
-            const quote = el('button', 'chat-selection-action', '❝ Quote');
+            const quote = el('button', 'chat-selection-action', 'Quote');
             quote.type = 'button';
             quote.onclick = () => {
                 addQuote(payload);
                 hideSelectionMenu();
                 clearBrowserSelection();
             };
-            const comment = el('button', 'chat-selection-action', '✎ Comment');
+            const comment = el('button', 'chat-selection-action', 'Comment');
             comment.type = 'button';
             comment.onclick = () => {
                 hideSelectionMenu();

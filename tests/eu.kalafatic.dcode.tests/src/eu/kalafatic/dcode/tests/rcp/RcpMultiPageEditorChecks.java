@@ -94,6 +94,33 @@ final class RcpMultiPageEditorChecks {
                 "the web application document must finish loading before the "
                         + "embedded navigation is probed");
 
+        // 3a. SWT rendering path: the real embedded WebKit browser must load the
+        // canonical EVO stylesheet and render the two-row workbench shell with
+        // applied theme colours (not an unstyled/blank document).
+        final String[] styleProbe = {""};
+        long shellDeadline = System.currentTimeMillis() + 15000;
+        while (System.currentTimeMillis() < shellDeadline) {
+            workbench.getDisplay().syncExec(() -> {
+                Object probe = finalEditor.evaluateInWebPage(
+                        "return (document.querySelector('link[href*=\"evo-ui/css/evo.css\"]')"
+                                + " ? 'css' : 'missing') + '|'"
+                                + " + document.querySelectorAll('.topbar-row').length + '|'"
+                                + " + getComputedStyle(document.body).backgroundColor;");
+                styleProbe[0] = String.valueOf(probe);
+            });
+            if (styleProbe[0].startsWith("css|2|")
+                    && !styleProbe[0].endsWith("rgba(0, 0, 0, 0)")) {
+                break;
+            }
+            Thread.sleep(200);
+        }
+        assertTrue(styleProbe[0].startsWith("css|2|"),
+                "the SWT Browser must load the canonical EVO stylesheet and the two-row "
+                        + "workbench shell — probe: " + styleProbe[0]);
+        assertTrue(!styleProbe[0].endsWith("rgba(0, 0, 0, 0)"),
+                "the SWT Browser must apply the canonical theme styles — probe: "
+                        + styleProbe[0]);
+
         // 3b. In-page navigation bridge: the shared navigation must switch the
         // editor page (settings ⇄ inference) without reloading the Web tab, and
         // the optional folder picker must be exposed to the embedded page.

@@ -1,18 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EVO-Code Control Room</title>
+<link rel="stylesheet" href="evo-ui/css/evo.css">
 <style>
-:root {
-  --bg: #0f1419; --panel: #161d26; --panel2: #1c2530; --border: #2a3542;
-  --text: #d5dde6; --muted: #8b98a8; --accent: #4da3ff;
-  --ok: #2ecc71; --warn: #f1c40f; --deg: #e67e22; --crit: #e74c3c; --off: #95a5a6; --unk: #7f8c8d;
-}
+/* Control Room layout — palette and shared components come from evo.css. */
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text);
-  font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  font: 13px/1.45 var(--sans); }
 header { display: flex; align-items: center; gap: 14px; padding: 12px 20px;
   border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
 h1 { font-size: 17px; margin: 0; font-weight: 600; }
@@ -85,6 +82,7 @@ svg text { fill: var(--text); font-size: 11px; }
     <a href="#learning">Learning</a><a href="#timeline">Timeline</a>
   </nav>
   <span class="refresh" id="refresh">—</span>
+  <button id="theme-btn" class="btn small" title="Toggle light/dark theme">Theme</button>
 </header>
 <main>
   <section id="live"><h2>Live Operations</h2>
@@ -114,6 +112,21 @@ svg text { fill: var(--text); font-size: 11px; }
 </main>
 <script>
 (function () {
+  var themeKey = 'dcode.theme';
+  function applyTheme() {
+    var theme = 'light';
+    try { theme = localStorage.getItem(themeKey) || 'light'; } catch (e) { /* ignore */ }
+    document.documentElement.dataset.theme = theme;
+  }
+  applyTheme();
+  var themeBtn = document.getElementById('theme-btn');
+  if (themeBtn) {
+    themeBtn.onclick = function () {
+      var next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem(themeKey, next); } catch (e) { /* ignore */ }
+    };
+  }
   var apiBase = window.location.origin + '/api/v1/controlroom';
 
   function badge(state) {
