@@ -124,10 +124,9 @@ window.DCodeChat = (function () {
         const contextList = el('div', 'chat-context-list');
         contextArea.appendChild(contextHead);
         contextArea.appendChild(contextList);
-        root.appendChild(contextArea);
 
-        // ---- composer ----
-        const composerWrap = el('div', 'evo-composer');
+        // ---- composer / input panel ----
+        const composerWrap = el('div', 'evo-composer chat-composer');
         const composerBox = el('div', 'evo-composer-box');
         const composer = el('textarea', 'chat-composer');
         composer.rows = 2;
@@ -137,23 +136,39 @@ window.DCodeChat = (function () {
 
         const bar = el('div', 'evo-composer-bar');
         const actions = el('div', 'evo-composer-actions');
-        const attachBtn = el('button', 'btn btn-small', 'Attach…');
+        const attachBtn = el('button', 'btn btn-small btn-ghost composer-tool');
         attachBtn.type = 'button';
         attachBtn.title = 'Attach files (or drag and drop them onto the composer)';
+        attachBtn.innerHTML = '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" '
+            + 'aria-hidden="true"><path d="M21.4 11.1l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8'
+            + 'l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8">'
+            + '</path></svg><span>Attach</span>';
         const fileInput = el('input', 'chat-file-input');
         fileInput.type = 'file';
         fileInput.multiple = true;
         fileInput.hidden = true;
-        const clearBtn = el('button', 'btn btn-small', 'New chat');
+        const clearBtn = el('button', 'btn btn-small btn-ghost composer-tool');
         clearBtn.type = 'button';
+        clearBtn.title = 'Start a new conversation';
+        clearBtn.innerHTML = '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" '
+            + 'aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>'
+            + '<span>New chat</span>';
         actions.appendChild(attachBtn);
         actions.appendChild(fileInput);
         actions.appendChild(clearBtn);
 
         const right = el('div', 'evo-composer-right');
-        const stopBtn = el('button', 'btn btn-danger', 'Stop');
+        const stopBtn = el('button', 'btn btn-small btn-danger composer-stop');
+        stopBtn.type = 'button';
         stopBtn.disabled = true;
-        const sendBtn = el('button', 'btn btn-primary', 'Send');
+        stopBtn.innerHTML = '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" '
+            + 'aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"></rect>'
+            + '</svg><span>Stop</span>';
+        const sendBtn = el('button', 'btn btn-small btn-primary composer-send');
+        sendBtn.type = 'button';
+        sendBtn.innerHTML = '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" '
+            + 'aria-hidden="true"><path d="M22 2L11 13"></path>'
+            + '<path d="M22 2l-7 20-4-9-9-4z"></path></svg><span>Send</span>';
         right.appendChild(stopBtn);
         right.appendChild(sendBtn);
 
@@ -163,7 +178,22 @@ window.DCodeChat = (function () {
         composerBox.appendChild(el('div', 'evo-composer-hint',
             'Enter to send · Shift+Enter for newline · select text for quote/comment'));
         composerWrap.appendChild(composerBox);
-        root.appendChild(composerWrap);
+
+        // Output/input panels are separated by a persisted resize sash.
+        const inputDock = el('div', 'chat-input-dock');
+        inputDock.appendChild(contextArea);
+        inputDock.appendChild(composerWrap);
+        root.appendChild(inputDock);
+        if (window.EVOShell && typeof window.EVOShell.split === 'function') {
+            window.EVOShell.split(transcript, inputDock, {
+                direction: 'vertical',
+                side: 'after',
+                storageKey: 'dcode.composer.height',
+                defaultSize: 112,
+                min: 84,
+                max: 360
+            });
+        }
 
         // ---- state ----
         let history = [];
@@ -211,16 +241,24 @@ window.DCodeChat = (function () {
             const bubble = el('div', 'chat-bubble');
             const head = el('div', 'chat-msg-head');
             head.appendChild(el('span', 'chat-msg-who', role === 'user' ? 'You' : 'EVO-Code'));
-            const copy = el('button', 'chat-copy', 'copy');
+            const copy = el('button', 'chat-copy');
             copy.type = 'button';
+            copy.title = 'Copy message';
+            const copyIcon = '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" '
+                + 'aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2">'
+                + '</rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1">'
+                + '</path></svg>';
+            copy.innerHTML = copyIcon + '<span>Copy</span>';
             copy.onclick = () => {
                 const content = bubble.querySelector('.chat-bubble-body');
                 const text = row.dataset.content
                     || (content ? content.innerText : '');
                 DCodeMarkdown.copyToClipboard(text)
                     .then(() => {
-                        copy.textContent = 'copied';
-                        setTimeout(() => { copy.textContent = 'copy'; }, 1400);
+                        copy.innerHTML = copyIcon + '<span>Copied</span>';
+                        setTimeout(() => {
+                            copy.innerHTML = copyIcon + '<span>Copy</span>';
+                        }, 1400);
                     })
                     .catch(() => {});
             };

@@ -20,35 +20,56 @@
 }
 
 /* =====================================================================
- * Splitter handles — injected between adjacent panels by shell.js.
+ * Splitter handles / resize sashes — injected between adjacent panels by shell.js.
  * ===================================================================== */
 .evo-splitter {
   flex: none;
   background: transparent;
   z-index: 20;
   position: relative;
+  touch-action: none;
+  outline: none;
 }
 .evo-splitter::after {
   content: "";
   position: absolute;
   background: var(--evo-border);
-  transition: background 120ms ease;
+  transition: background 120ms ease, opacity 120ms ease;
+  opacity: .85;
 }
-.evo-splitter--horizontal { width: 5px; cursor: col-resize; }
+.evo-splitter::before {
+  content: "";
+  position: absolute;
+  background: var(--evo-border-strong);
+  opacity: .55;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+.evo-splitter--horizontal { width: 6px; cursor: col-resize; }
 .evo-splitter--horizontal::after {
   left: 2px; top: 0; bottom: 0; width: 1px;
 }
-.evo-splitter--vertical { height: 5px; cursor: row-resize; }
+.evo-splitter--horizontal::before {
+  left: 2px; top: 50%; width: 3px; height: 32px;
+  margin-top: -16px; border-radius: 2px;
+}
+.evo-splitter--vertical { height: 6px; cursor: row-resize; }
 .evo-splitter--vertical::after {
   top: 2px; left: 0; right: 0; height: 1px;
 }
+.evo-splitter--vertical::before {
+  top: 2px; left: 50%; width: 42px; height: 3px;
+  margin-left: -21px; border-radius: 2px;
+}
 .evo-splitter:hover::after,
-.evo-splitter--active::after { background: var(--evo-accent); width: 1px; }
-.evo-splitter--vertical:hover::after,
-.evo-splitter--vertical.evo-splitter--active::after { width: auto; height: 1px; }
+.evo-splitter--active::after,
+.evo-splitter:focus-visible::after { background: var(--evo-accent); opacity: 1; }
+.evo-splitter:hover::before,
+.evo-splitter--active::before,
+.evo-splitter:focus-visible::before { background: var(--evo-accent); opacity: .9; }
+.evo-splitter:focus-visible { box-shadow: 0 0 0 2px var(--evo-accent-soft); }
 
 body.evo-dragging { cursor: col-resize; user-select: none; }
-body.evo-dragging-vertical { cursor: row-resize; }
+body.evo-dragging-vertical { cursor: row-resize; user-select: none; }
 
 /* =====================================================================
  * Command palette (Ctrl+K)

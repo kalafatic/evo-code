@@ -36,7 +36,7 @@ class FrontendDeliveryTest {
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js",
             "web/shared/nav.js");
 
-    private static final String BUILD = "web-20261215-r1";
+    private static final String BUILD = "web-20261216-r1";
 
     @Test
     void firstRowSelectorsAndProviderPopupAreDelivered() throws Exception {
@@ -213,6 +213,42 @@ class FrontendDeliveryTest {
                 "the shell must persist and apply bottom dock states");
         assertTrue(shellInit.contains("restoreLayout"),
                 "the shell must implement restore-default layout");
+    }
+
+    @Test
+    void inputOutputPanelsExposeResizeSashAndCompactControls() throws Exception {
+        var bundle = FrameworkUtil.getBundle(DCodeApi.class);
+        assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
+
+        String chat = readBundle(bundle, "web/js/chat.js");
+        assertTrue(chat.contains("chat-input-dock"),
+                "chat output and input panels must be distinct docked surfaces");
+        assertTrue(chat.contains("EVOShell.split"),
+                "chat input panel must be resizable through the shared sash");
+        assertTrue(chat.contains("dcode.composer.height"),
+                "chat composer height must be persisted");
+        assertTrue(chat.contains("composer-tool"),
+                "composer controls must use the compact tool styling");
+        assertFalse(chat.contains("chat-header"),
+                "chat must not reintroduce a redundant header row");
+
+        String css = readBundle(bundle, "web/css/app.css");
+        assertTrue(css.contains(".chat-input-dock"),
+                "compact input panel styling must be delivered");
+        assertTrue(css.contains(".chat-input-dock .evo-composer-box"),
+                "composer box must be unified inside the bordered input panel");
+        assertTrue(css.contains(".chat-view .chat-copy"),
+                "output message controls must be styled");
+        assertTrue(css.contains(".chat-view > .evo-splitter--vertical"),
+                "output/input resize sash must be styled");
+
+        String shellJs = readBundle(bundle, "web/shared/shell.js");
+        assertTrue(shellJs.contains("aria-orientation")
+                && shellJs.contains("keydown"),
+                "resize sashes must expose accessible separator semantics and keyboard resizing");
+        String shellCss = readBundle(bundle, "web/shared/shell.css");
+        assertTrue(shellCss.contains(".evo-splitter--vertical::before"),
+                "shared resize sashes must render a visible grip");
     }
 
     private static String readBundle(org.osgi.framework.Bundle bundle, String file)

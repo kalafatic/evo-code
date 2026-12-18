@@ -51,7 +51,7 @@
 
         function apply(size) {
             if (size == null) size = defaultSize;
-            size = Math.max(min, Math.min(max, size));
+            size = Math.round(Math.max(min, Math.min(max, size)));
             if (direction === "horizontal") {
                 target.style.width = size + "px";
                 target.style.flex = "none";
@@ -59,10 +59,38 @@
                 target.style.height = size + "px";
                 target.style.flex = "none";
             }
+            return size;
         }
+
+        handle.setAttribute("role", "separator");
+        handle.setAttribute("aria-orientation",
+            direction === "horizontal" ? "vertical" : "horizontal");
+        handle.setAttribute("tabindex", "0");
+        handle.title = direction === "horizontal"
+            ? "Drag to resize; double-click to reset"
+            : "Drag to resize panel height; double-click to reset";
 
         var saved = storageKey ? read() : null;
         apply(saved != null ? saved : defaultSize);
+
+        handle.addEventListener("keydown", function (keyEvent) {
+            var step = keyEvent.shiftKey ? 40 : 16;
+            var delta = 0;
+            if (direction === "horizontal") {
+                if (keyEvent.key === "ArrowLeft") delta = -step;
+                else if (keyEvent.key === "ArrowRight") delta = step;
+            } else if (keyEvent.key === "ArrowUp") {
+                delta = -step;
+            } else if (keyEvent.key === "ArrowDown") {
+                delta = step;
+            }
+            if (delta === 0) return;
+            keyEvent.preventDefault();
+            var current = direction === "horizontal" ? target.offsetWidth : target.offsetHeight;
+            var size = current + (opts.side === "after" ? -delta : delta);
+            var finalSize = apply(size);
+            if (storageKey) write(finalSize);
+        });
 
         handle.addEventListener("mousedown", function (downEvent) {
             downEvent.preventDefault();
