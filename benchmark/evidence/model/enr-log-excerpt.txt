@@ -1,0 +1,264 @@
+ENR service log excerpt (existing ENR service process; captured for benchmark evidence)
+Source: /tmp/opencode/enr_service_bench.log
+Relevant missing classes: ArchitectureDescriptor$HyperConnectionSpec, ai.enr.inference.GatedDeltaNet
+
+2026-12-18T05:02:59.303Z [INFO] Unloaded model MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0 (compute backend released)
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/runtime/EnrRuntime$ActiveStreamInfo
+	at ai.enr.runtime.EnrRuntime.activeStreams(EnrRuntime.java:336)
+	at ai.enr.manager.EnrManager.activeRequestsJson(EnrManager.java:2131)
+	at ai.enr.manager.EnrManager.diagnostics(EnrManager.java:2149)
+	at ai.enr.server.ManagerApiHandlers.lambda$hardware$0(ManagerApiHandlers.java:606)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.runtime.EnrRuntime$ActiveStreamInfo
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 13 more
+---
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.runtime.EnrRuntime$ActiveStreamInfo
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 13 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/runtime/EnrRuntime$ActiveStreamInfo
+	at ai.enr.runtime.EnrRuntime.activeStreams(EnrRuntime.java:336)
+	at ai.enr.manager.EnrManager.activeRequestsJson(EnrManager.java:2131)
+	at ai.enr.manager.EnrManager.diagnostics(EnrManager.java:2149)
+	at ai.enr.server.ManagerApiHandlers.lambda$diagnostics$0(ManagerApiHandlers.java:549)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+---
+	... 13 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/runtime/EnrRuntime$ActiveStreamInfo
+	at ai.enr.runtime.EnrRuntime.activeStreams(EnrRuntime.java:336)
+	at ai.enr.manager.EnrManager.activeRequestsJson(EnrManager.java:2131)
+	at ai.enr.manager.EnrManager.diagnostics(EnrManager.java:2149)
+	at ai.enr.server.ManagerApiHandlers.lambda$diagnostics$0(ManagerApiHandlers.java:549)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+---
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chatStream(EnrManager.java:1645)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:290)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+---
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:580)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:256)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+---
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:256)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+---
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$generate$0(OllamaApiHandlers.java:367)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+---
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$generate$0(OllamaApiHandlers.java:367)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+---
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:256)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+---
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:256)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+---
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:256)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+---
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:256)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+---
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+Caused by: java.lang.ClassNotFoundException: ai.enr.manager.EnrManager$OllamaCandidate
+	... 15 more
+Exception in thread "" java.lang.NoClassDefFoundError: ai/enr/manager/EnrManager$OllamaCandidate
+	at ai.enr.manager.EnrManager.findOllamaCandidate(EnrManager.java:1429)
+	at ai.enr.manager.EnrManager.computeBaseRoute(EnrManager.java:1229)
+	at ai.enr.manager.EnrManager.computeRoute(EnrManager.java:1139)
+	at ai.enr.manager.EnrManager.resolveRouting(EnrManager.java:1026)
+	at ai.enr.manager.EnrManager.chat(EnrManager.java:1598)
+	at ai.enr.server.OllamaApiHandlers.lambda$chat$0(OllamaApiHandlers.java:256)
+	at ai.enr.server.HttpSupport.lambda$cors$0(HttpSupport.java:155)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.AuthFilter.doFilter(AuthFilter.java:76)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:101)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange$LinkHandler.handle(ServerImpl.java:961)
+	at jdk.httpserver/com.sun.net.httpserver.Filter$Chain.doFilter(Filter.java:98)
+	at jdk.httpserver/sun.net.httpserver.ServerImpl$Exchange.run(ServerImpl.java:937)
+	at java.base/java.util.concurrent.ThreadPerTaskExecutor$TaskRunner.run(ThreadPerTaskExecutor.java:291)
+	at java.base/java.lang.VirtualThread.run(VirtualThread.java:460)
+---

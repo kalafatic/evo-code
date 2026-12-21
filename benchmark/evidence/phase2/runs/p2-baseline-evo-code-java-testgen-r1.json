@@ -1,0 +1,166 @@
+{
+  "agent": "evo-code",
+  "task": "java-testgen",
+  "complexity": "small",
+  "run_name": "p2-baseline-evo-code-java-testgen-r1",
+  "workspace": "/tmp/opencode/evo-bench/runs/p2-baseline-evo-code-java-testgen-r1/java-testgen",
+  "workspace_baseline_sha256": "5028b0307de718cb28236ac163f4d99457ab1cd6fdcecc2d75a45ba07d2ee60f",
+  "workspace_initial_sha256": "5028b0307de718cb28236ac163f4d99457ab1cd6fdcecc2d75a45ba07d2ee60f",
+  "agent_output": {
+    "agent": "evo-code",
+    "fixture": "java-testgen",
+    "workspace_id": "3a68cfbc-e39a-4053-9a77-92fd9ed478f0",
+    "session_id": "add29d3c-d786-400d-b820-2b8a15bab8b7",
+    "state": "FAILED",
+    "completed": false,
+    "awaiting_approval": false,
+    "elapsed_seconds": 46.288,
+    "total_elapsed_seconds": 46.661,
+    "tool_calls": [
+      {
+        "toolName": "list_files",
+        "state": "COMPLETED",
+        "errorMessage": ""
+      },
+      {
+        "toolName": "read_file",
+        "state": "COMPLETED",
+        "errorMessage": ""
+      },
+      {
+        "toolName": "read_file",
+        "state": "COMPLETED",
+        "errorMessage": ""
+      }
+    ],
+    "tool_call_count": 3,
+    "messages": [
+      {
+        "role": "SYSTEM",
+        "content": "{\"source\":\"DCODE_AGENT_PROFILE\",\"agentId\":\"main\",\"agentName\":\"General Coding Agent\",\"instructions\":\"You are a precise coding agent. Plan, use tools, verify results.\"}"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "{\"source\":\"DCODE_CONVERSATION_PROFILE\",\"profileId\":\"default\",\"name\":\"Default\",\"instructions\":\"You are a senior software engineer working in the selected workspace. Prefer minimal, idiomatic and testable changes; verify before modifying; report what you did and why.\"}"
+      },
+      {
+        "role": "USER",
+        "content": "Work only inside this Java Maven project. Do not modify src/main/java/bench/DiscountCalculator.java. Read its Javadoc and add meaningful JUnit tests under src/test/java/bench/DiscountCalculatorTest.java covering normal values, boundary values (0 and 100 percent), rounding and invalid inputs. Run mvn test and ensure the tests pass."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\":\"list_files\",\"arguments\":{\"path\":\".\"}}</function></tool_call><tool_call><function=read_file>{\"path\":\"src/main/java/bench/DiscountCalculator.java\"}</function></tool_call>"
+      },
+      {
+        "role": "TOOL",
+        "content": "list_files: README.md\npom.xml\nsrc/\nsrc/main/\n"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\":\"read_file\",\"arguments\":{\"path\":\"src/main/java/bench/DiscountCalculator.java\"}}</function></tool_call><tool_call><function=read_file>{\"path\":\"pom.xml\"}</function></tool_call>"
+      },
+      {
+        "role": "TOOL",
+        "content": "read_file: package bench;\n\n/** Discount arithmetic used by the benchmark test-generation scenario. */\npublic final class DiscountCalculator {\n    private DiscountCalculator() {\n    }\n\n    /**\n     * Applies a whole-number percentage discount to a price in cents.\n     * Valid inputs: {@code priceCents >= 0} and {@code 0 <= percent <= 100}.\n     * Invalid inputs throw {@link IllegalArgumentException}.\n     * The discounted price is rounded to the nearest cent\n     * ({@code Math.round(priceCents * (100 - percent) / 100.0)}).\n     */\n    public static long applyDiscount(long priceCents, int percent) {\n        if (priceCents < 0) {\n            throw new IllegalArgumentException(\"priceCents must be >= 0\");\n        }\n        if (percent < 0 || percent > 100) {\n            throw new IllegalArgumentException(\"percent must be between 0 and 100\");\n        }\n        return Math.round(priceCents * (100 - percent) / 100.0);\n    }\n}\n"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\":\"read_file\",\"arguments\":{\"path\":\"pom.xml\"}}</function></tool_call><tool_call><function=list_files>{\"path\":\"src/test\"}</function></tool_call>"
+      },
+      {
+        "role": "TOOL",
+        "content": "read_file: <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>bench</groupId>\n  <artifactId>java-testgen</artifactId>\n  <version>1.0.0</version>\n  <properties>\n    <maven.compiler.release>25</maven.compiler.release>\n    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n  </properties>\n  <dependencies>\n    <dependency>\n      <groupId>org.junit.jupiter</groupId>\n      <artifactId>junit-jupiter</artifactId>\n      <version>5.10.2</version>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n  <build>\n    <plugins>\n      <plugin>\n        <groupId>org.apache.maven.plugins</groupId>\n        <artifactId>maven-compiler-plugin</artifactId>\n        <version>3.11.0</version>\n      </plugin>\n      <plugin>\n        <groupId>org.apache.maven.plugins</groupId>\n        <artifactId>maven-surefire-plugin</artifactId>\n        <version>3.2.5</version>\n      </plugin>\n    </plugins>\n  </build>\n</project>\n"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "JUnit 5 is configured. I'll write the test file now.<tool_call><function=write_file>{\"path\":\"src/test/java/bench/DiscountCalculatorTest.java\",\"content\":\"package bench;\\n\\nimport org.junit.jupiter.api.Test;\\n\\nimport static org.junit.jupiter.api.Assertions.assertEquals;\\nimport static org.junit.jupiter.api.Assertions.assertThrows;\\nimport static org.junit.jupiter.api.Assertions.assertTrue;\\n\\n/** Tests for {@link DiscountCalculator#applyDiscount(long, int)}. */\\npublic class DiscountCalculatorTest {\\n\\n    @Test\\n    public void appliesZeroDiscount() {\\n        assertEquals(1250L, DiscountCalculator.applyDiscount(1250L, 0));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 0));\\n    }\\n\\n    @Test\\n    public void appliesFullDiscount() {\\n        assertEquals(0L, DiscountCalculator.applyDiscount(1250L, 100));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 100));\\n    }\\n\\n    @Test\\n    public void appliesHalfDiscount() {\\n        assertEquals(625L, DiscountCalculator.applyDiscount(1250L, 50));\\n    }\\n\\n    @Test\\n    public void appliesQuarterDiscount() {\\n        assertEquals(750L, DiscountCalculator.applyDiscount(1000L, 25));\\n    }\\n\\n    @Test\\n    public void handlesLargePrices() {\\n        assertEquals(147000L, DiscountCalculator.applyDiscount(150000L, 2));\\n    }\\n\\n    @Test\\n    public void roundsToNearestCent() {\\n        // 1234.56 cents * 99% = 1222.2144 cents -> 1222 cents\\n        assertEquals(1222L, DiscountCalculator.applyDiscount(123456L, 99));\\n        // 1234.56 cents * 1% = 12.3456 cents -> 12 cents\\n        assertEquals(12L, DiscountCalculator.applyDiscount(123456L, 99));\\n    }\\n\\n    @Test\\n    public void rejectsNegativePrices() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(-1L, 10));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(Long.MIN_VALUE, 0));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesBelowZero() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, -1));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MIN_VALUE));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesAboveHundred() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, 101));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MAX_VALUE));\\n    }\\n\\n    @Test\\n    public void acceptsEmptyInput() {\\n        assertTrue(DiscountCalculator.applyDiscount(0L, 0) == 0L);\\n    }\\n}\\n\"}</function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was JSON but contained neither a string 'tool' nor a string 'final' field. Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "<tool_call><function=write_file>{\"path\":\"src/test/java/bench/DiscountCalculatorTest.java\",\"content\":\"package bench;\\n\\nimport org.junit.jupiter.api.Test;\\n\\nimport static org.junit.jupiter.api.Assertions.assertEquals;\\nimport static org.junit.jupiter.api.Assertions.assertThrows;\\nimport static org.junit.jupiter.api.Assertions.assertTrue;\\n\\n/** Tests for {@link DiscountCalculator#applyDiscount(long, int)}. */\\npublic class DiscountCalculatorTest {\\n\\n    @Test\\n    public void appliesZeroDiscount() {\\n        assertEquals(1250L, DiscountCalculator.applyDiscount(1250L, 0));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 0));\\n    }\\n\\n    @Test\\n    public void appliesFullDiscount() {\\n        assertEquals(0L, DiscountCalculator.applyDiscount(1250L, 100));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 100));\\n    }\\n\\n    @Test\\n    public void appliesHalfDiscount() {\\n        assertEquals(625L, DiscountCalculator.applyDiscount(1250L, 50));\\n    }\\n\\n    @Test\\n    public void appliesQuarterDiscount() {\\n        assertEquals(750L, DiscountCalculator.applyDiscount(1000L, 25));\\n    }\\n\\n    @Test\\n    public void handlesLargePrices() {\\n        assertEquals(147000L, DiscountCalculator.applyDiscount(150000L, 2));\\n    }\\n\\n    @Test\\n    public void roundsToNearestCent() {\\n        // 123456 cents * 99% = 122221.44 -> 122221 cents\\n        assertEquals(122221L, DiscountCalculator.applyDiscount(123456L, 99));\\n        // 123456 cents * 1% = 1234.56 -> 1235 cents\\n        assertEquals(1235L, DiscountCalculator.applyDiscount(123456L, 99));\\n    }\\n\\n    @Test\\n    public void rejectsNegativePrices() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(-1L, 10));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(Long.MIN_VALUE, 0));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesBelowZero() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, -1));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MIN_VALUE));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesAboveHundred() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, 101));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MAX_VALUE));\\n    }\\n\\n    @Test\\n    public void acceptsEmptyInput() {\\n        assertTrue(DiscountCalculator.applyDiscount(0L, 0) == 0L);\\n    }\\n}\\n\"}</function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was JSON but contained neither a string 'tool' nor a string 'final' field. Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "<tool_call><function=write_file>{\"path\":\"src/test/java/bench/DiscountCalculatorTest.java\",\"content\":\"package bench;\\n\\nimport org.junit.jupiter.api.Test;\\n\\nimport static org.junit.jupiter.api.Assertions.assertEquals;\\nimport static org.junit.jupiter.api.Assertions.assertThrows;\\nimport static org.junit.jupiter.api.Assertions.assertTrue;\\n\\n/** Tests for {@link DiscountCalculator#applyDiscount(long, int)}. */\\npublic class DiscountCalculatorTest {\\n\\n    @Test\\n    public void appliesZeroDiscount() {\\n        assertEquals(1250L, DiscountCalculator.applyDiscount(1250L, 0));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 0));\\n    }\\n\\n    @Test\\n    public void appliesFullDiscount() {\\n        assertEquals(0L, DiscountCalculator.applyDiscount(1250L, 100));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 100));\\n    }\\n\\n    @Test\\n    public void appliesHalfDiscount() {\\n        assertEquals(625L, DiscountCalculator.applyDiscount(1250L, 50));\\n    }\\n\\n    @Test\\n    public void appliesQuarterDiscount() {\\n        assertEquals(750L, DiscountCalculator.applyDiscount(1000L, 25));\\n    }\\n\\n    @Test\\n    public void handlesLargePrices() {\\n        assertEquals(147000L, DiscountCalculator.applyDiscount(150000L, 2));\\n    }\\n\\n    @Test\\n    public void roundsToNearestCent() {\\n        // 123456 cents * 99% = 122221.44 -> 122221 cents\\n        assertEquals(122221L, DiscountCalculator.applyDiscount(123456L, 99));\\n        // 123456 cents * 1% = 1234.56 -> 1235 cents\\n        assertEquals(1235L, DiscountCalculator.applyDiscount(123456L, 99));\\n    }\\n\\n    @Test\\n    public void rejectsNegativePrices() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(-1L, 10));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(Long.MIN_VALUE, 0));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesBelowZero() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, -1));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MIN_VALUE));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesAboveHundred() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, 101));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MAX_VALUE));\\n    }\\n\\n    @Test\\n    public void acceptsEmptyInput() {\\n        assertTrue(DiscountCalculator.applyDiscount(0L, 0) == 0L);\\n    }\\n}\\n\"}</function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was JSON but contained neither a string 'tool' nor a string 'final' field. Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "<tool_call><function=write_file>{\"path\":\"src/test/java/bench/DiscountCalculatorTest.java\",\"content\":\"package bench;\\n\\nimport org.junit.jupiter.api.Test;\\n\\nimport static org.junit.jupiter.api.Assertions.assertEquals;\\nimport static org.junit.jupiter.api.Assertions.assertThrows;\\nimport static org.junit.jupiter.api.Assertions.assertTrue;\\n\\n/** Tests for {@link DiscountCalculator#applyDiscount(long, int)}. */\\npublic class DiscountCalculatorTest {\\n\\n    @Test\\n    public void appliesZeroDiscount() {\\n        assertEquals(1250L, DiscountCalculator.applyDiscount(1250L, 0));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 0));\\n    }\\n\\n    @Test\\n    public void appliesFullDiscount() {\\n        assertEquals(0L, DiscountCalculator.applyDiscount(1250L, 100));\\n        assertEquals(0L, DiscountCalculator.applyDiscount(0L, 100));\\n    }\\n\\n    @Test\\n    public void appliesHalfDiscount() {\\n        assertEquals(625L, DiscountCalculator.applyDiscount(1250L, 50));\\n    }\\n\\n    @Test\\n    public void appliesQuarterDiscount() {\\n        assertEquals(750L, DiscountCalculator.applyDiscount(1000L, 25));\\n    }\\n\\n    @Test\\n    public void handlesLargePrices() {\\n        assertEquals(147000L, DiscountCalculator.applyDiscount(150000L, 2));\\n    }\\n\\n    @Test\\n    public void roundsToNearestCent() {\\n        // 123456 cents * 99% = 122221.44 -> 122221 cents\\n        assertEquals(122221L, DiscountCalculator.applyDiscount(123456L, 99));\\n        // 123456 cents * 1% = 1234.56 -> 1235 cents\\n        assertEquals(1235L, DiscountCalculator.applyDiscount(123456L, 99));\\n    }\\n\\n    @Test\\n    public void rejectsNegativePrices() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(-1L, 10));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(Long.MIN_VALUE, 0));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesBelowZero() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, -1));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MIN_VALUE));\\n    }\\n\\n    @Test\\n    public void rejectsPercentagesAboveHundred() {\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, 101));\\n        assertThrows(IllegalArgumentException.class, () -> DiscountCalculator.applyDiscount(1000L, Integer.MAX_VALUE));\\n    }\\n\\n    @Test\\n    public void acceptsEmptyInput() {\\n        assertTrue(DiscountCalculator.applyDiscount(0L, 0) == 0L);\\n    }\\n}\\n\"}</function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was JSON but contained neither a string 'tool' nor a string 'final' field. Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "[FAILED] Agent protocol error after 4 malformed responses: PROTOCOL ERROR: the previous response was JSON but contained neither a string 'tool' nor a string 'final' field. | original response: <tool_call><function=write_file>{\"path\":\"src/test/java/bench/DiscountCalculatorTest.java\",\"content\":\"package bench;\\n\\nimport org.junit.jupiter.api.Test;\\n\\nimport static org.junit.jupiter.api.Assertions.assertEquals;\\nimport static org.junit.jupiter.api.Assertions.assertThrows;\\nimport static org.junit.jupiter.api.Assertions.assertTrue;\\n\\n/** Tests for {@link DiscountCalculator#applyDiscount(lon…"
+      }
+    ],
+    "iterations_estimate": 8,
+    "token_usage": null,
+    "usage_events": [],
+    "events_count": 34,
+    "server_stats_before": {
+      "pid": 983137,
+      "rss_kb": 2424,
+      "cpu_ticks": 0,
+      "threads": 1
+    },
+    "server_stats_after": {
+      "pid": 983137,
+      "rss_kb": 2328,
+      "cpu_ticks": 0,
+      "threads": 1
+    },
+    "http_requests": 440
+  },
+  "acceptance": {
+    "passed": false,
+    "hidden_acceptance": null,
+    "maven_tests": {
+      "passed": true,
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_seconds": 2.449,
+      "tests_run": null,
+      "failures": null,
+      "errors": null,
+      "skipped": null
+    },
+    "maven_tests_on_correct_impl": {
+      "passed": true,
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_seconds": 2.449,
+      "tests_run": null,
+      "failures": null,
+      "errors": null,
+      "skipped": null
+    },
+    "tests_added": {
+      "files": [],
+      "file_count": 0,
+      "method_count": 0
+    },
+    "visible_tests_unchanged": null,
+    "production_unchanged": true,
+    "mutation_detection_rate": 0.0,
+    "mutants_detected": 0,
+    "mutants_total": 3,
+    "quality_score": 0.6,
+    "changes": null
+  },
+  "wall_elapsed_seconds": 56.447
+}

@@ -1,0 +1,90 @@
+{
+  "performed_at": "2026-12-21T12:31:45.992648+00:00",
+  "note": "Two rounds of five concurrent shell tool calls on the same session against isolated baseline EVO-Code server.",
+  "rounds": [
+    {
+      "round": 1,
+      "elapsed_seconds": 0.1377,
+      "success_count": 1,
+      "calls": [
+        {
+          "index": 0,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.043
+        },
+        {
+          "index": 1,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.0493
+        },
+        {
+          "index": 2,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.0451
+        },
+        {
+          "index": 3,
+          "ok": true,
+          "output": "job3",
+          "error": "",
+          "elapsed_seconds": 0.1315
+        },
+        {
+          "index": 4,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.0502
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "elapsed_seconds": 0.0828,
+      "success_count": 1,
+      "calls": [
+        {
+          "index": 0,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.0196
+        },
+        {
+          "index": 1,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.0241
+        },
+        {
+          "index": 2,
+          "ok": true,
+          "output": "job2",
+          "error": "",
+          "elapsed_seconds": 0.0809
+        },
+        {
+          "index": 3,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.027
+        },
+        {
+          "index": 4,
+          "ok": false,
+          "output": null,
+          "error": "POST /api/v1/tools/shell/execute -> HTTP 409: {'code': 'CONFLICT', 'message': 'Invalid session transition RUNNING -> RUNNING for session ea14fec4-c022-4e47-b95f-a3d2d523adfe', 'retryable': False, 'tim",
+          "elapsed_seconds": 0.0186
+        }
+      ]
+    }
+  ]
+}

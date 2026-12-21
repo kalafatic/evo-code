@@ -1,0 +1,57 @@
+{
+  "domain": "autonomous_engineering",
+  "systems": {
+    "evo-code": {
+      "tasks_total": 6,
+      "tasks_accepted": 3,
+      "acceptance_completion_rate": 0.5,
+      "api_reported_completed": 1,
+      "api_completion_rate": 0.167,
+      "sessions_awaiting_human_approval": 1,
+      "human_interventions_performed": 0,
+      "human_approvals_required_for_completion": 1,
+      "total_tool_calls": 22,
+      "mean_tool_calls_per_task": 3.67,
+      "failed_tool_or_test_attempts": 3,
+      "recovery_successes_bugfix": 3,
+      "recovery_total_bugfix": 3,
+      "workflows_exercised": {
+        "understand_diagnose_fix_test": "java-bugfix runs",
+        "feature_across_modules_update_tests": "java-multimodule runs",
+        "feature_implementation_with_tests": "java-feature runs",
+        "test_generation_and_validation": "java-testgen runs"
+      },
+      "workflows_not_exercised": [
+        "safe architecture refactoring workflow",
+        "background process / multi-tool sandbox workflow",
+        "deliberate incorrect-assumption adaptation workflow"
+      ]
+    },
+    "opencode": {
+      "tasks_total": 6,
+      "tasks_accepted": 6,
+      "acceptance_completion_rate": 1.0,
+      "api_reported_completed": 6,
+      "api_completion_rate": 1.0,
+      "sessions_awaiting_human_approval": 0,
+      "human_interventions_performed": 0,
+      "human_approvals_required_for_completion": 0,
+      "total_tool_calls": 112,
+      "mean_tool_calls_per_task": 18.67,
+      "failed_tool_or_test_attempts": 1,
+      "recovery_successes_bugfix": 3,
+      "recovery_total_bugfix": 3,
+      "workflows_exercised": {
+        "understand_diagnose_fix_test": "java-bugfix runs",
+        "feature_across_modules_update_tests": "java-multimodule runs",
+        "feature_implementation_with_tests": "java-feature runs",
+        "test_generation_and_validation": "java-testgen runs"
+      },
+      "workflows_not_exercised": [
+        "safe architecture refactoring workflow",
+        "background process / multi-tool sandbox workflow",
+        "deliberate incorrect-assumption adaptation workflow"
+      ]
+    }
+  }
+}

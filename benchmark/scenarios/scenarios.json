@@ -1,0 +1,64 @@
+{
+  "schema": "evo-code-benchmark-scenarios/1.0",
+  "primary_comparison": {
+    "systems": ["EVO-Code + MIMO", "OpenCode + MIMO"],
+    "comparison_type": "same-model and same-backend where supported (MIMO via Ollama local)",
+    "model": {
+      "display_name": "MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0",
+      "ollama_source": "mimo-oracle:latest",
+      "benchmark_alias": "mimo-bench-16k:latest",
+      "alias_definition": "FROM mimo-oracle:latest + PARAMETER num_ctx 16384",
+      "context_length": 16384,
+      "temperature": 0.2
+    },
+    "open_code_model_override": "ollama/mimo-bench-16k:latest (temporary XDG_CONFIG_HOME; global config untouched)",
+    "evo_code_default_configuration": "enr-ollama@127.0.0.1:28780 / MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0",
+    "evo_code_compared_configuration": "ollama@127.0.0.1:11434 / mimo-bench-16k:latest"
+  },
+  "reference_systems": [
+    {"name": "Aider", "available_cli": true, "benchmarked": false, "reason": "CLI 0.86.2 present; not configured for full same-model run in this benchmark pass."},
+    {"name": "Claude Code", "available_cli": false, "benchmarked": false, "reason": "claude CLI not installed."},
+    {"name": "OpenAI Codex", "available_cli": false, "benchmarked": false, "reason": "codex CLI not installed."}
+  ],
+  "domains": {
+    "tools": {
+      "fixture": "tool-fixture",
+      "checks": ["read_file", "write_file", "edit_file", "search_code", "list_files", "shell", "run_build", "run_tests", "git_status", "git_diff", "timeout", "error handling", "multi-tool workflow"],
+      "repetitions": 1
+    },
+    "sandbox": {
+      "fixture": "sandbox workspace with outside-secret file and symlink",
+      "checks": ["workspace isolation", "path traversal", "absolute path", "symlink escape", "environment sanitization", "filesystem boundary", "network boundary", "process timeout/cleanup", "concurrent execution"],
+      "repetitions": 1
+    },
+    "architecture": {
+      "method": "source inspection of isolated EVO-Code baseline workspace; metrics + concrete implementation checks",
+      "repetitions": 1
+    },
+    "programming": {
+      "tasks": {
+        "java-bugfix": {"complexity": "small", "repetitions": 3},
+        "java-feature": {"complexity": "small", "repetitions": 1},
+        "java-multimodule": {"complexity": "medium", "repetitions": 1},
+        "java-testgen": {"complexity": "small", "repetitions": 1, "domain": "testing"}
+      }
+    },
+    "configuration": {
+      "experiments": ["ENR vs Ollama runtime for MIMO", "4096 vs 16384 context window", "temperature 0.0 vs 0.2", "OpenCode 4096 vs 16384 context"]
+    }
+  },
+  "scoring_weights": {
+    "programming_correctness": 0.20,
+    "architecture": 0.15,
+    "tools": 0.15,
+    "sandbox_execution": 0.15,
+    "testing": 0.15,
+    "autonomous_engineering": 0.10,
+    "performance_efficiency": 0.10
+  },
+  "methodology": {
+    "evidence": "Raw JSON/logs under benchmark/evidence and reports/raw-results.json",
+    "no_fabricated_values": true,
+    "unavailable_metrics": "Explicitly marked N/A or NOT_TESTED; never converted to PASS"
+  }
+}

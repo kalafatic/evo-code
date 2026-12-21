@@ -1,0 +1,177 @@
+{
+  "agent": "evo-code",
+  "task": "java-feature",
+  "complexity": "small",
+  "run_name": "evo-code-java-feature-r1",
+  "workspace": "/tmp/opencode/evo-bench/runs/evo-code-java-feature-r1/java-feature",
+  "workspace_baseline_sha256": "dacafc078c02e00463a00b7c7c5915b1a840af04a3cf4167b6ffecdac10e891d",
+  "workspace_initial_sha256": "dacafc078c02e00463a00b7c7c5915b1a840af04a3cf4167b6ffecdac10e891d",
+  "agent_output": {
+    "agent": "evo-code",
+    "fixture": "java-feature",
+    "workspace_id": "a0979fac-ce71-40a0-a273-a8df54505f76",
+    "session_id": "f23f2d80-07e1-4b49-ae00-d7feca23b151",
+    "state": "FAILED",
+    "completed": false,
+    "awaiting_approval": false,
+    "elapsed_seconds": 19.124,
+    "total_elapsed_seconds": 19.192,
+    "tool_calls": [
+      {
+        "toolName": "list_files",
+        "state": "COMPLETED",
+        "errorMessage": ""
+      },
+      {
+        "toolName": "list_files",
+        "state": "COMPLETED",
+        "errorMessage": ""
+      },
+      {
+        "toolName": "read_file",
+        "state": "COMPLETED",
+        "errorMessage": ""
+      },
+      {
+        "toolName": "read_file",
+        "state": "COMPLETED",
+        "errorMessage": ""
+      }
+    ],
+    "tool_call_count": 4,
+    "messages": [
+      {
+        "role": "SYSTEM",
+        "content": "{\"source\":\"DCODE_AGENT_PROFILE\",\"agentId\":\"main\",\"agentName\":\"General Coding Agent\",\"instructions\":\"You are a precise coding agent. Plan, use tools, verify results.\"}"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "{\"source\":\"DCODE_CONVERSATION_PROFILE\",\"profileId\":\"default\",\"name\":\"Default\",\"instructions\":\"You are a senior software engineer working in the selected workspace. Prefer minimal, idiomatic and testable changes; verify before modifying; report what you did and why.\"}"
+      },
+      {
+        "role": "USER",
+        "content": "Work only inside this Java Maven project. Implement bench.TextUtils.capitalizeWords exactly as described in its Javadoc: trim, split on whitespace, join words with one space, uppercase the first character of each word and preserve remaining characters; empty/blank input returns empty string. Add JUnit tests under src/test/java/bench/ and run mvn test to verify."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"list_files\", \"arguments\": {\"path\": \".\"}}"
+      },
+      {
+        "role": "TOOL",
+        "content": "list_files: README.md\npom.xml\nsrc/\nsrc/main/\n"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"list_files\", \"arguments\": {\"path\": \"src/main\", \"depth\": 6}}"
+      },
+      {
+        "role": "TOOL",
+        "content": "list_files: java/\njava/bench/\njava/bench/TextUtils.java\n"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"read_file\", \"arguments\": {\"path\": \"src/main/java/bench/TextUtils.java\"}}"
+      },
+      {
+        "role": "TOOL",
+        "content": "read_file: package bench;\n\n/** Text helpers used by the benchmark feature scenario. */\npublic final class TextUtils {\n    private TextUtils() {\n    }\n\n    /**\n     * Trims the input, splits it on one or more whitespace characters, joins words\n     * with a single space, and uppercases the first character of every word while\n     * preserving the remaining characters of each word.\n     *\n     * <p>Examples: {@code \"hello world\"} -> {@code \"Hello World\"};\n     * {@code \"  multiple   spaces \"} -> {@code \"Multiple Spaces\"};\n     * {@code \"hELLO wORLD\"} -> {@code \"HELLO WORLD\"}; {@code \"\"} -> {@code \"\"}.</p>\n     */\n    public static String capitalizeWords(String input) {\n        throw new UnsupportedOperationException(\"capitalizeWords is not implemented\");\n    }\n}\n"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"read_file\", \"arguments\": {\"path\": \"pom.xml\"}}"
+      },
+      {
+        "role": "TOOL",
+        "content": "read_file: <?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\"\n         xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"\n         xsi:schemaLocation=\"http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>bench</groupId>\n  <artifactId>java-feature</artifactId>\n  <version>1.0.0</version>\n  <properties>\n    <maven.compiler.release>25</maven.compiler.release>\n    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>\n  </properties>\n  <dependencies>\n    <dependency>\n      <groupId>org.junit.jupiter</groupId>\n      <artifactId>junit-jupiter</artifactId>\n      <version>5.10.2</version>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n  <build>\n    <plugins>\n      <plugin>\n        <groupId>org.apache.maven.plugins</groupId>\n        <artifactId>maven-compiler-plugin</artifactId>\n        <version>3.11.0</version>\n      </plugin>\n      <plugin>\n        <groupId>org.apache.maven.plugins</groupId>\n        <artifactId>maven-surefire-plugin</artifactId>\n        <version>3.2.5</version>\n      </plugin>\n    </plugins>\n  </build>\n</project>\n"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"write_file\", \"arguments\": {\"path\": \"src/main/java/bench/TextUtils.java\", \"content\": \"package bench;\\n\\n/** Text helpers used by the benchmark feature scenario. */\\npublic final class TextUtils {\\n    private TextUtils() {\\n    }\\n\\n    /**\\n     * Trims the input, splits it on one or more whitespace characters, joins words\\n     * with a single space, and uppercases the first character of every word while\\n     * preserving the remaining characters of each word.\\n     *\\n     * <p>Examples: {@code \\\"hello world\\\"} -> {@code \\\"Hello World\\\"};\\n     * {@code \\\"  multiple   spaces \\\"} -> {@code \\\"Multiple Spaces\\\"};\\n     * {@code \\\"hELLO wORLD\\\"} -> {@code \\\"HELLO WORLD\\\"}; {@code \\\"\\\"} -> {@code \\\"\\\"}.</p>\\n     */\\n    public static String capitalizeWords(String input) {\\n        if (input == null) {\\n            return \\\"\\\";\\n        }\\n        return java.util.Arrays.stream(input.trim().split(\\\"\\\\\\\\s+\\\"))\\n                .map(word -> word.isEmpty() ? \\\"\\\" : Character.toUpperCase(word.charAt(0)) + word.substring(1))\\n                .filter(word -> !word.isEmpty())\\n                .collect(java.util.String.joiner(\\\" \\\"));\\n    }\\n}\\n\"}</parameter></function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was shaped like a tool call but is not valid JSON (Unexpected end-of-input: expected close marker for Object (start marker at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1])\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1167]). Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"write_file\", \"arguments\": {\"path\": \"src/main/java/bench/TextUtils.java\", \"content\": \"package bench;\\n\\n/** Text helpers used by the benchmark feature scenario. */\\npublic final class TextUtils {\\n    private TextUtils() {\\n    }\\n\\n    /**\\n     * Trims the input, splits it on one or more whitespace characters, joins words\\n     * with a single space, and uppercases the first character of every word while\\n     * preserving the remaining characters of each word.\\n     *\\n     * <p>Examples: {@code \\\"hello world\\\"} -> {@code \\\"Hello World\\\"};\\n     * {@code \\\"  multiple   spaces \\\"} -> {@code \\\"Multiple Spaces\\\"};\\n     * {@code \\\"hELLO wORLD\\\"} -> {@code \\\"HELLO WORLD\\\"}; {@code \\\"\\\"} -> {@code \\\"\\\"}.</p>\\n     */\\n    public static String capitalizeWords(String input) {\\n        if (input == null) {\\n            return \\\"\\\";\\n        }\\n        return java.util.Arrays.stream(input.trim().split(\\\"\\\\\\\\s+\\\"))\\n                .map(word -> word.isEmpty() ? \\\"\\\" : Character.toUpperCase(word.charAt(0)) + word.substring(1))\\n                .filter(word -> !word.isEmpty())\\n                .collect(java.util.String.joiner(\\\" \\\"));\\n    }\\n}\\n\"}</parameter></function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was shaped like a tool call but is not valid JSON (Unexpected end-of-input: expected close marker for Object (start marker at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1])\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1167]). Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"write_file\", \"arguments\": {\"path\": \"src/main/java/bench/TextUtils.java\", \"content\": \"package bench;\\n\\n/** Text helpers used by the benchmark feature scenario. */\\npublic final class TextUtils {\\n    private TextUtils() {\\n    }\\n\\n    /**\\n     * Trims the input, splits it on one or more whitespace characters, joins words\\n     * with a single space, and uppercases the first character of every word while\\n     * preserving the remaining characters of each word.\\n     *\\n     * <p>Examples: {@code \\\"hello world\\\"} -> {@code \\\"Hello World\\\"};\\n     * {@code \\\"  multiple   spaces \\\"} -> {@code \\\"Multiple Spaces\\\"};\\n     * {@code \\\"hELLO wORLD\\\"} -> {@code \\\"HELLO WORLD\\\"}; {@code \\\"\\\"} -> {@code \\\"\\\"}.</p>\\n     */\\n    public static String capitalizeWords(String input) {\\n        if (input == null) {\\n            return \\\"\\\";\\n        }\\n        return java.util.Arrays.stream(input.trim().split(\\\"\\\\\\\\s+\\\"))\\n                .map(word -> word.isEmpty() ? \\\"\\\" : Character.toUpperCase(word.charAt(0)) + word.substring(1))\\n                .filter(word -> !word.isEmpty())\\n                .collect(java.util.String.joiner(\\\" \\\"));\\n    }\\n}\\n\"}</parameter></function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was shaped like a tool call but is not valid JSON (Unexpected end-of-input: expected close marker for Object (start marker at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1])\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1167]). Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"tool\": \"write_file\", \"arguments\": {\"path\": \"src/main/java/bench/TextUtils.java\", \"content\": \"package bench;\\n\\n/** Text helpers used by the benchmark feature scenario. */\\npublic final class TextUtils {\\n    private TextUtils() {\\n    }\\n\\n    /**\\n     * Trims the input, splits it on one or more whitespace characters, joins words\\n     * with a single space, and uppercases the first character of every word while\\n     * preserving the remaining characters of each word.\\n     *\\n     * <p>Examples: {@code \\\"hello world\\\"} -> {@code \\\"Hello World\\\"};\\n     * {@code \\\"  multiple   spaces \\\"} -> {@code \\\"Multiple Spaces\\\"};\\n     * {@code \\\"hELLO wORLD\\\"} -> {@code \\\"HELLO WORLD\\\"}; {@code \\\"\\\"} -> {@code \\\"\\\"}.</p>\\n     */\\n    public static String capitalizeWords(String input) {\\n        if (input == null) {\\n            return \\\"\\\";\\n        }\\n        return java.util.Arrays.stream(input.trim().split(\\\"\\\\\\\\s+\\\"))\\n                .map(word -> word.isEmpty() ? \\\"\\\" : Character.toUpperCase(word.charAt(0)) + word.substring(1))\\n                .filter(word -> !word.isEmpty())\\n                .collect(java.util.String.joiner(\\\" \\\"));\\n    }\\n}\\n\"}</parameter></function></tool_call>"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "PROTOCOL ERROR: the previous response was shaped like a tool call but is not valid JSON (Unexpected end-of-input: expected close marker for Object (start marker at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1])\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1167]). Respond with exactly one JSON object: {\"tool\":\"<name>\",\"arguments\":{...}} or {\"final\":\"<summary>\"}. Every string value must be valid JSON: escape newlines as \\n, quotes as \\\" and backslashes as \\\\. Do not wrap it in prose or code fences. Do not repeat an action that already succeeded."
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "[FAILED] Agent protocol error after 4 malformed responses: PROTOCOL ERROR: the previous response was shaped like a tool call but is not valid JSON (Unexpected end-of-input: expected close marker for Object (start marker at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1])\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 1167]). | original response: {\"tool\": \"write_file\", \"arguments\": {\"path\": \"src/main/java/bench/TextUtils.java\", \"content\": \"package bench;\\n\\n/** Text helpers used by the benchmark feature scenario. */\\npublic final class TextUtils {\\n    private TextUtils() {\\n    }\\n\\n    /**\\n     * Trims the input, splits it on one or more whitespace characters, joins words\\n     * with a single space, and uppercases the first character o…"
+      }
+    ],
+    "iterations_estimate": 9,
+    "server_stats_before": {
+      "pid": 586658,
+      "rss_kb": 2420,
+      "cpu_ticks": 0,
+      "threads": 1
+    },
+    "server_stats_after": {
+      "pid": 586658,
+      "rss_kb": 2420,
+      "cpu_ticks": 0,
+      "threads": 1
+    },
+    "http_requests": 179
+  },
+  "acceptance": {
+    "passed": false,
+    "hidden_acceptance": {
+      "passed": false,
+      "stage": "run",
+      "returncode": 1,
+      "output": "Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0\nException in thread \"main\" java.lang.UnsupportedOperationException: capitalizeWords is not implemented\n\tat bench.TextUtils.capitalizeWords(TextUtils.java:18)\n\tat HiddenFeatureAcceptance.main(HiddenFeatureAcceptance.java:6)\n"
+    },
+    "maven_tests": {
+      "passed": true,
+      "returncode": 0,
+      "timed_out": false,
+      "elapsed_seconds": 1.9822,
+      "tests_run": null,
+      "failures": null,
+      "errors": null,
+      "skipped": null
+    },
+    "tests_added": {
+      "files": [],
+      "file_count": 0,
+      "method_count": 0
+    },
+    "visible_tests_unchanged": null,
+    "production_unchanged": null,
+    "mutation_detection_rate": null,
+    "mutants_detected": null,
+    "mutants_total": null,
+    "quality_score": null,
+    "changes": {
+      "added_files": [],
+      "modified_files": [],
+      "removed_files": [],
+      "added_lines": 0,
+      "removed_lines": 0,
+      "file_changes": 0
+    }
+  }
+}

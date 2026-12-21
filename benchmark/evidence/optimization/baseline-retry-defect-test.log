@@ -1,0 +1,722 @@
+[INFO] Scanning for projects...
+[INFO] Tycho Version:  5.0.4 (c4349ee27dfde2817dfc7121b5f84bfb9eeb0195)
+[INFO] Tycho Mode:     project
+[INFO] Tycho Builder:  maven
+[INFO] Build Threads:  1
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] DCode - Parent                                                     [pom]
+[INFO] DCode - Target Platform                      [eclipse-target-definition]
+[INFO] DCode - Core                                            [eclipse-plugin]
+[INFO] org.slf4j.nop                                           [eclipse-plugin]
+[INFO] DCode - Repositories                                    [eclipse-plugin]
+[INFO] DCode - Config                                          [eclipse-plugin]
+[INFO] DCode - Client                                          [eclipse-plugin]
+[INFO] DCode - CLI                                             [eclipse-plugin]
+[INFO] DCode - Harness                                         [eclipse-plugin]
+[INFO] DCode - Java Tooling                                    [eclipse-plugin]
+[INFO] DCode - Persistence                                     [eclipse-plugin]
+[INFO] DCode - Server                                          [eclipse-plugin]
+[INFO] DCode - Inference Presentation                          [eclipse-plugin]
+[INFO] DCode - UI                                              [eclipse-plugin]
+[INFO] DCode - Feature                                        [eclipse-feature]
+[INFO] DCode - Product                                     [eclipse-repository]
+[INFO] DCode - Tests                                      [eclipse-test-plugin]
+[INFO] 
+[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.parent >------------
+[INFO] Building DCode - Parent 2.6.12-SNAPSHOT                           [1/17]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.target >------------
+[INFO] Building DCode - Target Platform 2.6.12-SNAPSHOT                  [2/17]
+[INFO]   from targetplatform/eu.kalafatic.dcode.target/pom.xml
+[INFO] ---------------------[ eclipse-target-definition ]----------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-target-definition (default-package-target-definition) @ eu.kalafatic.dcode.target ---
+[INFO] 
+[INFO] -------------< eu.kalafatic.dcode:eu.kalafatic.dcode.core >-------------
+[INFO] Building DCode - Core 2.6.12-SNAPSHOT                             [3/17]
+[INFO]   from plugins/eu.kalafatic.dcode.core/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] Resolving target definition file:/tmp/opencode/evo-bench/workspace-base/targetplatform/eu.kalafatic.dcode.target/eu.kalafatic.dcode.target.target for environments=[linux/gtk/x86_64], include source mode=honor, referenced repository mode =include, execution environment=StandardEEResolutionHints [executionEnvironment=OSGi profile 'JavaSE-25' { source level: 25, target level: 25}] with Tycho Provisioning Agent (extension>org.eclipse.tycho:tycho-maven-plugin:5.0.4)
+[INFO] ### Using TychoRepositoryTransport for remote P2 access ###
+[INFO]     Cache location:         /home/petr/.m2/repository/.cache/tycho
+[INFO]     Transport mode:         online
+[INFO]     Http Transport type:    Java11Client
+[INFO]     Update mode:            cache first
+[INFO]     Minimum cache duration: 60 minutes
+[INFO]       (you can configure this with -Dtycho.p2.transport.min-cache-minutes=<desired minimum cache duration>)
+[INFO] Reading slf4j.api-2.0.17.jar
+[WARNING] p2 repository with URL https://download.eclipse.org/releases/2025-12 is associated with multiple IDs; was '', now is 'eclipse-2024-03'
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.core ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.core ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.core ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.core ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.core ---
+[INFO] Resolving class path of DCode - Core
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.core ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.core/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.core ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.core ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.core ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.core ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.core/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.core ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.core ---
+[INFO] 1 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.core ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.core/target/eu.kalafatic.dcode.core-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.core ---
+[INFO] 
+[INFO] ------------------< eu.kalafatic.dcode:org.slf4j.nop >------------------
+[INFO] Building org.slf4j.nop 2.6.12-SNAPSHOT                            [4/17]
+[INFO]   from plugins/org.slf4j.nop/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ org.slf4j.nop ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ org.slf4j.nop ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ org.slf4j.nop ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ org.slf4j.nop ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ org.slf4j.nop ---
+[INFO] Resolving class path of org.slf4j.nop
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ org.slf4j.nop ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/org.slf4j.nop/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ org.slf4j.nop ---
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ org.slf4j.nop ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ org.slf4j.nop ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ org.slf4j.nop ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/org.slf4j.nop/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ org.slf4j.nop ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ org.slf4j.nop ---
+[INFO] 3 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ org.slf4j.nop ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/org.slf4j.nop/target/org.slf4j.nop-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ org.slf4j.nop ---
+[INFO] 
+[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.repositories >---------
+[INFO] Building DCode - Repositories 2.6.12-SNAPSHOT                     [5/17]
+[INFO]   from plugins/eu.kalafatic.dcode.repositories/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.repositories ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.repositories ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.repositories ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.repositories ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.repositories ---
+[INFO] Resolving class path of DCode - Repositories
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.repositories ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.repositories/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.repositories ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.repositories ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.repositories ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.repositories ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.repositories/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.repositories ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.repositories ---
+[INFO] 3 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.repositories ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.repositories/target/eu.kalafatic.dcode.repositories-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.repositories ---
+[INFO] 
+[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.config >------------
+[INFO] Building DCode - Config 2.6.12-SNAPSHOT                           [6/17]
+[INFO]   from plugins/eu.kalafatic.dcode.config/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.config ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.config ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.config ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.config ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.config ---
+[INFO] Resolving class path of DCode - Config
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.config ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.config/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.config ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.config ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.config ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.config ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.config/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.config ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.config ---
+[INFO] 4 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.config ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.config/target/eu.kalafatic.dcode.config-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.config ---
+[INFO] 
+[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.client >------------
+[INFO] Building DCode - Client 2.6.12-SNAPSHOT                           [7/17]
+[INFO]   from plugins/eu.kalafatic.dcode.client/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.client ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.client ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.client ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.client ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.client ---
+[INFO] Resolving class path of DCode - Client
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.client ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.client/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.client ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.client ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.client ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.client ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.client/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.client ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.client ---
+[INFO] 4 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.client ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.client ---
+[INFO] 
+[INFO] -------------< eu.kalafatic.dcode:eu.kalafatic.dcode.cli >--------------
+[INFO] Building DCode - CLI 2.6.12-SNAPSHOT                              [8/17]
+[INFO]   from plugins/eu.kalafatic.dcode.cli/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.cli ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.cli ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.cli ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.cli ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.cli ---
+[INFO] Resolving class path of DCode - CLI
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.cli ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.cli/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.cli ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.cli ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.cli ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.cli ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.cli/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.cli ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.cli ---
+[INFO] 7 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.cli ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.cli/target/eu.kalafatic.dcode.cli-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.cli ---
+[INFO] 
+[INFO] -----------< eu.kalafatic.dcode:eu.kalafatic.dcode.harness >------------
+[INFO] Building DCode - Harness 2.6.12-SNAPSHOT                          [9/17]
+[INFO]   from plugins/eu.kalafatic.dcode.harness/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.harness ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.harness ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.harness ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.harness ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.harness ---
+[INFO] Resolving class path of DCode - Harness
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.harness ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.harness/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.harness ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.harness ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.harness ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.harness ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.harness/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.harness ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.harness ---
+[INFO] 9 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.harness ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.harness/target/eu.kalafatic.dcode.harness-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.harness ---
+[INFO] 
+[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.java.tooling >---------
+[INFO] Building DCode - Java Tooling 2.6.12-SNAPSHOT                    [10/17]
+[INFO]   from plugins/eu.kalafatic.dcode.java.tooling/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] Resolving class path of DCode - Java Tooling
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.java.tooling/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.java.tooling/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 36 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.java.tooling/target/eu.kalafatic.dcode.java.tooling-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] 
+[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.persistence >----------
+[INFO] Building DCode - Persistence 2.6.12-SNAPSHOT                     [11/17]
+[INFO]   from plugins/eu.kalafatic.dcode.persistence/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.persistence ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.persistence ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.persistence ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.persistence ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.persistence ---
+[INFO] Resolving class path of DCode - Persistence
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.persistence ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.persistence/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.persistence ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.persistence ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.persistence ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.persistence ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.persistence/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.persistence ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.persistence ---
+[INFO] 6 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.persistence ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.persistence/target/eu.kalafatic.dcode.persistence-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.persistence ---
+[INFO] 
+[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.server >------------
+[INFO] Building DCode - Server 2.6.12-SNAPSHOT                          [12/17]
+[INFO]   from plugins/eu.kalafatic.dcode.server/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.server ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.server ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.server ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.server ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.server ---
+[INFO] Resolving class path of DCode - Server
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.server ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.server/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.server ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.server ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.server ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.server ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.server/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.server ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.server ---
+[INFO] 20 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.server ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.server/target/eu.kalafatic.dcode.server-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.server ---
+[INFO] 
+[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.ui.inference >---------
+[INFO] Building DCode - Inference Presentation 2.6.12-SNAPSHOT          [13/17]
+[INFO]   from plugins/eu.kalafatic.dcode.ui.inference/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] Resolving class path of DCode - Inference Presentation
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.ui.inference/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.ui.inference/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 7 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.ui.inference/target/eu.kalafatic.dcode.ui.inference-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] 
+[INFO] --------------< eu.kalafatic.dcode:eu.kalafatic.dcode.ui >--------------
+[INFO] Building DCode - UI 2.6.12-SNAPSHOT                              [14/17]
+[INFO]   from plugins/eu.kalafatic.dcode.ui/pom.xml
+[INFO] ---------------------------[ eclipse-plugin ]---------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.ui ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.ui ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.ui ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.ui ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.ui ---
+[INFO] Resolving class path of DCode - UI
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.ui ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.ui/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.ui ---
+[INFO] Nothing to compile - all classes are up to date
+[INFO] 
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.ui ---
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.ui ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.ui ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.ui/src/test/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.ui ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.ui ---
+[INFO] 64 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.ui ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/plugins/eu.kalafatic.dcode.ui/target/eu.kalafatic.dcode.ui-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.ui ---
+[INFO] 
+[INFO] -----------< eu.kalafatic.dcode:eu.kalafatic.dcode.feature >------------
+[INFO] Building DCode - Feature 2.6.12-SNAPSHOT                         [15/17]
+[INFO]   from features/eu.kalafatic.dcode.feature/pom.xml
+[INFO] --------------------------[ eclipse-feature ]---------------------------
+[INFO] Resolving dependencies of MavenProject: eu.kalafatic.dcode:eu.kalafatic.dcode.feature:2.6.12-SNAPSHOT @ /tmp/opencode/evo-bench/workspace-base/features/eu.kalafatic.dcode.feature/pom.xml
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier-aggregator (default-build-qualifier-aggregator) @ eu.kalafatic.dcode.feature ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.feature ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.feature ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.feature ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.feature ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/features/eu.kalafatic.dcode.feature/src/main/resources
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.feature ---
+[INFO] 111 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-feature (default-package-feature) @ eu.kalafatic.dcode.feature ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/features/eu.kalafatic.dcode.feature/target/eu.kalafatic.dcode.feature-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.feature ---
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:feature-p2-metadata (default-feature-p2-metadata) @ eu.kalafatic.dcode.feature ---
+[INFO] 
+[INFO] -----------< eu.kalafatic.dcode:eu.kalafatic.dcode.product >------------
+[INFO] Building DCode - Product 2.6.12-SNAPSHOT                         [16/17]
+[INFO]   from product/eu.kalafatic.dcode.product/pom.xml
+[INFO] -------------------------[ eclipse-repository ]-------------------------
+[INFO] Resolving dependencies of MavenProject: eu.kalafatic.dcode:eu.kalafatic.dcode.product:2.6.12-SNAPSHOT @ /tmp/opencode/evo-bench/workspace-base/product/eu.kalafatic.dcode.product/pom.xml
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier-aggregator (default-build-qualifier-aggregator) @ eu.kalafatic.dcode.product ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- clean:3.2.0:clean (default-clean-1) @ eu.kalafatic.dcode.product ---
+[INFO] Deleting /tmp/opencode/evo-bench/workspace-base/product/eu.kalafatic.dcode.product/target
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.product ---
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.product ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/product/eu.kalafatic.dcode.product/src/main/resources
+[INFO] 
+[INFO] --- tycho-p2-publisher:5.0.4:publish-osgi-ee (default-publish-osgi-ee) @ eu.kalafatic.dcode.product ---
+[INFO] Published profile IUs: [a.jre.javase 25.0.0]
+[INFO] 
+[INFO] --- tycho-p2-publisher:5.0.4:publish-products (default-publish-products) @ eu.kalafatic.dcode.product ---
+[INFO] publishing result:
+   The bundles specified in the product definition are ignored; verify the value of the 'type' or 'useFeatures' attribute.
+[INFO] 
+[INFO] --- tycho-p2-publisher:5.0.4:publish-categories (default-publish-categories) @ eu.kalafatic.dcode.product ---
+[INFO] 
+[INFO] --- tycho-p2-publisher:5.0.4:attach-artifacts (default-attach-artifacts) @ eu.kalafatic.dcode.product ---
+[INFO] 
+[INFO] --- tycho-p2-repository:5.0.4:assemble-repository (default-assemble-repository) @ eu.kalafatic.dcode.product ---
+[INFO] 
+[INFO] --- tycho-p2-repository:5.0.4:archive-repository (default-archive-repository) @ eu.kalafatic.dcode.product ---
+[INFO] Building zip: /tmp/opencode/evo-bench/workspace-base/product/eu.kalafatic.dcode.product/target/eu.kalafatic.dcode.product-2.6.12-SNAPSHOT.zip
+[INFO] 
+[INFO] --- tycho-p2-director:5.0.4:materialize-products (materialize-products) @ eu.kalafatic.dcode.product ---
+[INFO] Installing product eu.kalafatic.dcode.ui.rcp for environment linux/gtk/x86_64 to /tmp/opencode/evo-bench/workspace-base/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.ui.rcp/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
+[INFO] [materialize-products - eu.kalafatic.dcode.ui.rcp - linux/gtk/x86_64] Installing eu.kalafatic.dcode.ui.rcp 2.6.12.202612211226.
+[INFO] [materialize-products - eu.kalafatic.dcode.ui.rcp - linux/gtk/x86_64] Operation completed in 1165 ms.
+[INFO] Installing product eu.kalafatic.dcode.server.headless for environment linux/gtk/x86_64 to /tmp/opencode/evo-bench/workspace-base/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
+[INFO] [materialize-products - eu.kalafatic.dcode.server.headless - linux/gtk/x86_64] Installing eu.kalafatic.dcode.server.headless 2.6.12.202612211226.
+[INFO] [materialize-products - eu.kalafatic.dcode.server.headless - linux/gtk/x86_64] Operation completed in 881 ms.
+[INFO] Installing product eu.kalafatic.dcode.cli.client for environment linux/gtk/x86_64 to /tmp/opencode/evo-bench/workspace-base/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.cli.client/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
+[INFO] [materialize-products - eu.kalafatic.dcode.cli.client - linux/gtk/x86_64] Installing eu.kalafatic.dcode.cli.client 2.6.12.202612211226.
+[INFO] [materialize-products - eu.kalafatic.dcode.cli.client - linux/gtk/x86_64] Operation completed in 768 ms.
+[INFO] 
+[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.tests >-------------
+[INFO] Building DCode - Tests 2.6.12-SNAPSHOT                           [17/17]
+[INFO]   from tests/eu.kalafatic.dcode.tests/pom.xml
+[INFO] ------------------------[ eclipse-test-plugin ]-------------------------
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.tests ---
+[INFO] The project's OSGi version is 2.6.12.202612211226
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.tests ---
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.tests ---
+[INFO] 
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.tests ---
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.tests ---
+[INFO] Resolving class path of DCode - Tests
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.tests ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/src/main/resources
+[INFO] 
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.tests ---
+[INFO] Compiling 1 source file to /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/classes using Eclipse Compiler for Java(TM) 3.46.0.v20260528-0407
+[INFO] 
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.tests ---
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.tests ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/src/test/resources
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.tests ---
+[INFO] 120 system scoped dependencies were not mapped to maven artifacts
+[INFO] 
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.tests ---
+[INFO] Building jar: /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/eu.kalafatic.dcode.tests-2.6.12-SNAPSHOT.jar
+[INFO] 
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.tests ---
+[INFO] 
+[INFO] --- tycho-surefire:5.0.4:test (default-test) @ eu.kalafatic.dcode.tests ---
+[INFO] Selected test framework junit (5.0.0) with provider junit5 [5.0.0,6.0.0)
+[INFO] Executing test runtime with timeout (seconds): 0, logs, if any, will be placed at: /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/work/data/.metadata/.log
+[INFO] Command line: /usr/lib/jvm/java-25-openjdk-amd64/bin/java -Dosgi.noShutdown=false -Dosgi.os=linux -Dosgi.ws=gtk -Dosgi.arch=x86_64 -Dosgi.clean=true -Ddcode.enr.endpoint=http://127.0.0.1:28780 -Ddcode.live.deepseek=false -Ddcode.live.model=null -jar /home/petr/.m2/repository/p2/osgi/bundle/org.eclipse.equinox.launcher/1.7.100.v20251111-0406/org.eclipse.equinox.launcher-1.7.100.v20251111-0406.jar -data /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/work/data -install /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/work -configuration /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/work/configuration -application org.eclipse.tycho.surefire.osgibooter.headlesstest -testproperties /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/surefire.properties -Dosgi.clean=true
+2026-12-21T12:27:07.361Z INFO [core] EVO-Code core 2.6.12 initializing in /home/petr/.dcode
+2026-12-21T12:27:07.366Z INFO [core] EVO-Code core services registered in OSGi
+Running eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest
+2026-12-21T12:27:07.508Z INFO [repositories] Repository engine started
+2026-12-21T12:27:07.825Z INFO [config] Runtime manager started with 4 runtime(s)
+2026-12-21T12:27:07.830Z INFO [config] Runtime registry started (4 runtime(s))
+2026-12-21T12:27:07.959Z INFO [harness] Native coding harness started (12 tools)
+Tests run: 6, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.518 s <<< FAILURE! -- in eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest
+eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.changesWithoutVerificationAreInconclusiveNotSuccess -- Time elapsed: 0.483 s
+eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.noChangesNeedsNoBuild -- Time elapsed: 0.001 s
+eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.failedTestFailsVerification -- Time elapsed: 0.002 s
+eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.laterFailureSupersedesEarlierSuccess -- Time elapsed: 0.001 s
+eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.successfulRetrySupersedesEarlierFailure -- Time elapsed: 0.004 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <PASS> but was: <FAIL>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+	at eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.successfulRetrySupersedesEarlierFailure(DeterministicVerifierTest.java:70)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+
+eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.successfulBuildAndTestsPass -- Time elapsed: 0 s
+
+Results:
+
+Failures: 
+  DeterministicVerifierTest.successfulRetrySupersedesEarlierFailure:70 expected: <PASS> but was: <FAIL>
+
+Tests run: 6, Failures: 1, Errors: 0, Skipped: 0
+
+2026-12-21T12:27:08.133Z INFO [harness] Native coding harness stopped
+2026-12-21T12:27:08.133Z INFO [config] Runtime registry stopped
+2026-12-21T12:27:08.134Z INFO [repositories] Repository engine stopped
+2026-12-21T12:27:08.134Z INFO [core] EVO-Code core stopped
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for DCode - Parent 2.6.12-SNAPSHOT:
+[INFO] 
+[INFO] DCode - Parent ..................................... SUCCESS [  0.001 s]
+[INFO] DCode - Target Platform ............................ SUCCESS [  0.019 s]
+[INFO] DCode - Core ....................................... SUCCESS [  3.153 s]
+[INFO] org.slf4j.nop ...................................... SUCCESS [  0.129 s]
+[INFO] DCode - Repositories ............................... SUCCESS [  0.368 s]
+[INFO] DCode - Config ..................................... SUCCESS [  0.413 s]
+[INFO] DCode - Client ..................................... SUCCESS [  0.358 s]
+[INFO] DCode - CLI ........................................ SUCCESS [  0.311 s]
+[INFO] DCode - Harness .................................... SUCCESS [  0.526 s]
+[INFO] DCode - Java Tooling ............................... SUCCESS [  0.327 s]
+[INFO] DCode - Persistence ................................ SUCCESS [  0.651 s]
+[INFO] DCode - Server ..................................... SUCCESS [  0.281 s]
+[INFO] DCode - Inference Presentation ..................... SUCCESS [  0.188 s]
+[INFO] DCode - UI ......................................... SUCCESS [  0.447 s]
+[INFO] DCode - Feature .................................... SUCCESS [  0.250 s]
+[INFO] DCode - Product .................................... SUCCESS [  6.682 s]
+[INFO] DCode - Tests ...................................... FAILURE [  4.543 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  23.123 s
+[INFO] Finished at: 2026-12-21T13:27:08+01:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.eclipse.tycho:tycho-surefire-plugin:5.0.4:test (default-test) on project eu.kalafatic.dcode.tests: There are test failures.
+[ERROR] 
+[ERROR] Please refer to /tmp/opencode/evo-bench/workspace-base/tests/eu.kalafatic.dcode.tests/target/surefire-reports for the individual test results.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
+[ERROR] 
+[ERROR] After correcting the problems, you can resume the build with the command
+[ERROR]   mvn <args> -rf :eu.kalafatic.dcode.tests
+
+Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0
+Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.

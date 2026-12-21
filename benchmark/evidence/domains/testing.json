@@ -1,0 +1,35 @@
+{
+  "domain": "testing",
+  "systems": {
+    "evo-code": {
+      "testgen_runs": 1,
+      "testgen_maven_passed": true,
+      "testgen_maven_tests_run": null,
+      "testgen_tests_added": 0,
+      "testgen_production_unchanged": true,
+      "mutants_total": 3,
+      "mutants_detected": 0,
+      "mutation_detection_rate": 0.0,
+      "testgen_quality_score": 0.6,
+      "tests_added_across_tasks": 0,
+      "feature_or_multimodule_success": 0,
+      "feature_or_multimodule_total": 2,
+      "testing_score": 0.0
+    },
+    "opencode": {
+      "testgen_runs": 1,
+      "testgen_maven_passed": true,
+      "testgen_maven_tests_run": 9,
+      "testgen_tests_added": 9,
+      "testgen_production_unchanged": true,
+      "mutants_total": 3,
+      "mutants_detected": 3,
+      "mutation_detection_rate": 1.0,
+      "testgen_quality_score": 1.0,
+      "tests_added_across_tasks": 23,
+      "feature_or_multimodule_success": 2,
+      "feature_or_multimodule_total": 2,
+      "testing_score": 1.0
+    }
+  }
+}

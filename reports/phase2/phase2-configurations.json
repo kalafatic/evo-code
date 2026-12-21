@@ -1,0 +1,177 @@
+{
+  "generated_at": "2026-12-21T15:42:07.137362+00:00",
+  "selected_model": {
+    "display_name": "MIMO (MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0)",
+    "base_model": "MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0",
+    "ollama_source_model": "mimo-oracle:latest",
+    "benchmark_model_id": "mimo-bench-16k:latest",
+    "family": "qwen35",
+    "parameter_size": "9.0B",
+    "quantization": "Q8_0",
+    "capabilities": [
+      "tools",
+      "thinking",
+      "completion"
+    ],
+    "context_length": 16384,
+    "max_output_tokens": 2048,
+    "temperature": 0.2,
+    "provider": "ollama",
+    "backend": "Ollama local (/usr/local/bin/ollama, llamacpp runner)",
+    "endpoint": "http://127.0.0.1:11434"
+  },
+  "ollama_endpoint_observed": "http://127.0.0.1:11436",
+  "endpoint_note": "Backend endpoint: `http://127.0.0.1:11436` (dedicated local Ollama instance serving the same MIMO GGUF/model directory; shared primary Ollama port 11434 was externally contended).",
+  "opencode_reference_model_config": "All OpenCode agents and the default model were pinned to ollama/mimo-bench-16k:latest via an isolated XDG_CONFIG_HOME so reference runs use the same MIMO/Ollama backend as EVO-Code.",
+  "alias": "mimo-bench-16k:latest (FROM mimo-oracle:latest, num_ctx=16384)",
+  "domain_weights": {
+    "programming_correctness": 0.2,
+    "architecture": 0.15,
+    "tools": 0.15,
+    "sandbox_execution": 0.15,
+    "testing": 0.15,
+    "autonomous_engineering": 0.1,
+    "performance_efficiency": 0.1
+  },
+  "repetitions": {
+    "java-bugfix": 3,
+    "java-feature": 3,
+    "java-multimodule": 3,
+    "java-testgen": 3
+  },
+  "verification": {
+    "full_maven_verify": {
+      "command": "mvn -B clean verify",
+      "log": "benchmark/evidence/phase2/verification/mvn-full-verify.log",
+      "sha256": "8ab96b89b5f67ab5cf97972ec3fb5905d9e27fbb3c1c335b3512fdb0df3a82fb",
+      "result": "BUILD SUCCESS; 395 tests, 0 failures, 0 errors, 3 skipped (live opt-in)",
+      "workspace": "/home/petr/git/evo-code-221126 (production repo after syncing the 25 validated Phase-2 source/test files; source hashes verified identical to isolated workspace-phase2)",
+      "isolated_workspace_log": "benchmark/evidence/phase2/verification/mvn-full-verify-isolated-phase2-workspace.log"
+    },
+    "focused_regression_tests": {
+      "log": "benchmark/evidence/phase2/verification/mvn-focused-regression-tests.log",
+      "sha256": "71e0fbd7d7b50e9da53d9d205540cfecb470a9aa0666f36e534cb0101dec2541",
+      "class_names": [
+        "ExecutionServiceTest",
+        "DeterministicVerifierTest",
+        "ToolProtocolInteropTest",
+        "ContextBudgetTest",
+        "ConcurrentToolExecutionTest",
+        "EvaluationPromptBudgetTest",
+        "AgentLoopResponseHandlingTest",
+        "ProviderToolCallingTest",
+        "OllamaProviderTest",
+        "BuildEvidenceTest",
+        "ToolEngineTest"
+      ],
+      "result": "83 tests, 0 failures, 0 errors",
+      "workspace": "/home/petr/git/evo-code-221126 (production repo after sync)"
+    },
+    "enr_fresh_runtime_probe": "benchmark/evidence/phase2/enr/fresh-runtime-probe.json",
+    "enr_provider_live_test": "benchmark/evidence/phase2/verification/enr-live-provider-test.log"
+  },
+  "remaining_defects": [
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-feature (p2-baseline-evo-code-java-feature-r1)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=True; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-feature (p2-baseline-evo-code-java-feature-r2)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=True; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-feature (p2-baseline-evo-code-java-feature-r3)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=True; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-multimodule (p2-baseline-evo-code-java-multimodule-r1)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=True; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-multimodule (p2-baseline-evo-code-java-multimodule-r2)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=False; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-multimodule (p2-baseline-evo-code-java-multimodule-r3)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=False; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-testgen (p2-baseline-evo-code-java-testgen-r1)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=True; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-testgen (p2-baseline-evo-code-java-testgen-r2)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=True; error="
+    },
+    {
+      "system": "Baseline EVO-Code",
+      "severity": "high",
+      "issue": "Programming task not accepted: java-testgen (p2-baseline-evo-code-java-testgen-r3)",
+      "evidence": "acceptance=false; api=FAILED; protocol_error=True; error="
+    },
+    {
+      "system": "OpenCode reference",
+      "severity": "low",
+      "issue": "Reference task not accepted: java-multimodule (p2-opencode-java-multimodule-r2)",
+      "evidence": "acceptance=false; rc=124; elapsed=360.033s; error="
+    },
+    {
+      "system": "OpenCode reference",
+      "severity": "low",
+      "issue": "Reference task not accepted: java-multimodule (p2-opencode-java-multimodule-r3)",
+      "evidence": "acceptance=false; rc=1; elapsed=167.159s; error={'type': 'compaction.failed', 'message': 'Compaction summary reached the output token limit'}"
+    },
+    {
+      "system": "OpenCode reference",
+      "severity": "low",
+      "issue": "Reference task not accepted: java-testgen (p2-opencode-java-testgen-r3)",
+      "evidence": "acceptance=false; rc=124; elapsed=360.017s; error={'type': 'provider.invalid-output', 'message': 'OpenAI Chat stream ended without finish_reason', 'status': 200}"
+    },
+    {
+      "system": "Optimized EVO-Code",
+      "severity": "medium",
+      "issue": "Change-producing sessions still stop at WAITING_FOR_APPROVAL",
+      "evidence": "12 optimized EVO-Code sessions await human approval; API COMPLETED requires explicit review approval (OPT-09 not implemented)."
+    },
+    {
+      "system": "Environment / ENR",
+      "severity": "medium",
+      "issue": "Production ENR service process remains stale",
+      "evidence": "Fresh isolated ENR runtime using current jars completed MIMO via EVO-Code EnrProvider; production 28780 process started before current jar build and was not restarted (external runtime action required)."
+    },
+    {
+      "system": "OS sandbox",
+      "severity": "low",
+      "issue": "Landlock sandbox scope and portability boundaries",
+      "evidence": "Linux Landlock ABI>=4 required; read-only system paths and Maven repository are allowed for builds; TCP bind/connect denied (Landlock network rights; UDP not restricted by Landlock). Helper JVM adds shell-startup overhead measured below."
+    },
+    {
+      "system": "Evaluator",
+      "severity": "low",
+      "issue": "Independent LLM evaluator can still return non-JSON output",
+      "evidence": "EvaluationEngine remains strict-verdict JSON; malformed evaluator output yields INCONCLUSIVE and falls back to deterministic verification."
+    },
+    {
+      "system": "Reference systems",
+      "severity": "low",
+      "issue": "No best-available competitor comparison",
+      "evidence": "Aider not benchmarked; Claude Code and Codex CLIs unavailable; OpenCode architecture/sandbox not independently audited."
+    }
+  ]
+}

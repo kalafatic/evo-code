@@ -1,0 +1,12 @@
+{
+  "captured_at": "2026-12-21T13:55:54.056908+00:00",
+  "runtime": "isolated fresh ENR process using current repo enr-cli/target/classes + installed 2.6.12-SNAPSHOT jars",
+  "endpoint": "http://127.0.0.1:28790",
+  "model": "MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0",
+  "request": "POST /enr/v1/chat maxTokens=4",
+  "status": 200,
+  "elapsed_seconds": 8.125,
+  "response_excerpt": "{\"content\":\"Please reply with exactly\",\"finishReason\":\"length\",\"terminationReason\":\"MAX_TOKENS_REACHED\",\"engine\":\"enr-native\",\"model\":\"MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0\",\"durationMs\":8095,\"promptTokens\":5,\"completionTokens\":4,\"durationMsTotal\":8096}",
+  "success": true,
+  "note": "Production ENR process on 28780 started before current enr-inference jar; isolated fresh process proves current ENR source/jars are MIMO-hybrid compatible. Production process was not stopped."
+}

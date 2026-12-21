@@ -1,0 +1,166 @@
+{
+  "generated_at": "2026-12-21T12:32:50.820081+00:00",
+  "root": "benchmark/evidence",
+  "files": [
+    {
+      "path": "config/experiments.json",
+      "bytes": 3839,
+      "sha256": "b727b50c883b08d9826cdd34534235398f511a5090c7a735449bb2d3dd305863"
+    },
+    {
+      "path": "domains/architecture.json",
+      "bytes": 8250,
+      "sha256": "8123f857f54b785b38f909884870dbb30517381d92ca2ea985434617c038d1ce"
+    },
+    {
+      "path": "domains/autonomous.json",
+      "bytes": 2110,
+      "sha256": "f60d284cdead928c3a924c6a4ae6183017e0cfdfaabdc493d7de3a1efd1149e6"
+    },
+    {
+      "path": "domains/concurrency-probe.json",
+      "bytes": 3536,
+      "sha256": "bc70cfb9f9e9599ef2300eac191e406a725dffcbb74d6d3235c2c9d50200fb9a"
+    },
+    {
+      "path": "domains/performance.json",
+      "bytes": 4953,
+      "sha256": "40e2b89c3fb697629c8d72dbb703b77aa0b6a68131bfb8bd6cd88cf4a0aa0657"
+    },
+    {
+      "path": "domains/resource-probe.json",
+      "bytes": 832,
+      "sha256": "fef0e197f71ed2e916738a19989653bf7b52eb9cd819946572b64f4c2821bafc"
+    },
+    {
+      "path": "domains/sandbox-baseline.json",
+      "bytes": 7817,
+      "sha256": "5b1e4bb5316be5289df7216b2be110175ca997e91bd1cbdefd1624f1b6e69259"
+    },
+    {
+      "path": "domains/sandbox-optimized.json",
+      "bytes": 7802,
+      "sha256": "0cc380167725ee341ba40361fe74caf391358136f40e6f9c1e064fb8f03ffdd6"
+    },
+    {
+      "path": "domains/testgen-maven-reevaluation.json",
+      "bytes": 1146,
+      "sha256": "28c808f944889b52118e57a6427d58ca916f06759f101e71df4142c72ccd106b"
+    },
+    {
+      "path": "domains/testing.json",
+      "bytes": 999,
+      "sha256": "e452743e0aae471f3b0bcf24b89dc91785f3b1288226203eaf2a22f03b73aba0"
+    },
+    {
+      "path": "domains/tools-baseline.json",
+      "bytes": 13702,
+      "sha256": "91ad78e6b6f1c34a556bfb3972fad1251fc6e74c3101a746048baaee6e25b26e"
+    },
+    {
+      "path": "model/enr-log-excerpt.txt",
+      "bytes": 18604,
+      "sha256": "531e23fad88c2b032a912c501c2dabfc45108889927c9f803f68ee15919a7fb8"
+    },
+    {
+      "path": "model/enr-probe.json",
+      "bytes": 379,
+      "sha256": "a3d72634d0f09fb3f6441a697f0b88701132e7f51af8507286aa9f9888f41962"
+    },
+    {
+      "path": "model/ollama-probe.json",
+      "bytes": 9410,
+      "sha256": "fc224e524d658e0e1b73991fad0849a638d6112032ee3e1f8c83db0831aec9db"
+    },
+    {
+      "path": "model/streaming-probe.json",
+      "bytes": 618,
+      "sha256": "9f8ad85bc75bdd2cc24a48ecad0a0a4fa90162331779bfa2fe15f6d55d6aa9d7"
+    },
+    {
+      "path": "optimization/baseline-retry-defect-test.log",
+      "bytes": 49287,
+      "sha256": "484d205c2e40b8c342d8240eba5721965d50b7bd0dce0c117c0877b43d1e0890"
+    },
+    {
+      "path": "optimization/isolated-fixes.patch",
+      "bytes": 4835,
+      "sha256": "e989eeddaca001651a5daa3fad8b6f24a86e7f9ba63073521a303a0636623286"
+    },
+    {
+      "path": "optimization/optimized-deterministic-verifier-test.log",
+      "bytes": 50533,
+      "sha256": "450b3bdb61e3de21e6735ce7922dca325c362cc061561d339d4f90980a36fb16"
+    },
+    {
+      "path": "optimization/post-run-workspace-verification.json",
+      "bytes": 1087,
+      "sha256": "c2d9d29d1cd858886cdc75a42a3b8a74d7995bd0b13587c96a2eefa53101abe2"
+    },
+    {
+      "path": "runs/evo-code-java-bugfix-r1.json",
+      "bytes": 22944,
+      "sha256": "7ca226ce565c1f41a28d1a272e42697d3c2293b4d1dcca3b7e7c9727014c517f"
+    },
+    {
+      "path": "runs/evo-code-java-bugfix-r2.json",
+      "bytes": 34982,
+      "sha256": "de1da529a76eed2dc6f740e08123c5f23d897625960bd4e83eede4efe9b15e24"
+    },
+    {
+      "path": "runs/evo-code-java-bugfix-r3.json",
+      "bytes": 34861,
+      "sha256": "f572faf6063d8f0bdefff6b4f1fc199a6579d6dcb76824e66f6c63fe11015f51"
+    },
+    {
+      "path": "runs/evo-code-java-feature-r1.json",
+      "bytes": 16076,
+      "sha256": "d07792efb37e58d4eee99d46dab7a271cbf383614702a2b28f03fe9aa5f081a2"
+    },
+    {
+      "path": "runs/evo-code-java-multimodule-r1.json",
+      "bytes": 5954,
+      "sha256": "5923ee2fb957a03dce3af7dbcfa48542f69b8ba7c7f27da953a620609462e0bf"
+    },
+    {
+      "path": "runs/evo-code-java-testgen-r1.json",
+      "bytes": 9354,
+      "sha256": "66b8743cc0fd6bd878c1f4244805b3aab9b335077c819bf017ed5e0e42aaeb44"
+    },
+    {
+      "path": "runs/evo-optimized-java-bugfix-r1.json",
+      "bytes": 34830,
+      "sha256": "cb7d3548fe952afac09c1f4d7ee5fce29fa5562ac0dcf72f5b6a4cd4b419d14d"
+    },
+    {
+      "path": "runs/opencode-java-bugfix-r1.json",
+      "bytes": 73710,
+      "sha256": "6202145514596ae2154dcd3e835febf5e644cdd36332ea924c1949b2f1f0b17f"
+    },
+    {
+      "path": "runs/opencode-java-bugfix-r2.json",
+      "bytes": 46139,
+      "sha256": "feb65acc5e25f88e0354f88ff365d4da08af1374584af526bca0e2dbce4786ba"
+    },
+    {
+      "path": "runs/opencode-java-bugfix-r3.json",
+      "bytes": 90741,
+      "sha256": "c56b6a5452c2dc7881f5b39d234fe744fc88610ec55442b2a6fac14363b1c51a"
+    },
+    {
+      "path": "runs/opencode-java-feature-r1.json",
+      "bytes": 103035,
+      "sha256": "8caf1cb5a447ffa744c4ab64911022b7ad1557f7bc3804a2461ac6a8e2614c9d"
+    },
+    {
+      "path": "runs/opencode-java-multimodule-r1.json",
+      "bytes": 117804,
+      "sha256": "d2166ca4e5aa413e05648d7c64be196d1e6d581180d82aec8f79d4fd1bdd516c"
+    },
+    {
+      "path": "runs/opencode-java-testgen-r1.json",
+      "bytes": 122526,
+      "sha256": "7554105c00a7f7137834ab6c9d161625e2ac9043b33a33851333b5e213bc8bc1"
+    }
+  ]
+}

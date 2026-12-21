@@ -1,0 +1,216 @@
+{
+  "domain": "performance",
+  "model_latency": {
+    "ollama_warm_seconds": {
+      "count": 3,
+      "min": 0.706,
+      "median": 0.74,
+      "max": 0.79,
+      "mean": 0.7453
+    },
+    "ollama_tokens_per_second": {
+      "count": 3,
+      "min": 67.09,
+      "median": 71.65,
+      "max": 75.09,
+      "mean": 71.2767
+    },
+    "ollama_measured_repetitions": 3,
+    "ollama_cold_load_seconds": 5.738,
+    "enr_success": false,
+    "enr_elapsed_seconds": 12.013,
+    "streaming": {
+      "model": "mimo-bench-16k:latest",
+      "runs": [
+        {
+          "run": 1,
+          "time_to_first_token_seconds": 0.1223,
+          "total_seconds": 0.713,
+          "chunks": 51,
+          "prompt_tokens": 24,
+          "output_tokens": 53,
+          "tokens_per_second": 74.33,
+          "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
+        },
+        {
+          "run": 2,
+          "time_to_first_token_seconds": 0.1138,
+          "total_seconds": 0.71,
+          "chunks": 51,
+          "prompt_tokens": 24,
+          "output_tokens": 53,
+          "tokens_per_second": 74.65,
+          "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
+        }
+      ]
+    }
+  },
+  "tool_latency_seconds": {
+    "median": 0.0424,
+    "max": 3.1581,
+    "min": 0
+  },
+  "task_times_seconds": {
+    "evo-code:java-bugfix": {
+      "count": 3,
+      "min": 15.081,
+      "median": 15.088,
+      "max": 20.102,
+      "mean": 16.757
+    },
+    "opencode:java-bugfix": {
+      "count": 3,
+      "min": 43.006,
+      "median": 48.057,
+      "max": 55.061,
+      "mean": 48.708
+    },
+    "evo-code:java-feature": {
+      "count": 1,
+      "min": 19.124,
+      "median": 19.124,
+      "max": 19.124,
+      "mean": 19.124
+    },
+    "opencode:java-feature": {
+      "count": 1,
+      "min": 124.482,
+      "median": 124.482,
+      "max": 124.482,
+      "mean": 124.482
+    },
+    "evo-code:java-multimodule": {
+      "count": 1,
+      "min": 17.103,
+      "median": 17.103,
+      "max": 17.103,
+      "mean": 17.103
+    },
+    "opencode:java-multimodule": {
+      "count": 1,
+      "min": 165.792,
+      "median": 165.792,
+      "max": 165.792,
+      "mean": 165.792
+    },
+    "evo-code:java-testgen": {
+      "count": 1,
+      "min": 7.032,
+      "median": 7.032,
+      "max": 7.032,
+      "mean": 7.032
+    },
+    "opencode:java-testgen": {
+      "count": 1,
+      "min": 167.076,
+      "median": 167.076,
+      "max": 167.076,
+      "mean": 167.076
+    }
+  },
+  "tokens_by_task": {
+    "evo-code:java-bugfix": [
+      null,
+      null,
+      null
+    ],
+    "opencode:java-bugfix": [
+      {
+        "input": 6465,
+        "cache_read": 79167,
+        "output": 1647,
+        "reasoning": 0,
+        "total": 87279
+      },
+      {
+        "input": 6926,
+        "cache_read": 117082,
+        "output": 1764,
+        "reasoning": 0,
+        "total": 125772
+      },
+      {
+        "input": 9004,
+        "cache_read": 118277,
+        "output": 2092,
+        "reasoning": 0,
+        "total": 129373
+      }
+    ],
+    "evo-code:java-feature": [
+      null
+    ],
+    "opencode:java-feature": [
+      {
+        "input": 18088,
+        "cache_read": 196973,
+        "output": 5300,
+        "reasoning": 0,
+        "total": 220361
+      }
+    ],
+    "evo-code:java-multimodule": [
+      null
+    ],
+    "opencode:java-multimodule": [
+      {
+        "input": 22245,
+        "cache_read": 204626,
+        "output": 8451,
+        "reasoning": 0,
+        "total": 235322
+      }
+    ],
+    "evo-code:java-testgen": [
+      null
+    ],
+    "opencode:java-testgen": [
+      {
+        "input": 23426,
+        "cache_read": 234104,
+        "output": 6208,
+        "reasoning": 0,
+        "total": 263738
+      }
+    ]
+  },
+  "evo_code_token_accounting": "UNAVAILABLE — EVO-Code task/session API does not expose model token usage in this version; only OpenCode step_finish tokens are reported. EVO-Code server provider token counts are not persisted by the session API.",
+  "sandbox_performance": {
+    "workspace_create_seconds": 0.0398,
+    "shell_startup_seconds": 0.0495,
+    "file_read_20_seconds": 0.3519,
+    "file_write_10_seconds": 0.3142,
+    "concurrent_shell_5_seconds": 0.0495,
+    "concurrent_shell_success": 1,
+    "evo_server_stats": {
+      "pid": 586658,
+      "rss_kb": 2420,
+      "cpu_ticks": 0,
+      "threads": 1
+    },
+    "ollama_pids": [
+      6861
+    ],
+    "ollama_stats": [
+      {
+        "pid": 6861,
+        "rss_kb": 41208,
+        "cpu_ticks": 916927,
+        "threads": 39
+      }
+    ],
+    "server_startup_seconds": 2.532
+  },
+  "resources": {
+    "ollama_processes": [
+      {
+        "pid": 6861,
+        "rss_kb": 39988,
+        "cpu_ticks": 920224,
+        "threads": 39
+      }
+    ],
+    "timestamp": "2026-12-21T12:28:08.010305+00:00"
+  },
+  "notes": "Warm Ollama measurements use the same MIMO alias/backend as both agents; cold load measured after explicit unload of the benchmark alias only."
+}

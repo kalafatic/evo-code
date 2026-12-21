@@ -1,0 +1,25 @@
+{
+  "model": "mimo-bench-16k:latest",
+  "runs": [
+    {
+      "run": 1,
+      "time_to_first_token_seconds": 0.1223,
+      "total_seconds": 0.713,
+      "chunks": 51,
+      "prompt_tokens": 24,
+      "output_tokens": 53,
+      "tokens_per_second": 74.33,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
+    },
+    {
+      "run": 2,
+      "time_to_first_token_seconds": 0.1138,
+      "total_seconds": 0.71,
+      "chunks": 51,
+      "prompt_tokens": 24,
+      "output_tokens": 53,
+      "tokens_per_second": 74.65,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20"
+    }
+  ]
+}

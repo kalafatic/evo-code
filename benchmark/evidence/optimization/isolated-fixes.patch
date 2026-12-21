@@ -1,0 +1,90 @@
+--- baseline/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java
++++ optimized/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java
+@@ -37,7 +37,20 @@
+     private static final Set<String> SANITIZED_ENV_KEYS = Set.of(
+             "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GH_TOKEN",
+             "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+-            "NPM_TOKEN", "NUGET_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS");
++            "NPM_TOKEN", "NUGET_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "DEEPSEEK_API_KEY");
++
++    private static boolean isSecretEnvironmentKey(String key) {
++        if (key == null || key.isBlank()) {
++            return false;
++        }
++        if (SANITIZED_ENV_KEYS.contains(key)) {
++            return true;
++        }
++        String upper = key.toUpperCase(java.util.Locale.ROOT);
++        return upper.endsWith("_API_KEY") || upper.endsWith("_SECRET")
++                || upper.endsWith("_PASSWORD") || upper.endsWith("_TOKEN")
++                || upper.endsWith("_CREDENTIALS") || upper.contains("SECRET");
++    }
+ 
+     public static final int DEFAULT_MAX_OUTPUT_CHARS = 256 * 1024;
+ 
+--- baseline/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java
++++ optimized/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java
+@@ -111,7 +111,13 @@
+         if (spec.cwd() != null) {
+             builder.directory(spec.cwd().toFile());
+         }
+-        for (String key : SANITIZED_ENV_KEYS) {
++        java.util.List<String> secretKeys = new java.util.ArrayList<>();
++        for (String key : builder.environment().keySet()) {
++            if (isSecretEnvironmentKey(key)) {
++                secretKeys.add(key);
++            }
++        }
++        for (String key : secretKeys) {
+             builder.environment().remove(key);
+         }
+         builder.environment().putAll(spec.environment());
+--- baseline/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/DeterministicVerifier.java
++++ optimized/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/DeterministicVerifier.java
+@@ -42,10 +42,18 @@
+         } catch (RuntimeException e) {
+             return Result.inconclusive("build/test evidence unavailable: " + e.getMessage());
+         }
++        // Only the latest execution per (kind, command) is authoritative; an earlier
++        // failed attempt followed by a successful retry must not fail the task.
++        java.util.LinkedHashMap<String, BuildResult> latest = new java.util.LinkedHashMap<>();
++        for (BuildResult result : results) {
++            String key = result.kind() + "::" + (result.command() == null ? "" : result.command());
++            latest.remove(key);
++            latest.put(key, result);
++        }
+         List<String> evidence = new ArrayList<>();
+         List<BuildResult> failures = new ArrayList<>();
+         int successes = 0;
+-        for (BuildResult result : results) {
++        for (BuildResult result : latest.values()) {
+             String line = result.kind() + " " + result.outcome()
+                     + (result.command() == null ? "" : " (" + result.command() + ")")
+                     + (result.exitCode() == null ? "" : " exit=" + result.exitCode());
+--- baseline/tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/harness/DeterministicVerifierTest.java
++++ optimized/tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/harness/DeterministicVerifierTest.java
+@@ -62,6 +62,24 @@
+     }
+ 
+     @Test
++    void successfulRetrySupersedesEarlierFailure() {
++        Store store = new Store();
++        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_FAILED, 1);
++        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_SUCCESS, 0);
++        var result = new DeterministicVerifier().verify(store, "s1", List.of("change"));
++        assertEquals(DeterministicVerifier.Outcome.PASS, result.outcome());
++    }
++
++    @Test
++    void laterFailureSupersedesEarlierSuccess() {
++        Store store = new Store();
++        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_SUCCESS, 0);
++        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_FAILED, 1);
++        var result = new DeterministicVerifier().verify(store, "s1", List.of("change"));
++        assertEquals(DeterministicVerifier.Outcome.FAIL, result.outcome());
++    }
++
++    @Test
+     void changesWithoutVerificationAreInconclusiveNotSuccess() {
+         var result = new DeterministicVerifier().verify(new Store(), "s1", List.of("change"));
+         assertEquals(DeterministicVerifier.Outcome.INCONCLUSIVE, result.outcome());

@@ -1,0 +1,10 @@
+domain,baseline_evo,optimized_evo,opencode
+programming_correctness,0.333,1,0.778
+architecture,0.4,0.9,N/A
+tools,1,1,0.975
+sandbox_execution,0.68,1,N/A
+testing,0,1,0.867
+autonomous_engineering,0.175,0.7,0.75
+performance_efficiency,1,0.99,0.386
+overall,0.496,0.954,0.779
+coverage,1,1,0.7

@@ -1,0 +1,20 @@
+{
+  "verified_at": "2026-12-21T12:29:11.424838+00:00",
+  "production_repo_untouched_by_benchmark_source_edits": {
+    "baseline_execution_service_matches_production": true,
+    "baseline_deterministic_verifier_matches_production": true,
+    "production_test_sha256": "60f2a74f66becd7e485fc8651eb070fb8ce4c6c8328fea8cebee0786d0ccf338",
+    "baseline_test_matches_production_after_proof": true,
+    "optimized_test_contains_retry_tests": true,
+    "optimized_execution_service_has_secret_pattern_filter": true,
+    "optimized_deterministic_verifier_uses_latest_key": true
+  },
+  "fixture_templates_unchanged": true,
+  "fixture_checksums": {
+    "java-bugfix": "a57768fd7053cf5e7cac513b57524540186759fe24a3eb6dae548e2fd4572366",
+    "java-feature": "dacafc078c02e00463a00b7c7c5915b1a840af04a3cf4167b6ffecdac10e891d",
+    "java-multimodule": "f7b69c8d31c53ea935cf20d0f2507ed7311ed303d7c3133191eb5159a8b28563",
+    "java-testgen": "5028b0307de718cb28236ac163f4d99457ab1cd6fdcecc2d75a45ba07d2ee60f",
+    "tool-fixture": "bc0e0ea45594f3ecefdfb9e96cf2e22a77e973cb8417c9f36a963ab1d7b4c2d2"
+  }
+}

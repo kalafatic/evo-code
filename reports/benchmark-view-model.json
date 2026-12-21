@@ -1,0 +1,488 @@
+{
+  "generated_at": "2026-12-21T12:32:41.532684+00:00",
+  "domain_scores": {
+    "programming_correctness": {
+      "evo-code": 0.333,
+      "opencode": 1.0,
+      "basis": "mean hidden-acceptance pass rate over java-bugfix(3), java-feature(1), java-multimodule(1)"
+    },
+    "architecture": {
+      "evo-code": 0.4,
+      "opencode": null,
+      "basis": "EVO-Code source-inspection severity penalty; OpenCode source not audited (N/A)"
+    },
+    "tools": {
+      "evo-code": 1.0,
+      "opencode": 0.9911,
+      "basis": "EVO-Code 15-check tool matrix success; OpenCode observed tool-event completion rate (partial coverage)"
+    },
+    "sandbox_execution": {
+      "evo-code": 0.68,
+      "opencode": null,
+      "basis": "EVO-Code sandbox checks weighted functional/security/execution; OpenCode not independently tested (N/A)"
+    },
+    "testing": {
+      "evo-code": 0.0,
+      "opencode": 1.0,
+      "basis": "0.4 (Maven pass on unchanged impl AND production unchanged AND tests-added>0) + 0.4 mutation detection + 0.2 tests added"
+    },
+    "autonomous_engineering": {
+      "evo-code": 0.4,
+      "opencode": 1.0,
+      "basis": "0.7 acceptance completion + 0.3 API COMPLETED/returncode-0 completion; EVO-Code change sets await explicit human approval"
+    },
+    "performance_efficiency": {
+      "evo-code": 1.0,
+      "opencode": 0.344,
+      "basis": "paired mean duration ratio on tasks where both agents produced accepted runs (java-bugfix); faster=1.0. EVO-Code had no accepted runs for feature/multimodule/testgen, so those timings are not used for a speed score. EVO-Code token accounting unavailable."
+    }
+  },
+  "overall": {
+    "evo_code": 0.5186,
+    "evo_coverage": 1.0,
+    "opencode": 0.9044,
+    "opencode_coverage": 0.7,
+    "competitors": [
+      {
+        "name": "EVO-Code",
+        "score": 0.5186,
+        "coverage": 1.0
+      },
+      {
+        "name": "OpenCode",
+        "score": 0.9044,
+        "coverage": 0.7
+      },
+      {
+        "name": "Aider",
+        "score": null,
+        "coverage": 0.0
+      },
+      {
+        "name": "Claude Code",
+        "score": null,
+        "coverage": 0.0
+      },
+      {
+        "name": "Codex",
+        "score": null,
+        "coverage": 0.0
+      }
+    ],
+    "methodology": "Weighted domain scores (20/15/15/15/15/10/10). EVO-Code uses all 7 domains; OpenCode score is renormalized over measured domains only (coverage shown). Aider/Claude/Codex not scored (not benchmarked or CLI unavailable)."
+  },
+  "capability_matrix": {
+    "Repository exploration": {
+      "EVO-Code": {
+        "status": "PASS",
+        "basis": "list_files/read_file/search_code checks pass; tasks navigated repos",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "observed tools: execute, generate_image, glob, grep, read, shell, subagent",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "Aider 0.86.2 CLI present, not benchmarked",
+        "measured": false
+      }
+    },
+    "File operations": {
+      "EVO-Code": {
+        "status": "PASS",
+        "basis": "read/write/edit checks pass; edit error persists as failure",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PARTIAL",
+        "basis": "observed tool events completion rate=0.9911",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Terminal execution": {
+      "EVO-Code": {
+        "status": "PASS",
+        "basis": "shell stdout/exit-code/timeout checks pass; OS boundary absent",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "observed shell tool calls=71",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Tool orchestration": {
+      "EVO-Code": {
+        "status": "PASS",
+        "basis": "search->read->edit->build workflow passed",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PARTIAL",
+        "basis": "observed tool calls=112",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Tool-call protocol robustness": {
+      "EVO-Code": {
+        "status": "FAIL",
+        "basis": "5/6 EVO-Code runs contained XML or other non-JSON tool-call output: 3 implementer-side acceptance failures (evo-code-java-feature-r1, evo-code-java-multimodule-r1, evo-code-java-testgen-r1; 2 aborted with PROTOCOL ERROR: evo-code-java-feature-r1, evo-code-java-testgen-r1) plus 2 evaluator-side INCONCLUSIVE fallbacks (evo-code-java-bugfix-r2, evo-code-java-bugfix-r3).",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "6 OpenCode task runs executed tools without protocol abort; all hidden acceptance passed",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "MCP integration": {
+      "EVO-Code": {
+        "status": "FAIL",
+        "basis": "no MCP tool in live 26-tool catalog; no MCP references in EVO-Code source",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "NOT_TESTED",
+        "basis": "not exercised in this benchmark pass",
+        "measured": false
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Sandbox isolation": {
+      "EVO-Code": {
+        "status": "FAIL",
+        "basis": "functional path checks pass but secret env leaks, shell reads outside workspace and opens network; no OS boundary",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "NOT_TESTED",
+        "basis": "local CLI; no independent isolation test",
+        "measured": false
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Context management": {
+      "EVO-Code": {
+        "status": "PARTIAL",
+        "basis": "works at 16K alias; char-based caps and no token budget/compression",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PARTIAL",
+        "basis": "4096 context fails; 16384 alias succeeds; token accounting exposed",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Architecture analysis": {
+      "EVO-Code": {
+        "status": "PASS",
+        "basis": "full source-inspection architecture report delivered",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "NOT_TESTED",
+        "basis": "binary CLI source not audited",
+        "measured": false
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Java development": {
+      "EVO-Code": {
+        "status": "FAIL",
+        "basis": "hidden acceptance rate=0.333",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "hidden acceptance rate=1.0",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Multi-module development": {
+      "EVO-Code": {
+        "status": "FAIL",
+        "basis": "java-multimodule acceptance=0.0",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "java-multimodule acceptance=1.0",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Test generation": {
+      "EVO-Code": {
+        "status": "FAIL",
+        "basis": "mutation detection=0.0; tests added=0",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "mutation detection=1.0; tests added=9",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Regression diagnosis": {
+      "EVO-Code": {
+        "status": "PASS",
+        "basis": "bugfix acceptance=1.0; API COMPLETED=0/3; awaiting approval=1",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "bugfix acceptance=1.0; API returncode completion=3/3",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Autonomous recovery": {
+      "EVO-Code": {
+        "status": "PARTIAL",
+        "basis": "bugfix acceptance=1.0; API COMPLETED=0/3; awaiting human approval=1. EVO-Code requires review approval for change sets.",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "PASS",
+        "basis": "bugfix acceptance=1.0; API returncode completion=3/3",
+        "measured": true
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    },
+    "Concurrent execution": {
+      "EVO-Code": {
+        "status": "PARTIAL",
+        "basis": "1/5 concurrent shell calls succeeded in 0.0495s; failures are HTTP 409 Invalid session transition (non-atomic RUNNING/SUSPENDED transitions per request)",
+        "measured": true
+      },
+      "OpenCode": {
+        "status": "NOT_TESTED",
+        "basis": "not exercised",
+        "measured": false
+      },
+      "Codex": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Claude Code": {
+        "status": "UNAVAILABLE",
+        "basis": "CLI not installed",
+        "measured": false
+      },
+      "Other reference": {
+        "status": "NOT_TESTED",
+        "basis": "not benchmarked",
+        "measured": false
+      }
+    }
+  },
+  "failure_categories": {
+    "SANDBOX_FAILURE": 2,
+    "IMPLEMENTATION_FAILURE": 4,
+    "PROVIDER_FAILURE": 2,
+    "CONTEXT_FAILURE": 2,
+    "MODEL_FAILURE": 5
+  }
+}

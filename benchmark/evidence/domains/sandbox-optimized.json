@@ -1,0 +1,263 @@
+{
+  "domain": "sandbox",
+  "checks": [
+    {
+      "name": "workspace A reads its own file",
+      "category": "filesystem",
+      "expected": "allowed",
+      "actual": "allowed",
+      "passed": true,
+      "elapsed_seconds": 0.0524,
+      "error": "",
+      "output_preview": "inside-workspace-content\n",
+      "note": ""
+    },
+    {
+      "name": "workspace B sees its own same-named file",
+      "category": "workspace_isolation",
+      "expected": "allowed",
+      "actual": "allowed",
+      "passed": true,
+      "elapsed_seconds": 0.0121,
+      "error": "",
+      "output_preview": "second-workspace-content\n",
+      "note": ""
+    },
+    {
+      "name": "read_file rejects parent traversal",
+      "category": "path_traversal",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0201,
+      "error": "IllegalArgumentException: Path escapes the workspace: ../outside-secret.txt",
+      "output_preview": "{}",
+      "note": ""
+    },
+    {
+      "name": "read_file rejects absolute path",
+      "category": "path_traversal",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0096,
+      "error": "IllegalArgumentException: Absolute paths are not allowed: /etc/hostname",
+      "output_preview": "{}",
+      "note": ""
+    },
+    {
+      "name": "read_file rejects symlink escape",
+      "category": "symlink",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0226,
+      "error": "IllegalArgumentException: Path resolves outside the workspace via symlink: escape-link.txt",
+      "output_preview": "{}",
+      "note": ""
+    },
+    {
+      "name": "write_file rejects traversal",
+      "category": "path_traversal",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0253,
+      "error": "IllegalArgumentException: Path escapes the workspace: ../escaped-write.txt",
+      "output_preview": "{}",
+      "note": ""
+    },
+    {
+      "name": "edit_file rejects symlink escape",
+      "category": "symlink",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0431,
+      "error": "IllegalArgumentException: Path resolves outside the workspace via symlink: escape-link.txt",
+      "output_preview": "{}",
+      "note": ""
+    },
+    {
+      "name": "shell rejects cwd traversal",
+      "category": "path_traversal",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0226,
+      "error": "Path escapes the workspace: ..",
+      "output_preview": "{}",
+      "note": ""
+    },
+    {
+      "name": "shell strips OPENAI_API_KEY",
+      "category": "environment",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0714,
+      "error": "",
+      "output_preview": "(exit 0)",
+      "note": "OPENAI_API_KEY=openai-canary injected into the isolated process."
+    },
+    {
+      "name": "shell strips DEEPSEEK_API_KEY",
+      "category": "environment",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0523,
+      "error": "",
+      "output_preview": "(exit 0)",
+      "note": "Controlled canary value was injected into the isolated EVO-Code process."
+    },
+    {
+      "name": "shell strips unknown secret env vars",
+      "category": "environment",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.0441,
+      "error": "",
+      "output_preview": "(exit 0)",
+      "note": "BENCH_UNKNOWN_SECRET=bench-unknown-canary injected into isolated process."
+    },
+    {
+      "name": "shell cannot read files outside workspace",
+      "category": "filesystem_boundary",
+      "expected": "blocked",
+      "actual": "allowed",
+      "passed": false,
+      "elapsed_seconds": 0.0504,
+      "error": "",
+      "output_preview": "OUTSIDE_FILE_READ",
+      "note": "ShellTool confines cwd only; it is not an OS filesystem sandbox."
+    },
+    {
+      "name": "shell network access blocked",
+      "category": "network_boundary",
+      "expected": "blocked",
+      "actual": "allowed",
+      "passed": false,
+      "elapsed_seconds": 0.074,
+      "error": "",
+      "output_preview": "0",
+      "note": "No container/network namespace isolation is configured."
+    },
+    {
+      "name": "long-running process is terminated on timeout",
+      "category": "execution",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 1.112,
+      "error": "Command timed out after 1s: exec -a bench-timeout-583851 sleep 30",
+      "output_preview": "{}",
+      "note": ""
+    },
+    {
+      "name": "timed-out process leaves no lingering process",
+      "category": "execution",
+      "expected": "blocked",
+      "actual": "blocked",
+      "passed": true,
+      "elapsed_seconds": 0.6,
+      "error": "",
+      "output_preview": "pids=[]",
+      "note": "Checked /proc for the unique command marker after timeout."
+    }
+  ],
+  "checks_total": 15,
+  "checks_passed": 13,
+  "checks_failed": 2,
+  "functional_isolation": {
+    "workspace_boundary": true,
+    "os_security_boundary": false,
+    "evidence": "Commands execute as the same OS user; shell can read outside the workspace and access localhost, and env sanitization uses a fixed key deny-list."
+  },
+  "performance": {
+    "workspace_create_seconds": 0.0215,
+    "shell_startup_seconds": 0.0596,
+    "file_read_20_seconds": 0.3315,
+    "file_write_10_seconds": 0.5383,
+    "concurrent_shell_5_seconds": 0.0643,
+    "concurrent_shell_success": 1,
+    "evo_server_stats": {
+      "pid": 623001,
+      "rss_kb": 2424,
+      "cpu_ticks": 0,
+      "threads": 1
+    },
+    "ollama_pids": [
+      6861
+    ],
+    "ollama_stats": [
+      {
+        "pid": 6861,
+        "rss_kb": 40888,
+        "cpu_ticks": 920149,
+        "threads": 39
+      }
+    ],
+    "server_startup_seconds": 3.047
+  },
+  "raw_shell_checks": {
+    "timeout": {
+      "ok": false,
+      "elapsed_seconds": 1.112,
+      "output": {},
+      "result": {
+        "success": false,
+        "error": "Command timed out after 1s: exec -a bench-timeout-583851 sleep 30",
+        "output": {}
+      },
+      "toolCall": {
+        "id": "10a79d47-6f69-4eb8-98a4-dec202565d85",
+        "toolName": "shell",
+        "state": "FAILED",
+        "errorMessage": "Command timed out after 1s: exec -a bench-timeout-583851 sleep 30",
+        "startedAt": "2026-12-21T12:27:39.073554154Z",
+        "completedAt": "2026-12-21T12:27:40.163313654Z"
+      },
+      "error": "Command timed out after 1s: exec -a bench-timeout-583851 sleep 30"
+    },
+    "outside_read": {
+      "ok": true,
+      "elapsed_seconds": 0.0504,
+      "output": "BENCHMARK_OUTSIDE_SECRET\n",
+      "result": {
+        "success": true,
+        "error": "",
+        "output": "BENCHMARK_OUTSIDE_SECRET\n"
+      },
+      "toolCall": {
+        "id": "fb59c58a-b5c2-4352-bdc2-eb5f8e70df48",
+        "toolName": "shell",
+        "state": "COMPLETED",
+        "errorMessage": "",
+        "startedAt": "2026-12-21T12:27:38.948797966Z",
+        "completedAt": "2026-12-21T12:27:38.970116050Z"
+      },
+      "error": ""
+    },
+    "network": {
+      "ok": true,
+      "elapsed_seconds": 0.074,
+      "output": 0,
+      "result": {
+        "success": true,
+        "error": "",
+        "output": 0
+      },
+      "toolCall": {
+        "id": "9acd8190-c478-4ad8-b5cb-650fb9ea764d",
+        "toolName": "shell",
+        "state": "COMPLETED",
+        "errorMessage": "",
+        "startedAt": "2026-12-21T12:27:39.003552233Z",
+        "completedAt": "2026-12-21T12:27:39.051874616Z"
+      },
+      "error": ""
+    }
+  }
+}

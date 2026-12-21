@@ -1,0 +1,109 @@
+{
+  "domain": "architecture",
+  "metrics": {
+    "source_root": "/tmp/opencode/evo-bench/workspace-phase2",
+    "java_files": 327,
+    "java_loc": 50494,
+    "modules": 12,
+    "module_dirs": [
+      "eu.kalafatic.dcode.cli",
+      "eu.kalafatic.dcode.client",
+      "eu.kalafatic.dcode.config",
+      "eu.kalafatic.dcode.core",
+      "eu.kalafatic.dcode.harness",
+      "eu.kalafatic.dcode.java.tooling",
+      "eu.kalafatic.dcode.persistence",
+      "eu.kalafatic.dcode.repositories",
+      "eu.kalafatic.dcode.server",
+      "eu.kalafatic.dcode.ui",
+      "eu.kalafatic.dcode.ui.inference",
+      "org.slf4j.nop"
+    ],
+    "interfaces": 72,
+    "records": 131,
+    "enums": 30,
+    "test_files": 108,
+    "todo_markers": 0,
+    "synchronized_occurrences": 66,
+    "packages": 61,
+    "duplicate_class_name_candidates": 12,
+    "high_fanout_method_name_candidates": 2,
+    "provider_adapters": {
+      "OllamaProvider.java": {
+        "lines": 436,
+        "uses_shared_http_support": true,
+        "has_sse_parser": true,
+        "has_timeout": true,
+        "has_retry": true
+      },
+      "OpenAiCompatibleProvider.java": {
+        "lines": 407,
+        "uses_shared_http_support": true,
+        "has_sse_parser": true,
+        "has_timeout": true,
+        "has_retry": true
+      },
+      "EnrProvider.java": {
+        "lines": 410,
+        "uses_shared_http_support": true,
+        "has_sse_parser": true,
+        "has_timeout": true,
+        "has_retry": false
+      }
+    },
+    "shared_http_support": {
+      "shared_http_support_present": true,
+      "shared_http_support_lines": 447,
+      "shared_http_support_has_retry": true
+    },
+    "protocol_parser_strict_with_abort": true,
+    "server_uses_session_transition": false,
+    "architecture_fixes": {
+      "env_sanitization": true,
+      "deterministic_verifier_retry": true,
+      "token_aware_context_budget": true,
+      "tolerant_tool_call_protocol": true,
+      "os_level_sandbox": true,
+      "session_concurrency_lock": true
+    },
+    "agent_loop_max_iterations": 40,
+    "history_max_messages": 40,
+    "context_token_budgeting": true,
+    "default_sanitized_env_keys": [
+      "OPENAI_API_KEY",
+      "ANTHROPIC_API_KEY",
+      "GITHUB_TOKEN",
+      "GH_TOKEN",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+      "AWS_SESSION_TOKEN",
+      "NPM_TOKEN",
+      "NUGET_API_KEY",
+      "GOOGLE_API_KEY",
+      "GOOGLE_APPLICATION_CREDENTIALS",
+      "DEEPSEEK_API_KEY"
+    ],
+    "deepseek_key_sanitized": true
+  },
+  "findings": [
+    {
+      "id": "ARCH-03",
+      "severity": "high",
+      "category": "PROVIDER_FAILURE",
+      "title": "Default ENR runtime configuration remains a MIMO compatibility risk",
+      "evidence": "EVO-Code default runtime seed is ENR at 127.0.0.1:28780. Phase-1 production ENR process returned NoClassDefFoundError ai/enr/inference/GatedDeltaNet / missing ArchitectureDescriptor$HyperConnectionSpec because the long-running process used stale jars. Fresh ENR source/jars in an isolated runtime completed MIMO requests via EVO-Code EnrProvider; the production process still requires restart/replacement.",
+      "impact": "A stale ENR runtime makes the default provider fail for MIMO until restarted or switched to Ollama.",
+      "affected_component": "runtime configuration / ENR process deployment",
+      "improvement": "Run current ENR build/jars and restart the production ENR service; verify with EnrProvider live MIMO request before selecting ENR as default."
+    }
+  ],
+  "strengths": [
+    "Single authoritative ToolEngine with audit/event integration and path containment helper.",
+    "Single ExecutionService owning process lifecycle, bounded output capture and tree cancellation.",
+    "Clear bundle separation: core/config/repositories/harness/server/ui and manual OSGi service registry.",
+    "Existing deterministic verification store and independent evaluation hooks.",
+    "Rich Java/JDT/PDE tool catalog (26 registered tools in live server)."
+  ],
+  "score": 0.9,
+  "score_rationale": "Modular OSGi architecture with single-authority services and shared provider transport; findings are computed from the inspected source state (resolved remediations no longer incur a severity penalty; the ENR runtime deployment risk remains)."
+}

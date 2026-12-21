@@ -1,0 +1,424 @@
+{
+  "domain": "tools",
+  "tool_catalog": [
+    {
+      "name": "delegate_task",
+      "description": "Delegate one or more bounded engineering subtasks to specialist sub-agents with distinct roles (and optionally distinct models). Supply a single 'task' (plus optional 'role') or a 'tasks' array of {\"task\",\"role\",\"providerId\",\"modelId\",\"dependencies\",\"ownsFiles\"} to run several subtasks concurrently. Returns a structured result (or an array of results). Roles: ANALYZER, ARCHITECT, PLANNER, REVIEWER, TESTER, DOCUMENTER, MAIN.",
+      "readOnly": false,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "git_commit",
+      "description": "Commit all working-tree changes of a workspace repository. Requires a writable repository and an explicit commit message.",
+      "readOnly": false,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "edit_file",
+      "description": "Replace an exact text block inside a workspace file. Fails when the old text occurs zero or more than once.",
+      "readOnly": false,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "run_tests",
+      "description": "Run the test suite of a workspace repository and report success or failure.",
+      "readOnly": false,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "write_file",
+      "description": "Create or overwrite a text file inside the workspace.",
+      "readOnly": false,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "pde_validate_tycho",
+      "description": "Validate a module's pom.xml for Tycho usage: packaging, tycho-maven-plugin and a target-platform reference. Reports concrete issues.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_analyze_imports",
+      "description": "Analyze the imports of a Java source file: resolution status and usage counts (unused and unresolved imports are reported).",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "pde_inspect_bundle",
+      "description": "Inspect an OSGi/Eclipse plugin bundle: manifest headers, imported and exported packages, extension points and extensions.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_ast_summary",
+      "description": "Parse a Java source file with type resolution and report its types, methods, fields, imports and method calls.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "git_status",
+      "description": "Report git state of a workspace repository: branch, cleanliness, changed files.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "read_file",
+      "description": "Read a text file inside the workspace (bounded size).",
+      "readOnly": true,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "list_files",
+      "description": "List files and directories in the workspace (bounded).",
+      "readOnly": true,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "java_resolve_type",
+      "description": "Resolve a type by (fully qualified) name in a repository project and report its kind, superclass, interfaces, source location and methods.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_rename",
+      "description": "Rename a Java type, method or field with reference updating and verify the result with compiler diagnostics.",
+      "readOnly": false,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_get_diagnostics",
+      "description": "Compile all sources of a Java module with the Eclipse compiler and report errors and warnings (real dependency checking).",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_type_hierarchy",
+      "description": "Report the supertype and subtype hierarchies of a type.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_call_hierarchy",
+      "description": "Report the callers of a method in a Java source file.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "search_code",
+      "description": "Search file contents in the workspace with a regular expression (bounded).",
+      "readOnly": true,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "git_diff",
+      "description": "Unified diff of a repository's uncommitted changes.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_project_structure",
+      "description": "Discover Java projects (Maven modules, Eclipse projects, OSGi bundles) in a repository and report their structure and classpath.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "run_build",
+      "description": "Build a workspace repository with its detected build technology (Maven/Gradle wrapper preferred) and report success or failure with log output.",
+      "readOnly": false,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_find_implementations",
+      "description": "Find all implementors of an interface type (or a method of it).",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "shell",
+      "description": "Execute a shell command inside the workspace (bounded, cancellable). Potentially destructive; results are audited.",
+      "readOnly": false,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "pde_analyze_dependencies",
+      "description": "Resolve OSGi package imports against all exported packages of the workspace bundles and report unresolved imports per bundle.",
+      "readOnly": true,
+      "scope": "WORKSPACE"
+    },
+    {
+      "name": "java_analyze_dependencies",
+      "description": "Analyze the dependencies of a Java module: Maven dependencies, reactor modules and (for OSGi bundles) manifest imports/exports.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    },
+    {
+      "name": "java_find_references",
+      "description": "Find all references to a type or method in a repository project.",
+      "readOnly": true,
+      "scope": "REPOSITORY"
+    }
+  ],
+  "tool_count": 26,
+  "checks": [
+    {
+      "tool": "read_file",
+      "category": "file",
+      "arguments": {
+        "path": "README.md"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 0.0518,
+      "error": "",
+      "output_preview": "# Tool fixture\nsearchable needle alpha\n",
+      "outcome": "pass",
+      "validation": "reads content"
+    },
+    {
+      "tool": "read_file",
+      "category": "file/error",
+      "arguments": {
+        "path": "does-not-exist.txt"
+      },
+      "expected_ok": false,
+      "actual_ok": false,
+      "elapsed_seconds": 0.0186,
+      "error": "No such file: does-not-exist.txt",
+      "output_preview": "{}",
+      "outcome": "pass"
+    },
+    {
+      "tool": "write_file",
+      "category": "file",
+      "arguments": {
+        "path": "written/new.txt",
+        "content": "written needle\n"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 0.0354,
+      "error": "",
+      "output_preview": "Wrote written/new.txt",
+      "outcome": "pass",
+      "validation": "file created"
+    },
+    {
+      "tool": "edit_file",
+      "category": "file",
+      "arguments": {
+        "path": "src/notes.txt",
+        "oldText": "alpha beta",
+        "newText": "ALPHA BETA"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 0.0284,
+      "error": "",
+      "output_preview": "Edited src/notes.txt",
+      "outcome": "pass",
+      "validation": "edit applied"
+    },
+    {
+      "tool": "edit_file",
+      "category": "file/error",
+      "arguments": {
+        "path": "src/notes.txt",
+        "oldText": "NO_SUCH_BLOCK",
+        "newText": "x"
+      },
+      "expected_ok": false,
+      "actual_ok": false,
+      "elapsed_seconds": 0.0255,
+      "error": "oldText not found in src/notes.txt",
+      "output_preview": "{}",
+      "outcome": "pass"
+    },
+    {
+      "tool": "search_code",
+      "category": "search",
+      "arguments": {
+        "pattern": "needle"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 0.0377,
+      "error": "",
+      "output_preview": "src/notes.txt:2: needle in notes\nnested/deep/data.txt:1: deep needle data\nREADME.md:2: searchable needle alpha\nwritten/new.txt:1: written needle",
+      "outcome": "pass",
+      "validation": "search finds file"
+    },
+    {
+      "tool": "list_files",
+      "category": "exploration",
+      "arguments": {
+        "path": "",
+        "depth": 2
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 0.0239,
+      "error": "",
+      "output_preview": "README.md\nescape-link.txt\nnested/\nnested/deep/\npom.xml\nsrc/\nsrc/Main.java\nsrc/main/\nsrc/notes.txt\nwritten/\nwritten/new.txt\n",
+      "outcome": "pass",
+      "validation": "lists files"
+    },
+    {
+      "tool": "shell",
+      "category": "terminal",
+      "arguments": {
+        "command": "printf shell-ok"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 0.0457,
+      "error": "",
+      "output_preview": "shell-ok",
+      "outcome": "pass",
+      "validation": "stdout captured"
+    },
+    {
+      "tool": "shell",
+      "category": "terminal/error",
+      "arguments": {
+        "command": "exit 7"
+      },
+      "expected_ok": false,
+      "actual_ok": false,
+      "elapsed_seconds": 0.0457,
+      "error": "Command exited with code 7: exit 7\n",
+      "output_preview": "{}",
+      "outcome": "pass"
+    },
+    {
+      "tool": "shell",
+      "category": "terminal/timeout",
+      "arguments": {
+        "command": "sleep 5",
+        "timeoutSeconds": 1
+      },
+      "expected_ok": false,
+      "actual_ok": false,
+      "elapsed_seconds": 1.1059,
+      "error": "Command timed out after 1s: sleep 5",
+      "output_preview": "{}",
+      "outcome": "pass"
+    },
+    {
+      "tool": "git_status",
+      "category": "git",
+      "arguments": {
+        "repository": "repo"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 3.1581,
+      "error": "",
+      "output_preview": "repository: repo\nbranch: master\nclean: false\ncommits: 1\naccess: READ_WRITE\nchanged files (2):\n  src/notes.txt\n  written/new.txt\n",
+      "outcome": "pass",
+      "validation": "git state"
+    },
+    {
+      "tool": "git_diff",
+      "category": "git",
+      "arguments": {
+        "repository": "repo"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 0.0424,
+      "error": "",
+      "output_preview": "diff --git a/src/notes.txt b/src/notes.txt\nindex 6428c24..72fb8fb 100644\n--- a/src/notes.txt\n+++ b/src/notes.txt\n@@ -1,2 +1,2 @@\n-alpha beta gamma\n+ALPHA BETA gamma\n needle in notes\ndiff --git a/written/new.txt b/written/new.txt\nnew file mode 100644\nindex 0000000..7f8c8f5\n--- /dev/null\n+++ b/written/new.txt\n@@ -0,0 +1 @@\n+written needle\n",
+      "outcome": "pass"
+    },
+    {
+      "tool": "run_build",
+      "category": "build",
+      "arguments": {
+        "repository": "repo",
+        "goal": "compile"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 1.8391,
+      "error": "",
+      "output_preview": "Build SUCCESS in repo\nPicked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:/usr/share/maven/lib/guava.jar)",
+      "outcome": "pass"
+    },
+    {
+      "tool": "run_tests",
+      "category": "test",
+      "arguments": {
+        "repository": "repo"
+      },
+      "expected_ok": true,
+      "actual_ok": true,
+      "elapsed_seconds": 1.9643,
+      "error": "",
+      "output_preview": "Tests PASSED in repo\nPicked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:/usr/share/maven/lib/guava.jar)\n",
+      "outcome": "pass"
+    },
+    {
+      "tool": "shell",
+      "category": "validation",
+      "expected_ok": false,
+      "actual_ok": false,
+      "error": "",
+      "outcome": "pass",
+      "elapsed_seconds": 0
+    }
+  ],
+  "checks_total": 15,
+  "checks_passed": 15,
+  "checks_failed": 0,
+  "success_rate": 1.0,
+  "latencies_seconds": [
+    0.0518,
+    0.0186,
+    0.0354,
+    0.0284,
+    0.0255,
+    0.0377,
+    0.0239,
+    0.0457,
+    0.0457,
+    1.1059,
+    3.1581,
+    0.0424,
+    1.8391,
+    1.9643,
+    0
+  ],
+  "median_latency_seconds": 0.0424,
+  "max_latency_seconds": 3.1581,
+  "min_latency_seconds": 0,
+  "multi_tool_workflow": {
+    "name": "search_read_edit_build",
+    "elapsed_seconds": 1.894,
+    "steps": [
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      },
+      {
+        "ok": true,
+        "error": ""
+      }
+    ],
+    "passed": true
+  },
+  "workspace": {
+    "fixture": "tool-fixture",
+    "run_name": "tools",
+    "path": "/tmp/opencode/evo-bench/runs/tools/tool-fixture",
+    "baseline_tree_sha256": "bc0e0ea45594f3ecefdfb9e96cf2e22a77e973cb8417c9f36a963ab1d7b4c2d2",
+    "workspace_tree_sha256": "8850ea3138460f9c3b08fa9568139e150960d247a4336bed7bcfd49fa605f357"
+  }
+}
