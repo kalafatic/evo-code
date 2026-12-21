@@ -1728,6 +1728,10 @@ public final class DCodeApi {
             throw new IllegalArgumentException("Field 'sessionId' is required");
         }
         SessionService sessions = sessionSupplier.get();
+        // Serialize tool execution with all other mutations of this session. A mutating
+        // tool transitions the session to RUNNING and back to SUSPENDED; without this
+        // lock two concurrent HTTP calls race on the same transition (HTTP 409).
+        return sessions.withSessionLock(sessionId, () -> {
         var dcodeSession = requireSession(sessions, sessionId);
         var workspace = workspaceSupplier.get().getWorkspace(dcodeSession.getWorkspaceId())
                 .orElseThrow(() -> new NotFoundException("Workspace of session not found"));
@@ -1806,6 +1810,7 @@ public final class DCodeApi {
         }
         node.set("result", result);
         return ok(node);
+        });
     }
 
     private static Object toPlainValue(JsonNode value) {

@@ -154,6 +154,15 @@ public final class SqliteSessionService implements SessionService {
     }
 
     @Override
+    public <T> T withSessionLock(String sessionId, java.util.function.Supplier<T> operation) {
+        Objects.requireNonNull(operation, "operation");
+        Object lock = sessionLocks.computeIfAbsent(sessionId, k -> new Object());
+        synchronized (lock) {
+            return operation.get();
+        }
+    }
+
+    @Override
     public Session transition(String sessionId, SessionState target) {
         Object lock = sessionLocks.computeIfAbsent(sessionId, k -> new Object());
         synchronized (lock) {

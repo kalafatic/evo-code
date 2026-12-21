@@ -52,6 +52,7 @@ public enum DCodeEventType {
 
     // Model / provider intelligence
     MODEL_PERFORMANCE_RECORDED,
+    MODEL_USAGE_RECORDED,
     PROVIDER_SUBSTITUTED,
 
     // Durable resume / crash recovery

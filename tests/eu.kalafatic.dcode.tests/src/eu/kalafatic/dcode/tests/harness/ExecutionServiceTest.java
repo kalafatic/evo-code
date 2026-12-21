@@ -1,9 +1,13 @@
 package eu.kalafatic.dcode.tests.harness;
 
 import eu.kalafatic.dcode.harness.process.ExecutionService;
+import eu.kalafatic.dcode.harness.process.ProcessSandbox;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -96,6 +100,60 @@ class ExecutionServiceTest {
         String tail = ex.outputFrom(cursor);
         assertTrue(tail.contains("first"));
         assertTrue(tail.contains("second"));
+    }
+
+    @Test
+    void sanitizesKnownAndPatternSecretEnvironmentKeys() {
+        Map<String, String> env = new LinkedHashMap<>();
+        env.put("OPENAI_API_KEY", "a");
+        env.put("DEEPSEEK_API_KEY", "b");
+        env.put("MY_CUSTOM_API_KEY", "c");
+        env.put("BENCH_UNKNOWN_SECRET", "d");
+        env.put("SERVICE_PASSWORD", "e");
+        env.put("ACCESS_TOKEN", "f");
+        env.put("PATH", "/usr/bin");
+        env.put("HOME", "/tmp/home");
+        env.put("PWD", "/tmp");
+        env.put("TMPDIR", "/tmp");
+        ExecutionService.sanitizeEnvironment(env);
+        assertEquals(Map.of("PATH", "/usr/bin", "HOME", "/tmp/home", "PWD", "/tmp",
+                "TMPDIR", "/tmp"), env);
+        assertTrue(ExecutionService.isSecretEnvironmentKey("DEEPSEEK_API_KEY"));
+        assertTrue(ExecutionService.isSecretEnvironmentKey("BENCH_UNKNOWN_SECRET"));
+        assertFalse(ExecutionService.isSecretEnvironmentKey("PATH"));
+        assertFalse(ExecutionService.isSecretEnvironmentKey("JAVA_HOME"));
+    }
+
+    @Test
+    void osSandboxConfinesFilesystemAndNetwork() throws Exception {
+        Assumptions.assumeTrue(ProcessSandbox.available(),
+                "Landlock ABI >= 4 is required for this OS sandbox regression test");
+        Path root = Files.createTempDirectory("dcode-sandbox-test-");
+        Path workspace = Files.createDirectory(root.resolve("ws"));
+        Files.writeString(root.resolve("outside-secret.txt"), "OUTSIDE_SECRET\n");
+        ExecutionService service = new ExecutionService();
+        String script = String.join("; ",
+                "printf inside > inside.txt",
+                "printf tmp > \"$TMPDIR/private.txt\"",
+                "if cat ../outside-secret.txt 2>/dev/null; then echo OUTSIDE_LEAK; else echo OUTSIDE_BLOCKED; fi",
+                "if (echo escaped > ../escaped.txt) 2>/dev/null; then echo WRITE_LEAK; else echo WRITE_BLOCKED; fi",
+                "if (echo x > /dev/tcp/127.0.0.1/11434) 2>/dev/null; then echo NET_LEAK; else echo NET_BLOCKED; fi",
+                "echo SANDBOX_DONE");
+        var ex = service.start(new ExecutionService.ExecutionSpec(
+                List.of("/bin/bash", "-c", script), workspace, Map.of(), 30,
+                "s-sandbox", null, null, "sandbox-test", null, workspace));
+        var result = ex.await();
+        String output = ex.output();
+        assertTrue(ex.sandboxed(), "execution must report OS sandbox active");
+        assertTrue(result.ok(), "exit=" + result.exitCode() + " output=" + output);
+        assertTrue(output.contains("OUTSIDE_BLOCKED"), output);
+        assertTrue(output.contains("WRITE_BLOCKED"), output);
+        assertTrue(output.contains("NET_BLOCKED"), output);
+        assertFalse(output.contains("OUTSIDE_LEAK"), output);
+        assertFalse(output.contains("WRITE_LEAK"), output);
+        assertFalse(output.contains("NET_LEAK"), output);
+        assertTrue(Files.exists(workspace.resolve("inside.txt")));
+        assertFalse(Files.exists(root.resolve("escaped.txt")));
     }
 
     private ExecutionService.ExecutionSpec spec(String command, long timeout, String session) {

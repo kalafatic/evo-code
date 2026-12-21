@@ -38,8 +38,13 @@ class DeterministicVerifierTest {
         }
 
         void add(String sessionId, String kind, String outcome, int exit) {
-            results.add(new BuildResult(UUID.randomUUID().toString(), sessionId, "repo",
-                    "run", null, kind, "mvn test", "/tmp", outcome, exit, null, null,
+            add(sessionId, "repo", kind, "mvn test", outcome, exit);
+        }
+
+        void add(String sessionId, String repositoryId, String kind, String command,
+                 String outcome, int exit) {
+            results.add(new BuildResult(UUID.randomUUID().toString(), sessionId, repositoryId,
+                    "run", null, kind, command, "/tmp", outcome, exit, null, null,
                     null, "", Instant.now(), Instant.now()));
         }
     }
@@ -59,6 +64,46 @@ class DeterministicVerifierTest {
         store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_FAILED, 1);
         var result = new DeterministicVerifier().verify(store, "s1", List.of("change"));
         assertEquals(DeterministicVerifier.Outcome.FAIL, result.outcome());
+    }
+
+    @Test
+    void successfulRetrySupersedesEarlierFailure() {
+        Store store = new Store();
+        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_FAILED, 1);
+        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_SUCCESS, 0);
+        var result = new DeterministicVerifier().verify(store, "s1", List.of("change"));
+        assertEquals(DeterministicVerifier.Outcome.PASS, result.outcome());
+        assertEquals(2, result.evidence().size(), "historical evidence is still reported");
+    }
+
+    @Test
+    void laterFailureSupersedesEarlierSuccess() {
+        Store store = new Store();
+        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_SUCCESS, 0);
+        store.add("s1", BuildResult.KIND_TEST, BuildResult.OUTCOME_FAILED, 1);
+        var result = new DeterministicVerifier().verify(store, "s1", List.of("change"));
+        assertEquals(DeterministicVerifier.Outcome.FAIL, result.outcome());
+    }
+
+    @Test
+    void latestFailurePerCommandAndRepositoryIsAuthoritative() {
+        Store store = new Store();
+        // Same session, different repositories: one repo passing must not mask another
+        // repository whose latest test failed.
+        store.add("s1", "repo-a", BuildResult.KIND_TEST, "mvn -B test",
+                BuildResult.OUTCOME_SUCCESS, 0);
+        store.add("s1", "repo-b", BuildResult.KIND_TEST, "mvn -B test",
+                BuildResult.OUTCOME_FAILED, 1);
+        var result = new DeterministicVerifier().verify(store, "s1", List.of("change"));
+        assertEquals(DeterministicVerifier.Outcome.FAIL, result.outcome());
+
+        // Different verification commands are tracked independently.
+        Store split = new Store();
+        split.add("s2", BuildResult.KIND_BUILD, BuildResult.OUTCOME_FAILED, 1);
+        split.add("s2", BuildResult.KIND_BUILD, BuildResult.OUTCOME_SUCCESS, 0);
+        split.add("s2", BuildResult.KIND_TEST, BuildResult.OUTCOME_FAILED, 1);
+        var splitResult = new DeterministicVerifier().verify(split, "s2", List.of("change"));
+        assertEquals(DeterministicVerifier.Outcome.FAIL, splitResult.outcome());
     }
 
     @Test

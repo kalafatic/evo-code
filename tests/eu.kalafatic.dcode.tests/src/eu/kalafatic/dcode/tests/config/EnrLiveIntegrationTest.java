@@ -9,6 +9,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * Live ENR verification for the DCode default inference path (Phase 7 gate).
@@ -55,5 +56,22 @@ class EnrLiveIntegrationTest {
         for (var model : models) {
             org.junit.jupiter.api.Assertions.assertEquals("enr", model.providerId());
         }
+    }
+
+    @Test
+    void hybridModelCompletionAgainstLiveEnrWhenConfigured() {
+        String model = System.getProperty("dcode.live.model", "");
+        boolean configured = model != null && !model.isBlank()
+                && !"null".equalsIgnoreCase(model.strip());
+        Assumptions.assumeTrue(enrReachable() && configured,
+                "ENR live model not configured; live completion test skipped");
+        EnrProvider provider = new EnrProvider("enr", "ENR Live", endpoint().toString(),
+                Duration.ofSeconds(120));
+        var response = provider.complete(new eu.kalafatic.dcode.config.provider.ChatRequest(
+                model, List.of(eu.kalafatic.dcode.config.provider.ChatMessage.user(
+                        "Reply with exactly OK")), 0.0, 4));
+        org.junit.jupiter.api.Assertions.assertFalse(response.content().isBlank(),
+                "fresh ENR runtime must complete the hybrid model request");
+        org.junit.jupiter.api.Assertions.assertNotNull(response.finishReason());
     }
 }

@@ -37,7 +37,57 @@ public final class ExecutionService {
     private static final Set<String> SANITIZED_ENV_KEYS = Set.of(
             "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GH_TOKEN",
             "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
-            "NPM_TOKEN", "NUGET_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS");
+            "NPM_TOKEN", "NUGET_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
+            "DEEPSEEK_API_KEY");
+
+    /** Common secret environment-variable suffixes removed from every child process. */
+    private static final List<String> SANITIZED_ENV_SUFFIXES = List.of(
+            "_API_KEY", "_SECRET", "_SECRET_KEY", "_PASSWORD", "_PASSWD", "_TOKEN",
+            "_ACCESS_KEY", "_CREDENTIALS", "_CREDENTIAL", "_PRIVATE_KEY");
+
+    /** Secret-related fragments that must never reach an agent-spawned process. */
+    private static final List<String> SANITIZED_ENV_FRAGMENTS = List.of(
+            "API_KEY", "SECRET", "PASSWORD", "PASSWD", "PRIVATE_KEY", "ACCESS_KEY");
+
+    /**
+     * True when the environment variable name is secret-bearing. Matching is deliberately
+     * conservative and pattern-based: exact known keys, common secret suffixes, and
+     * high-signal fragments (API_KEY/SECRET/PASSWORD/PRIVATE_KEY). Benign system variables
+     * such as PATH, HOME, PWD and TMPDIR are never matched.
+     */
+    public static boolean isSecretEnvironmentKey(String key) {
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        String upper = key.toUpperCase(java.util.Locale.ROOT);
+        if (SANITIZED_ENV_KEYS.contains(upper)) {
+            return true;
+        }
+        for (String suffix : SANITIZED_ENV_SUFFIXES) {
+            if (upper.endsWith(suffix)) {
+                return true;
+            }
+        }
+        for (String fragment : SANITIZED_ENV_FRAGMENTS) {
+            if (upper.contains(fragment)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Removes secret-bearing entries from an environment map in place. */
+    public static void sanitizeEnvironment(Map<String, String> environment) {
+        if (environment == null || environment.isEmpty()) {
+            return;
+        }
+        List<String> names = new ArrayList<>(environment.keySet());
+        for (String name : names) {
+            if (isSecretEnvironmentKey(name)) {
+                environment.remove(name);
+            }
+        }
+    }
 
     public static final int DEFAULT_MAX_OUTPUT_CHARS = 256 * 1024;
 
@@ -73,11 +123,21 @@ public final class ExecutionService {
             String agentRunId,
             String toolCallId,
             String label,
-            BooleanSupplier cancellationRequested
+            BooleanSupplier cancellationRequested,
+            Path workspaceRoot
     ) {
         public ExecutionSpec {
             command = List.copyOf(Objects.requireNonNull(command, "command"));
             environment = environment == null ? Map.of() : Map.copyOf(environment);
+        }
+
+        /** Backward-compatible constructor without an explicit workspace root. */
+        public ExecutionSpec(List<String> command, Path cwd, Map<String, String> environment,
+                             long timeoutSeconds, String sessionId, String agentRunId,
+                             String toolCallId, String label,
+                             BooleanSupplier cancellationRequested) {
+            this(command, cwd, environment, timeoutSeconds, sessionId, agentRunId,
+                    toolCallId, label, cancellationRequested, cwd);
         }
     }
 
@@ -94,19 +154,28 @@ public final class ExecutionService {
      * captured asynchronously. The caller blocks via {@link Execution#await()}.
      */
     public Execution start(ExecutionSpec spec) throws IOException {
-        ProcessBuilder builder = new ProcessBuilder(spec.command());
+        java.util.Map<String, String> environment = new java.util.LinkedHashMap<>(
+                System.getenv());
+        sanitizeEnvironment(environment);
+        environment.putAll(spec.environment());
+        ProcessSandbox.Plan plan = ProcessSandbox.prepare(spec.command(), spec.cwd(),
+                spec.workspaceRoot(), environment);
+        ProcessBuilder builder = new ProcessBuilder(plan.command());
         if (spec.cwd() != null) {
             builder.directory(spec.cwd().toFile());
         }
-        for (String key : SANITIZED_ENV_KEYS) {
-            builder.environment().remove(key);
-        }
-        builder.environment().putAll(spec.environment());
+        builder.environment().clear();
+        builder.environment().putAll(environment);
         builder.redirectErrorStream(true);
-
-        Process process = builder.start();
+        Process process;
+        try {
+            process = builder.start();
+        } catch (IOException | RuntimeException e) {
+            ProcessSandbox.cleanup(plan.tempDir());
+            throw e;
+        }
         Execution execution = new Execution(UUID.randomUUID().toString(), spec, process,
-                maxOutputChars);
+                maxOutputChars, plan.tempDir());
         executions.put(execution.id(), execution);
         execution.recordState("RUNNING", null);
         execution.beginCapture();
@@ -149,15 +218,23 @@ public final class ExecutionService {
         private final AtomicBoolean cancelRequested = new AtomicBoolean();
         private final BoundedOutput output;
         private final Thread drain;
+        private final Path sandboxTempDir;
         private volatile AwaitResult terminal;
 
-        private Execution(String id, ExecutionSpec spec, Process process, int maxChars) {
+        private Execution(String id, ExecutionSpec spec, Process process, int maxChars,
+                          Path sandboxTempDir) {
             this.id = id;
             this.spec = spec;
             this.process = process;
             this.output = new BoundedOutput(maxChars);
+            this.sandboxTempDir = sandboxTempDir;
             this.drain = new Thread(this::drainLoop, "dcode-exec-drain-" + id);
             this.drain.setDaemon(true);
+        }
+
+        /** True when this execution ran under the OS-level sandbox. */
+        public boolean sandboxed() {
+            return sandboxTempDir != null;
         }
 
         private void beginCapture() {
@@ -241,6 +318,7 @@ public final class ExecutionService {
                     AwaitResult result = new AwaitResult(false, cancelRequested.get(), exit);
                     terminal = result;
                     recordState(cancelRequested.get() ? "CANCELLED" : "EXITED", exit);
+                    ProcessSandbox.cleanup(sandboxTempDir);
                     return result;
                 }
                 if (cancelSignal != null && cancelSignal.getAsBoolean()) {
@@ -255,6 +333,7 @@ public final class ExecutionService {
                     AwaitResult result = new AwaitResult(false, true, exit);
                     terminal = result;
                     recordState("CANCELLED", null);
+                    ProcessSandbox.cleanup(sandboxTempDir);
                     return result;
                 }
                 if (System.currentTimeMillis() >= deadline) {
@@ -262,6 +341,7 @@ public final class ExecutionService {
                     AwaitResult result = new AwaitResult(true, false, -1);
                     terminal = result;
                     recordState("TIMED_OUT", null);
+                    ProcessSandbox.cleanup(sandboxTempDir);
                     return result;
                 }
             }
@@ -272,6 +352,7 @@ public final class ExecutionService {
             cancelRequested.set(true);
             terminateTree();
             recordState("CANCELLED", null);
+            ProcessSandbox.cleanup(sandboxTempDir);
             return true;
         }
 

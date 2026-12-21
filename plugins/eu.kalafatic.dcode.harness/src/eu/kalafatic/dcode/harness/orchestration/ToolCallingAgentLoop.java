@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.kalafatic.dcode.config.provider.ChatMessage;
 import eu.kalafatic.dcode.config.provider.ChatRequest;
+import eu.kalafatic.dcode.config.model.ModelDefinition;
 import eu.kalafatic.dcode.config.provider.ChatResponse;
 import eu.kalafatic.dcode.config.provider.ProviderException;
 import eu.kalafatic.dcode.config.provider.ProviderRegistry;
@@ -89,6 +90,7 @@ public final class ToolCallingAgentLoop {
 
     private static final int DEFAULT_MAX_ITERATIONS = 40;
     private static final int MAX_PROTOCOL_ERRORS = 3;
+    private static final int REQUESTED_OUTPUT_TOKENS = 4096;
 
     private final ProviderRegistry providers;
     private final ToolEngine toolEngine;
@@ -128,6 +130,8 @@ public final class ToolCallingAgentLoop {
             loopSessionService = sessionService;
         }
         final SessionService effectiveSessionService = loopSessionService;
+        ContextEngine.ContextBudget budget = ContextEngine.ContextBudget.forModel(
+                resolveContextWindow(providerId, modelId), REQUESTED_OUTPUT_TOKENS);
         String systemPrompt = contextEngine.buildSystemPrompt(workspace, session, task,
                 toolRegistry.definitions());
         List<ChatMessage> messages = new ArrayList<>();
@@ -204,7 +208,8 @@ public final class ToolCallingAgentLoop {
                             + bounded));
         }
         messages.add(ChatMessage.user("Task: " + task));
-        String history = contextEngine.historySummary(historyMessages);
+        String history = contextEngine.historySummary(historyMessages,
+                Math.min(2000, Math.max(64, budget.maxPromptTokens() / 6)));
         if (!history.isBlank()) {
             messages.add(ChatMessage.system("Conversation history so far:\n" + history));
         }
@@ -227,18 +232,28 @@ public final class ToolCallingAgentLoop {
                         definition.parametersJson()))
                 .toList();
         try {
+            int toolOutputTokenBudget = Math.max(128,
+                    Math.min(2048, budget.maxPromptTokens() / 8));
             for (int iteration = 0; iteration < maxIterations; iteration++) {
                 if (cancellationRequested.getAsBoolean()) {
                     return new Outcome(false, "Cancelled by user", iteration, toolCalls, null);
+                }
+                ContextEngine.ContextFit fit = contextEngine.fitToBudget(messages,
+                        budget.maxPromptTokens());
+                if (fit.droppedMessages() > 0 || fit.truncatedMessages() > 0) {
+                    messages.clear();
+                    messages.addAll(fit.messages());
                 }
                 java.util.function.Supplier<ChatResponse> complete = () ->
                         providers instanceof RuntimeRegistry runtimes
                                 ? streamCompletion(runtimes, providerId, modelId, messages,
                                         toolSchemas, session.getId(), services,
-                                        cancellationRequested)
+                                        cancellationRequested, budget.maxOutputTokens())
                                 : providers.complete(providerId, new ChatRequest(modelId,
-                                        messages, 0.2, 4096, toolSchemas));
+                                        messages, 0.2, budget.maxOutputTokens(), toolSchemas));
                 ChatResponse response = complete.get();
+                publishUsage(services, session.getId(), providerId, modelId, iteration,
+                        response, fit, budget);
                 List<ToolCallSpec> nativeCalls = response.toolCalls();
                 String text = response.content() == null ? "" : response.content().strip();
 
@@ -247,7 +262,8 @@ public final class ToolCallingAgentLoop {
                 if (!nativeCalls.isEmpty()) {
                     NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                             response.content(), workspace, session, services, messages,
-                            effectiveSessionService, blockedTools, cancellationRequested);
+                            effectiveSessionService, blockedTools, cancellationRequested,
+                            toolOutputTokenBudget);
                     toolCalls += nativeResult.executed();
                     if (nativeResult.mutatingFailed()) {
                         mutatingToolFailed = true;
@@ -259,11 +275,14 @@ public final class ToolCallingAgentLoop {
                     // Reasoning models can return an empty first pass (reasoning-only or a
                     // transient empty completion); retry once before failing.
                     response = complete.get();
+                    publishUsage(services, session.getId(), providerId, modelId, iteration,
+                            response, fit, budget);
                     nativeCalls = response.toolCalls();
                     if (!nativeCalls.isEmpty()) {
                         NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                                 response.content(), workspace, session, services, messages,
-                                effectiveSessionService, blockedTools, cancellationRequested);
+                                effectiveSessionService, blockedTools, cancellationRequested,
+                                toolOutputTokenBudget);
                         toolCalls += nativeResult.executed();
                         if (nativeResult.mutatingFailed()) {
                             mutatingToolFailed = true;
@@ -363,8 +382,10 @@ public final class ToolCallingAgentLoop {
                                         ? "ERROR: " + multiCall.errorMessage()
                                         : multiCall.resultJson() != null
                                                 ? extractOutput(multiCall.resultJson()) : "";
+                                String modelOutput = contextEngine.truncateToTokens(output,
+                                        toolOutputTokenBudget);
                                 messages.add(ChatMessage.user("Tool result (" + toolName
-                                        + "):\n" + output));
+                                        + "):\n" + modelOutput));
                                 effectiveSessionService.appendMessage(session.getId(),
                                         MessageRole.TOOL, toolName + ": " + output);
                             } catch (RuntimeException e) {
@@ -461,8 +482,10 @@ public final class ToolCallingAgentLoop {
                 String toolOutput = call.errorMessage() != null
                         ? "ERROR: " + call.errorMessage()
                         : call.resultJson() != null ? extractOutput(call.resultJson()) : "";
+                String modelOutput = contextEngine.truncateToTokens(toolOutput,
+                        toolOutputTokenBudget);
                 messages.add(ChatMessage.user("Tool result (" + toolName + "):\n"
-                        + toolOutput));
+                        + modelOutput));
                 effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
                         toolName + ": " + toolOutput);
             }
@@ -488,7 +511,8 @@ public final class ToolCallingAgentLoop {
     private NativeResult executeNativeToolCalls(List<ToolCallSpec> calls, String assistantText,
             Workspace workspace, Session session, Map<String, Object> services,
             List<ChatMessage> messages, SessionService effectiveSessionService,
-            java.util.Set<String> blockedTools, BooleanSupplier cancellationRequested) {
+            java.util.Set<String> blockedTools, BooleanSupplier cancellationRequested,
+            int toolOutputTokenBudget) {
         // One assistant message carrying the native tool calls (so providers that require
         // the assistant tool_calls message round-trip get it), then one TOOL result per
         // call, in order.
@@ -544,7 +568,8 @@ public final class ToolCallingAgentLoop {
                     }
                 }
             }
-            messages.add(ChatMessage.tool(call.id(), output));
+            messages.add(ChatMessage.tool(call.id(),
+                    contextEngine.truncateToTokens(output, toolOutputTokenBudget)));
             effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
                     call.name() + ": " + output);
         }
@@ -572,7 +597,8 @@ public final class ToolCallingAgentLoop {
                                           String modelId, List<ChatMessage> messages,
                                           List<ToolSchema> tools, String sessionId,
                                           Map<String, Object> services,
-                                          BooleanSupplier cancellationRequested) {
+                                          BooleanSupplier cancellationRequested,
+                                          int maxOutputTokens) {
         StringBuilder buffer = new StringBuilder();
         StringBuilder delta = new StringBuilder();
         long[] lastFlush = {System.currentTimeMillis()};
@@ -582,8 +608,8 @@ public final class ToolCallingAgentLoop {
         EventBus eventBus = (EventBus) services.get("eventBus");
         java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         StreamHandle[] handle = {StreamHandle.noop()};
-        handle[0] = runtimes.stream(providerId, new ChatRequest(modelId, messages, 0.2, 4096,
-                        tools),
+        handle[0] = runtimes.stream(providerId, new ChatRequest(modelId, messages, 0.2,
+                        maxOutputTokens, tools),
                 new StreamListener() {
                     @Override
                     public void onToken(String token) {
@@ -649,13 +675,70 @@ public final class ToolCallingAgentLoop {
         }
         if (result[0] != null) {
             // The adapter already aggregated the full response (content + native tool
-            // calls). Text protocol content is in the token buffer; native tool calls
-            // are in the response. Merge when the adapter only reported tool calls.
-            if (result[0].hasToolCalls()) {
-                return result[0];
+            // calls + usage). Text protocol content is in the token buffer; merge it
+            // while preserving usage/reasoning/finish metadata from the terminal frame.
+            ChatResponse completed = result[0];
+            if (completed.hasToolCalls()) {
+                return completed;
             }
+            String mergedContent = buffer.length() > 0 ? buffer.toString()
+                    : completed.content();
+            return new ChatResponse(mergedContent, completed.finishReason(),
+                    completed.promptTokens(), completed.completionTokens(),
+                    completed.reasoningTokens(), completed.incomplete(),
+                    completed.toolCalls());
         }
         return new ChatResponse(buffer.toString(), null, 0, 0);
+    }
+
+    /** Resolves the effective model context window; 0 when discovery has no metadata. */
+    private long resolveContextWindow(String providerId, String modelId) {
+        if (providers == null || providerId == null || modelId == null) {
+            return 0;
+        }
+        try {
+            for (ModelDefinition model : providers.listModels(providerId)) {
+                if (modelId.equals(model.id()) && model.contextWindowTokens() > 0) {
+                    return model.contextWindowTokens();
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // model discovery unavailable: ContextEngine uses its conservative fallback
+        }
+        return 0;
+    }
+
+    /** Publishes per-iteration token/context telemetry for benchmark and diagnostics. */
+    private void publishUsage(Map<String, Object> services, String sessionId,
+                              String providerId, String modelId, int iteration,
+                              ChatResponse response, ContextEngine.ContextFit fit,
+                              ContextEngine.ContextBudget budget) {
+        EventBus eventBus = services == null ? null : (EventBus) services.get("eventBus");
+        if (eventBus == null || response == null) {
+            return;
+        }
+        try {
+            com.fasterxml.jackson.databind.node.ObjectNode data = mapper.createObjectNode();
+            data.put("providerId", providerId == null ? "" : providerId);
+            data.put("modelId", modelId == null ? "" : modelId);
+            data.put("iteration", iteration);
+            data.put("promptTokens", response.promptTokens());
+            data.put("completionTokens", response.completionTokens());
+            data.put("reasoningTokens", response.reasoningTokens());
+            data.put("estimatedPromptTokens", fit.estimatedTokens());
+            data.put("contextWindowTokens", budget.contextWindowTokens());
+            data.put("maxPromptTokens", budget.maxPromptTokens());
+            data.put("maxOutputTokens", budget.maxOutputTokens());
+            data.put("droppedMessages", fit.droppedMessages());
+            data.put("truncatedMessages", fit.truncatedMessages());
+            data.put("finishReason", response.finishReason() == null
+                    ? "" : response.finishReason());
+            data.put("incomplete", response.incomplete());
+            eventBus.publish(StandardEvent.of(DCodeEventType.MODEL_USAGE_RECORDED,
+                    sessionId, data.toString()));
+        } catch (RuntimeException ignored) {
+            // telemetry is best-effort; execution must not fail for an event write
+        }
     }
 
     private static void publishPartial(EventBus eventBus, String sessionId, String delta) {
@@ -684,11 +767,17 @@ public final class ToolCallingAgentLoop {
         List<ToolCallSpec> dsmlCalls = ToolCallParser.parse(trimmed);
         if (!dsmlCalls.isEmpty()) {
             if (dsmlCalls.size() == 1) {
+                if ("final".equals(dsmlCalls.get(0).name())) {
+                    return mimoFinalAction(dsmlCalls.get(0));
+                }
                 return new ActionParse(ActionKind.TOOL,
                         toActionNode(dsmlCalls.get(0)), "", false);
             }
             List<JsonNode> actions = new ArrayList<>();
             for (ToolCallSpec call : dsmlCalls) {
+                if ("final".equals(call.name())) {
+                    return mimoFinalAction(call);
+                }
                 actions.add(toActionNode(call));
             }
             return ActionParse.multi(actions);
@@ -755,7 +844,19 @@ public final class ToolCallingAgentLoop {
                         }
                     }
                 } catch (Exception ignored) {
-                    // fall through to the explicit malformed diagnostic
+                    // fall through to hybrid/MIMO recovery and explicit diagnostics
+                }
+            }
+            // Observed MIMO hybrid encoding: a JSON tool object missing only outer
+            // closing brace(s) and terminated by XML close tags. The parser validates the
+            // complete bounded text and never extracts arbitrary JSON from prose.
+            JsonNode hybrid = ToolCallParser.parseHybridJsonAction(trimmed);
+            if (hybrid != null) {
+                ActionParse classified = classifyNode(hybrid, true);
+                if (classified.kind() == ActionKind.TOOL
+                        || classified.kind() == ActionKind.FINAL
+                        || classified.kind() == ActionKind.INVALID) {
+                    return classified;
                 }
             }
             return new ActionParse(ActionKind.MALFORMED_TOOL, null,
@@ -854,6 +955,33 @@ public final class ToolCallingAgentLoop {
         // element whose arguments are malformed, unclosed, or otherwise unparseable must
         // still be treated as a tool attempt, never as a plain final answer.
         return ToolCallParser.toolShaped(trimmed);
+    }
+
+    /**
+     * MIMO sometimes encodes the final answer as
+     * {@code <tool_call><function=final><parameter=summary>...</parameter></function></tool_call>}.
+     * Map that dialect onto the canonical FINAL action (never onto an unknown tool).
+     */
+    private ActionParse mimoFinalAction(ToolCallSpec call) {
+        com.fasterxml.jackson.databind.node.ObjectNode node = mapper.createObjectNode();
+        String summary = null;
+        try {
+            JsonNode args = mapper.readTree(call.argumentsJson());
+            for (String field : new String[]{"final", "summary", "content", "text"}) {
+                JsonNode value = args.path(field);
+                if (value.isTextual() && !value.asText().isBlank()) {
+                    summary = value.asText();
+                    break;
+                }
+            }
+        } catch (Exception ignored) {
+            // fall through to raw arguments
+        }
+        if (summary == null) {
+            summary = call.argumentsJson() == null ? "" : call.argumentsJson();
+        }
+        node.put("final", summary);
+        return new ActionParse(ActionKind.FINAL, node, "", false);
     }
 
     /** Converts a normalized tool call into the internal JSON action shape. */

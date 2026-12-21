@@ -86,7 +86,8 @@ public final class TestTool implements Tool {
                             context.agentRunId(),
                             context.toolCallId(),
                             "run_tests: " + repoName,
-                            context.cancellationRequested()));
+                            context.cancellationRequested(),
+                            context.workspaceRoot()));
             ExecutionService.AwaitResult result = execution.await();
             String out = execution.output();
             recordResult(context, repository, command, repoDir, result, out,

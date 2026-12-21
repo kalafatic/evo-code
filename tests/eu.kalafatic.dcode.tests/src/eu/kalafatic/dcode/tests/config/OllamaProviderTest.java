@@ -109,6 +109,20 @@ class OllamaProviderTest {
     }
 
     @Test
+    void effectiveModelContextUsesNumCtxOverrideFromShow() throws IOException {
+        mock.on("GET", "/api/tags", exchange -> mock.respond(exchange, 200,
+                "{\"models\":[{\"name\":\"mimo-bench-16k:latest\",\"size\":1,"
+                        + "\"details\":{\"family\":\"qwen35\",\"context_length\":262144}}]}"));
+        mock.on("POST", "/api/show", exchange -> mock.respond(exchange, 200,
+                "{\"parameters\":\"num_ctx                        16384\","
+                        + "\"model_info\":{\"qwen35.context_length\":262144}}"));
+        var models = provider.listModels();
+        assertEquals(1, models.size());
+        assertEquals(16384, models.get(0).contextWindowTokens(),
+                "effective num_ctx override must drive prompt budgeting");
+    }
+
+    @Test
     void marksModelsLoadedFromPs() throws IOException {
         mock.on("GET", "/api/tags", exchange -> mock.respond(exchange, 200,
                 "{\"models\":[{\"name\":\"m1:latest\",\"size\":1}]}"));

@@ -174,6 +174,107 @@ class ToolProtocolInteropTest {
         assertEquals(ToolCallingAgentLoop.ActionKind.TOOL, parsed.kind());
     }
 
+    @Test
+    void mimoToolCallFunctionParameterDialectIsParsed() {
+        List<ToolCallSpec> calls = ToolCallParser.parse(
+                "<tool_call><function=list_files><parameter=path>src/main</parameter>"
+                        + "<parameter=depth>3</parameter></function></tool_call>");
+        assertEquals(1, calls.size());
+        assertEquals("list_files", calls.get(0).name());
+        assertTrue(calls.get(0).argumentsJson().contains("\"path\":\"src/main\""),
+                calls.get(0).argumentsJson());
+        assertTrue(calls.get(0).argumentsJson().contains("\"depth\":\"3\""),
+                calls.get(0).argumentsJson());
+    }
+
+    @Test
+    void mimoToolCallFunctionJsonBodyIsParsed() {
+        List<ToolCallSpec> calls = ToolCallParser.parse(
+                "<tool_call><function=list_files>{\"path\": \"src/test\", \"depth\": 2}"
+                        + "</function></tool_call>");
+        assertEquals(1, calls.size());
+        assertEquals("list_files", calls.get(0).name());
+        assertEquals("{\"path\":\"src/test\",\"depth\":2}", calls.get(0).argumentsJson());
+    }
+
+    @Test
+    void hybridJsonWithXmlTrailerIsParsedBounded() {
+        var parsed = loop.classifyAction(
+                "{\"tool\": \"write_file\", \"arguments\": {\"path\": \"hybrid.txt\", "
+                        + "\"content\": \"line1\\nline2\"}</parameter></function></tool_call>");
+        assertEquals(ToolCallingAgentLoop.ActionKind.TOOL, parsed.kind());
+        assertTrue(parsed.normalized());
+    }
+
+    @Test
+    void hybridJsonRecoveryRejectsArbitrarySurroundingContent() {
+        var parsed = loop.classifyAction(
+                "prefix text {\"tool\":\"write_file\",\"arguments\":{\"path\":\"x.txt\","
+                        + "\"content\":\"x\"}</parameter></function></tool_call>");
+        assertTrue(parsed.kind() != ToolCallingAgentLoop.ActionKind.TOOL,
+                "prose-prefixed hybrid must not execute: " + parsed.kind());
+    }
+
+    @Test
+    void quotedMimoToolCallInProseIsNotExecuted() {
+        var parsed = loop.classifyAction(
+                "You could write <tool_call><function=write_file> but I already did.");
+        assertEquals(ToolCallingAgentLoop.ActionKind.PLAIN, parsed.kind());
+    }
+
+    @Test
+    void prosePrefixedCompleteMimoToolCallExecutes() throws Exception {
+        providers.register(new FakeLlmProvider(
+                "Now I'll write the file:<tool_call><function=write_file>"
+                        + "<parameter=path>prose-prefix.txt</parameter>"
+                        + "<parameter=content>prefixed</parameter></function></tool_call>",
+                "<tool_call><function=final><parameter=summary>done</parameter>"
+                        + "</function></tool_call>"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "mimo-prose-prefix", workspace.id(), "fake", "fake-model", null, null));
+        executor.submit(session.getId(), "write prose-prefix.txt");
+        assertEquals(SessionState.COMPLETED, awaitTerminal(session.getId()).getState());
+        assertEquals("prefixed",
+                Files.readString(temp.resolve("workspace").resolve("prose-prefix.txt")));
+    }
+
+    @Test
+    void incompleteMimoToolCallInProseRemainsPlain() {
+        var parsed = loop.classifyAction(
+                "Trying: <tool_call><function=write_file><parameter=path>x");
+        assertEquals(ToolCallingAgentLoop.ActionKind.PLAIN, parsed.kind());
+    }
+
+    @Test
+    void mimoJsonArgumentsBodyWithMissingOuterBraceIsCompletedSafely() {
+        var parsed = loop.classifyAction(
+                "<tool_call><function=write_file>{\"arguments\": {\"path\": \"mimo-missing-brace.txt\", "
+                        + "\"content\": \"brace recovered\"}</function></tool_call>");
+        assertEquals(ToolCallingAgentLoop.ActionKind.TOOL, parsed.kind());
+    }
+
+    @Test
+    void mimoFinalFunctionIsClassifiedAsFinalNotUnknownTool() {
+        var parsed = loop.classifyAction(
+                "<tool_call><function=final><parameter=summary>All tests pass."
+                        + "</parameter></function></tool_call>");
+        assertEquals(ToolCallingAgentLoop.ActionKind.FINAL, parsed.kind());
+    }
+
+    @Test
+    void mimoFinalFunctionCompletesSession() throws Exception {
+        providers.register(new FakeLlmProvider(
+                "<tool_call><function=write_file><parameter=path>final-mimo.txt</parameter>"
+                        + "<parameter=content>ok</parameter></function></tool_call>",
+                "<tool_call><function=final><parameter=summary>wrote file</parameter>"
+                        + "</function></tool_call>"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "mimo-final", workspace.id(), "fake", "fake-model", null, null));
+        executor.submit(session.getId(), "write final-mimo.txt");
+        assertEquals(SessionState.COMPLETED, awaitTerminal(session.getId()).getState());
+        assertTrue(Files.exists(temp.resolve("workspace").resolve("final-mimo.txt")));
+    }
+
     // ------------------------------------------------------- W9 parser unit tests
 
     @Test
@@ -263,6 +364,76 @@ class ToolProtocolInteropTest {
     }
 
     @Test
+    void mimoFunctionParameterDialectExecutesAndCompletes() throws Exception {
+        providers.register(new FakeLlmProvider(
+                "<tool_call><function=write_file><parameter=path>mimo.txt</parameter>"
+                        + "<parameter=content>hello mimo</parameter></function></tool_call>",
+                "{\"final\":\"done\"}"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "mimo-params", workspace.id(), "fake", "fake-model", null, null));
+        executor.submit(session.getId(), "write mimo.txt");
+        assertEquals(SessionState.COMPLETED, awaitTerminal(session.getId()).getState());
+        assertEquals("hello mimo",
+                Files.readString(temp.resolve("workspace").resolve("mimo.txt")));
+    }
+
+    @Test
+    void multipleMimoToolCallsExecuteInOneMessage() throws Exception {
+        providers.register(new FakeLlmProvider(
+                "<tool_call><function=write_file>{\"path\":\"m1.txt\",\"content\":\"one\"}"
+                        + "</function></tool_call>"
+                        + "<tool_call><function=write_file>{\"path\":\"m2.txt\",\"content\":\"two\"}"
+                        + "</function></tool_call>",
+                "{\"final\":\"done\"}"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "mimo-multi", workspace.id(), "fake", "fake-model", null, null));
+        executor.submit(session.getId(), "write two files");
+        assertEquals(SessionState.COMPLETED, awaitTerminal(session.getId()).getState());
+        assertEquals("one", Files.readString(temp.resolve("workspace").resolve("m1.txt")));
+        assertEquals("two", Files.readString(temp.resolve("workspace").resolve("m2.txt")));
+    }
+
+    @Test
+    void hybridJsonWithXmlTrailerExecutesAndCompletes() throws Exception {
+        providers.register(new FakeLlmProvider(
+                "{\"tool\": \"write_file\", \"arguments\": {\"path\": \"hybrid-out.txt\", "
+                        + "\"content\": \"hybrid body\"}</parameter></function></tool_call>",
+                "{\"final\":\"done\"}"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "hybrid", workspace.id(), "fake", "fake-model", null, null));
+        executor.submit(session.getId(), "write hybrid file");
+        assertEquals(SessionState.COMPLETED, awaitTerminal(session.getId()).getState());
+        assertEquals("hybrid body",
+                Files.readString(temp.resolve("workspace").resolve("hybrid-out.txt")));
+    }
+
+    @Test
+    void mimoJsonArgumentsBodyWithMissingBraceExecutes() throws Exception {
+        providers.register(new FakeLlmProvider(
+                "<tool_call><function=write_file>{\"arguments\": {\"path\": \"mimo-brace.txt\", "
+                        + "\"content\": \"brace recovered\"}</function></tool_call>",
+                "{\"final\":\"done\"}"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "mimo-brace", workspace.id(), "fake", "fake-model", null, null));
+        executor.submit(session.getId(), "write mimo-brace.txt");
+        assertEquals(SessionState.COMPLETED, awaitTerminal(session.getId()).getState());
+        assertEquals("brace recovered",
+                Files.readString(temp.resolve("workspace").resolve("mimo-brace.txt")));
+    }
+
+    @Test
+    void malformedMimoToolMarkupFailsExplicitly() throws Exception {
+        providers.register(new FakeLlmProvider(
+                "<tool_call><function=write_file><parameter=path>x.txt"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "mimo-malformed", workspace.id(), "fake", "fake-model", null, null));
+        executor.submit(session.getId(), "write file");
+        assertEquals(SessionState.FAILED, awaitTerminal(session.getId()).getState());
+        assertTrue(sessionService.listMessages(session.getId()).stream()
+                .anyMatch(m -> m.content() != null && m.content().contains("PROTOCOL ERROR")));
+    }
+
+    @Test
     void unknownToolInDsmlIsRejectedThenRecovered() throws Exception {
         providers.register(new FakeLlmProvider(
                 "<invoke name=\"does_not_exist\"><parameter name=\"x\">y</parameter></invoke>",
@@ -291,6 +462,22 @@ class ToolProtocolInteropTest {
         awaitTerminal(session.getId());
         assertEquals(0, CountingCalculatorTool.invocations.get(),
                 "a blocked tool must never execute");
+    }
+
+    @Test
+    void blockedToolInMimoDialectIsNotExecuted() throws Exception {
+        CountingCalculatorTool.invocations.set(0);
+        providers.register(new FakeLlmProvider(
+                "<tool_call><function=calculator><parameter=a>1</parameter>"
+                        + "<parameter=b>2</parameter></function></tool_call>",
+                "{\"final\":\"done\"}"));
+        var session = sessionService.createSession(new SessionService.CreateSessionRequest(
+                "blocked-mimo", workspace.id(), "fake", "fake-model", null, null));
+        executor.setBlockedTools(session.getId(), List.of("calculator"));
+        executor.submit(session.getId(), "compute");
+        awaitTerminal(session.getId());
+        assertEquals(0, CountingCalculatorTool.invocations.get(),
+                "a blocked MIMO tool call must never execute");
     }
 
     // ------------------------------------------------------- helpers

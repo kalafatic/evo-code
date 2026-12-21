@@ -78,7 +78,8 @@ public final class ShellTool implements Tool {
                             context.agentRunId(),
                             context.toolCallId(),
                             "shell: " + command,
-                            context.cancellationRequested()));
+                            context.cancellationRequested(),
+                            context.workspaceRoot()));
             ExecutionService.AwaitResult result = execution.await();
             String out = execution.output();
             if (out.length() > MAX_OUTPUT_CHARS) {

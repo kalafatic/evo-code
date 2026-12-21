@@ -42,14 +42,30 @@ public final class DeterministicVerifier {
         } catch (RuntimeException e) {
             return Result.inconclusive("build/test evidence unavailable: " + e.getMessage());
         }
+        // The most recent execution of each verification command is authoritative: a
+        // failed test/build followed by a successful retry passes verification, while a
+        // later failure supersedes an earlier success. The repository is part of the key
+        // so one repository's run cannot mask another repository's failure.
+        record VerificationKey(String repositoryId, String kind, String command) {
+            static VerificationKey of(BuildResult result) {
+                return new VerificationKey(result.repositoryId(), result.kind(),
+                        result.command() == null ? "" : result.command());
+            }
+        }
+        java.util.LinkedHashMap<VerificationKey, BuildResult> latest =
+                new java.util.LinkedHashMap<>();
+        for (BuildResult result : results) {
+            VerificationKey key = VerificationKey.of(result);
+            latest.remove(key);
+            latest.put(key, result);
+        }
         List<String> evidence = new ArrayList<>();
+        for (BuildResult result : results) {
+            evidence.add(describe(result));
+        }
         List<BuildResult> failures = new ArrayList<>();
         int successes = 0;
-        for (BuildResult result : results) {
-            String line = result.kind() + " " + result.outcome()
-                    + (result.command() == null ? "" : " (" + result.command() + ")")
-                    + (result.exitCode() == null ? "" : " exit=" + result.exitCode());
-            evidence.add(line);
+        for (BuildResult result : latest.values()) {
             if (result.succeeded()) {
                 successes++;
             } else {
@@ -78,5 +94,11 @@ public final class DeterministicVerifier {
         return new Result(Outcome.PASS,
                 "deterministic verification passed: " + successes
                         + " successful build/test execution(s)", evidence);
+    }
+
+    private static String describe(BuildResult result) {
+        return result.kind() + " " + result.outcome()
+                + (result.command() == null ? "" : " (" + result.command() + ")")
+                + (result.exitCode() == null ? "" : " exit=" + result.exitCode());
     }
 }

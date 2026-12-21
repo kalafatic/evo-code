@@ -4,11 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.kalafatic.dcode.config.provider.ChatMessage;
 import eu.kalafatic.dcode.config.provider.ChatRequest;
+import eu.kalafatic.dcode.config.model.ModelDefinition;
 import eu.kalafatic.dcode.config.provider.ProviderException;
 import eu.kalafatic.dcode.config.provider.ProviderRegistry;
 import eu.kalafatic.dcode.config.routing.ModelRouter;
 import eu.kalafatic.dcode.config.routing.ModelSelection;
 import eu.kalafatic.dcode.core.model.AgentRole;
+import eu.kalafatic.dcode.harness.context.ContextEngine;
 
 import java.util.List;
 
@@ -95,7 +97,7 @@ public final class EvaluationEngine {
                     selection == null ? "" : selection.providerId(),
                     selection == null ? "" : selection.modelId(), "");
         }
-        String prompt = buildPrompt(evidence);
+        String prompt = buildBoundedPrompt(evidence, selection);
         String content;
         try {
             content = providers.complete(selection.providerId(),
@@ -159,6 +161,63 @@ public final class EvaluationEngine {
                     + "': " + e.getMessage();
         }
         return null;
+    }
+
+    /**
+     * Builds the evaluator prompt within the selected model's prompt-token budget.
+     * Evidence sections are truncated proportionally so a large diff/build log cannot
+     * overflow a small context window or push the output contract out of the prompt.
+     */
+    private String buildBoundedPrompt(Evidence evidence, ModelSelection selection) {
+        int maxPromptTokens = promptBudget(selection);
+        String prompt = buildPrompt(evidence);
+        if (ContextEngine.estimateTokens(prompt) <= maxPromptTokens) {
+            return prompt;
+        }
+        ContextEngine context = new ContextEngine(null);
+        String emptyTemplate = buildPrompt(new Evidence("", "", "", ""));
+        int available = Math.max(512, maxPromptTokens
+                - ContextEngine.estimateTokens(emptyTemplate));
+        int goalBudget = Math.max(64, available / 10);
+        int summaryBudget = Math.max(96, available * 2 / 10);
+        int changesBudget = Math.max(128, available * 3 / 10);
+        int buildBudget = Math.max(128, available - goalBudget - summaryBudget
+                - changesBudget);
+        Evidence bounded = new Evidence(
+                context.truncateToTokens(evidence.goal(), goalBudget),
+                context.truncateToTokens(evidence.implementerSummary(), summaryBudget),
+                context.truncateToTokens(evidence.changeSummary(), changesBudget),
+                context.truncateToTokens(evidence.buildTestEvidence(), buildBudget));
+        String boundedPrompt = buildPrompt(bounded);
+        if (ContextEngine.estimateTokens(boundedPrompt) <= maxPromptTokens) {
+            return boundedPrompt;
+        }
+        // Template overhead estimate can differ slightly with content; trim evidence
+        // further while preserving the output contract.
+        int excess = ContextEngine.estimateTokens(boundedPrompt) - maxPromptTokens + 32;
+        int targetBuild = Math.max(64, buildBudget - excess);
+        bounded = new Evidence(bounded.goal(), bounded.implementerSummary(),
+                bounded.changeSummary(),
+                context.truncateToTokens(bounded.buildTestEvidence(), targetBuild));
+        return buildPrompt(bounded);
+    }
+
+    private int promptBudget(ModelSelection selection) {
+        long contextWindow = 0;
+        try {
+            if (selection != null && selection.providerId() != null) {
+                for (ModelDefinition model : providers.listModels(selection.providerId())) {
+                    if (selection.modelId() != null && selection.modelId().equals(model.id())
+                            && model.contextWindowTokens() > 0) {
+                        contextWindow = model.contextWindowTokens();
+                        break;
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // model discovery unavailable: use conservative fallback budget
+        }
+        return ContextEngine.ContextBudget.forModel(contextWindow, 2048).maxPromptTokens();
     }
 
     private String buildPrompt(Evidence evidence) {

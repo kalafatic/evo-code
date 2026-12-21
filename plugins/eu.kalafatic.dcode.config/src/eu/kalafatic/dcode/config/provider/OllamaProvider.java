@@ -111,7 +111,8 @@ public final class OllamaProvider implements RuntimeAdapter {
             JsonNode details = model.path("details");
             String quantization = details.path("quantization_level").asText("");
             String family = details.path("family").asText("");
-            long contextLength = details.path("context_length").asLong(0);
+            long tagContextLength = details.path("context_length").asLong(0);
+            long contextLength = effectiveContextLength(name, tagContextLength);
             Set<String> capabilities = modelCapabilities(model);
             boolean isLoaded = loaded.contains(normalizeModelName(name))
                     || loaded.contains(name);
@@ -119,6 +120,49 @@ public final class OllamaProvider implements RuntimeAdapter {
                     chatCapable, sizeBytes, quantization, isLoaded, capabilities));
         }
         return result;
+    }
+
+    /**
+     * Effective context window for prompt budgeting. {@code /api/tags} exposes the
+     * model's native context length, while Ollama modelfiles/aliases can override
+     * {@code num_ctx} via {@code /api/show} parameters (e.g. 16384 vs native 262144).
+     * Falls back to the tags value when metadata is unavailable.
+     */
+    private long effectiveContextLength(String modelName, long fallback) {
+        try {
+            JsonNode show = http.postJson(baseUrl + "/api/show",
+                    http.write(java.util.Map.of("name", modelName)),
+                    Duration.ofSeconds(5));
+            String parameters = show.path("parameters").asText("");
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("(?m)^\\s*num_ctx\\s+(\\d+)\\s*$").matcher(parameters);
+            if (matcher.find()) {
+                try {
+                    long parsed = Long.parseLong(matcher.group(1));
+                    if (parsed > 0) {
+                        return parsed;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // fall through
+                }
+            }
+            JsonNode info = show.path("model_info");
+            if (info.isObject()) {
+                java.util.Iterator<String> names = info.fieldNames();
+                while (names.hasNext()) {
+                    String field = names.next();
+                    if (field.endsWith(".context_length")) {
+                        long parsed = info.path(field).asLong(0);
+                        if (parsed > 0) {
+                            return parsed;
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // metadata endpoint unavailable: use the tags value
+        }
+        return fallback;
     }
 
     /** Currently loaded model names from {@code /api/ps}; empty when unsupported. */

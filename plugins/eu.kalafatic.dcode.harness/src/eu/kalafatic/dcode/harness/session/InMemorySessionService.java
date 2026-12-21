@@ -35,6 +35,7 @@ public final class InMemorySessionService implements SessionService {
     private final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, List<Message>> messages = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicLong> sequences = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Object> sessionLocks = new ConcurrentHashMap<>();
 
     public InMemorySessionService(EventBus eventBus, WorkspaceService workspaceService) {
         this(eventBus, () -> workspaceService);
@@ -91,6 +92,15 @@ public final class InMemorySessionService implements SessionService {
         }
         result.sort((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()));
         return result;
+    }
+
+    @Override
+    public <T> T withSessionLock(String sessionId, java.util.function.Supplier<T> operation) {
+        Objects.requireNonNull(operation, "operation");
+        Object lock = sessionLocks.computeIfAbsent(sessionId, k -> new Object());
+        synchronized (lock) {
+            return operation.get();
+        }
     }
 
     @Override

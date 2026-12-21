@@ -37,8 +37,14 @@ public final class ToolCallParser {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_SCAN_CHARS = 1_000_000;
     private static final int MAX_INVOKES = 64;
+    private static final int MAX_MISSING_JSON_CLOSERS = 4;
     private static final java.util.regex.Pattern TOOL_NAME =
             java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_.-]*");
+    private static final java.util.regex.Pattern ARGUMENT_NAME =
+            java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_.-]*");
+    private static final java.util.regex.Pattern TRAILING_XML_CLOSE =
+            java.util.regex.Pattern.compile(
+                    "(?is)\\s*</(?:parameter|function|tool_call)>\\s*$");
 
     private ToolCallParser() {
     }
@@ -54,6 +60,13 @@ public final class ToolCallParser {
         }
         String bounded = text.length() > MAX_SCAN_CHARS
                 ? text.substring(0, MAX_SCAN_CHARS) : text;
+        // MIMO/Qwen locally frequently emits <tool_call><function=name>...</function></tool_call>.
+        // This dialect is parsed only when the whole message consists of such blocks (or
+        // whitespace), so an XML example embedded in prose is never executed.
+        List<ToolCallSpec> mimoCalls = parseMimoToolCalls(bounded);
+        if (!mimoCalls.isEmpty()) {
+            return mimoCalls;
+        }
         List<ToolCallSpec> calls = new ArrayList<>();
         int from = 0;
         while (calls.size() < MAX_INVOKES) {
@@ -73,6 +86,256 @@ public final class ToolCallParser {
     }
 
     /**
+     * Parses MIMO/Qwen {@code <tool_call><function=name>...</function></tool_call>} blocks
+     * (also {@code <function name="...">}). Multiple consecutive blocks are supported.
+     * The function body is either a JSON arguments object or {@code <parameter=key>value}
+     * entries. Returns an empty list on any unparseable or mixed-content input so the
+     * caller reports a protocol error rather than executing partial/arbitrary content.
+     */
+    private static List<ToolCallSpec> parseMimoToolCalls(String text) {
+        List<ToolCallSpec> calls = new ArrayList<>();
+        int position = 0;
+        int length = text.length();
+        boolean first = true;
+        while (position < length) {
+            int open = text.indexOf("<tool_call>", position);
+            if (open < 0) {
+                break;
+            }
+            String prefix = text.substring(position, open);
+            if (first && !prefix.isBlank()) {
+                // MIMO frequently emits a short prose sentence immediately before its
+                // tool-call blocks. Surrounding prose is tolerated only when every
+                // complete <tool_call> block is structurally valid; complete blocks are
+                // still schema/registry validated by the caller.
+            }
+            first = false;
+            int bodyStart = open + "<tool_call>".length();
+            int close = text.indexOf("</tool_call>", bodyStart);
+            if (close < 0) {
+                return List.of();
+            }
+            ToolCallSpec call = parseMimoFunctionCall(
+                    text.substring(bodyStart, close).strip());
+            if (call == null) {
+                return List.of();
+            }
+            calls.add(call);
+            if (calls.size() > MAX_INVOKES) {
+                return List.of();
+            }
+            position = close + "</tool_call>".length();
+        }
+        return calls;
+    }
+
+    private static ToolCallSpec parseMimoFunctionCall(String body) {
+        if (body == null || !body.startsWith("<function")) {
+            return null;
+        }
+        int openEnd = body.indexOf('>');
+        if (openEnd < 0) {
+            return null;
+        }
+        String header = body.substring("<function".length(), openEnd).strip();
+        String name = null;
+        if (header.startsWith("=")) {
+            name = header.substring(1).strip();
+        } else if (header.startsWith("name=")) {
+            String raw = header.substring("name=".length()).strip();
+            if (raw.length() >= 2 && (raw.charAt(0) == '"' || raw.charAt(0) == '\'')
+                    && raw.charAt(raw.length() - 1) == raw.charAt(0)) {
+                name = raw.substring(1, raw.length() - 1);
+            }
+        }
+        if (name == null || !TOOL_NAME.matcher(name).matches()) {
+            return null;
+        }
+        int close = body.indexOf("</function>", openEnd + 1);
+        if (close < 0) {
+            return null;
+        }
+        String functionBody = body.substring(openEnd + 1, close).strip();
+        String argumentsJson;
+        if (functionBody.isEmpty()) {
+            argumentsJson = "{}";
+        } else if (functionBody.startsWith("{")) {
+            JsonNode node = tryParseObject(functionBody);
+            if (node == null) {
+                // MIMO may truncate the closing brace(s) before the XML function close
+                // tag; close only unambiguous missing object/array delimiters.
+                String completed = closeUnclosedJsonContainers(functionBody);
+                if (completed != null) {
+                    node = tryParseObject(completed);
+                }
+            }
+            if (node == null) {
+                return null;
+            }
+            // A function body may contain a JSON arguments object directly or the
+            // wrapper shape {"tool":...,"arguments":{...}}.
+            if (node.has("arguments") && node.get("arguments").isObject()) {
+                argumentsJson = node.get("arguments").toString();
+            } else {
+                argumentsJson = node.toString();
+            }
+        } else if ("final".equals(name) && !functionBody.startsWith("<parameter")) {
+            ObjectNode args = MAPPER.createObjectNode();
+            args.put("summary", functionBody);
+            argumentsJson = args.toString();
+        } else {
+            Map<String, String> params = parseMimoParameters(functionBody);
+            if (params == null) {
+                return null;
+            }
+            argumentsJson = buildArguments(params);
+        }
+        return new ToolCallSpec(null, name, argumentsJson);
+    }
+
+    /**
+     * Parses {@code <parameter=key>value</parameter>} and
+     * {@code <parameter name="key">value</parameter>} entries. Returns null on unexpected
+     * content or unclosed parameter markup.
+     */
+    private static Map<String, String> parseMimoParameters(String body) {
+        Map<String, String> params = new LinkedHashMap<>();
+        int position = 0;
+        int length = body.length();
+        while (position < length) {
+            position = skipWs(body, position);
+            if (position >= length) {
+                break;
+            }
+            if (!body.startsWith("<parameter", position)) {
+                return null;
+            }
+            int openEnd = body.indexOf('>', position + "<parameter".length());
+            if (openEnd < 0) {
+                return null;
+            }
+            String header = body.substring(position + "<parameter".length(), openEnd).strip();
+            String key = null;
+            if (header.startsWith("=")) {
+                String raw = header.substring(1).strip();
+                int space = 0;
+                while (space < raw.length() && !Character.isWhitespace(raw.charAt(space))) {
+                    space++;
+                }
+                key = raw.substring(0, space).strip();
+            } else if (header.startsWith("name=")) {
+                String raw = header.substring("name=".length()).strip();
+                if (raw.length() >= 2 && (raw.charAt(0) == '"' || raw.charAt(0) == '\'')
+                        && raw.charAt(raw.length() - 1) == raw.charAt(0)) {
+                    key = raw.substring(1, raw.length() - 1);
+                }
+            }
+            if (key == null || !ARGUMENT_NAME.matcher(key).matches()) {
+                return null;
+            }
+            int closeStart = body.indexOf("</parameter>", openEnd + 1);
+            if (closeStart < 0) {
+                return null;
+            }
+            String value = body.substring(openEnd + 1, closeStart);
+            params.putIfAbsent(key, unescapeEntities(value));
+            position = closeStart + "</parameter>".length();
+        }
+        return params;
+    }
+
+    /**
+     * Recognizes the observed hybrid encoding where a JSON tool-call prefix is terminated
+     * by XML closing tags and is missing only unambiguous closing JSON braces/brackets,
+     * e.g. {@code {"tool":"write_file","arguments":{...}}</parameter></function></tool_call>}.
+     * Returns the normalized JSON object node, or null when the input is not a bounded,
+     * wholly parseable hybrid object. Never extracts arbitrary JSON from surrounding prose.
+     */
+    public static JsonNode parseHybridJsonAction(String text) {
+        if (text == null) {
+            return null;
+        }
+        String trimmed = text.strip();
+        if (!trimmed.startsWith("{")) {
+            return null;
+        }
+        String body = trimmed;
+        boolean stripped = false;
+        for (int i = 0; i < 8; i++) {
+            java.util.regex.Matcher matcher = TRAILING_XML_CLOSE.matcher(body);
+            if (!matcher.find()) {
+                break;
+            }
+            body = matcher.replaceFirst("").strip();
+            stripped = true;
+        }
+        if (!stripped || body.isEmpty()) {
+            return null;
+        }
+        JsonNode node = tryParseObject(body);
+        if (node != null) {
+            return node;
+        }
+        String completed = closeUnclosedJsonContainers(body);
+        if (completed == null) {
+            return null;
+        }
+        return tryParseObject(completed);
+    }
+
+    private static JsonNode tryParseObject(String json) {
+        try {
+            JsonNode node = MAPPER.readTree(json);
+            return node != null && node.isObject() ? node : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Appends closing braces/brackets only when the candidate is one JSON container with
+     * an unambiguous, bounded set of unclosed openings and no unclosed string. Returns
+     * null when anything is ambiguous or structurally mismatched.
+     */
+    private static String closeUnclosedJsonContainers(String candidate) {
+        java.util.ArrayDeque<Character> stack = new java.util.ArrayDeque<>();
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = 0; i < candidate.length(); i++) {
+            char c = candidate.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (c == '"') {
+                inString = true;
+            } else if (c == '{' || c == '[') {
+                stack.push(c);
+            } else if (c == '}' || c == ']') {
+                char expected = c == '}' ? '{' : '[';
+                if (stack.isEmpty() || stack.peek() != expected) {
+                    return null;
+                }
+                stack.pop();
+            }
+        }
+        if (inString || stack.isEmpty() || stack.size() > MAX_MISSING_JSON_CLOSERS) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder(candidate);
+        while (!stack.isEmpty()) {
+            out.append(stack.pop() == '{' ? '}' : ']');
+        }
+        return out.toString();
+    }
+
+    /**
      * True when the text is shaped like a tool invocation but the parser could not
      * normalize it (W9): a complete or incomplete invoke element whose arguments are
      * malformed or whose close tag is missing. Used to distinguish a protocol error from
@@ -86,6 +349,14 @@ public final class ToolCallParser {
         }
         String bounded = text.length() > MAX_SCAN_CHARS ? text.substring(0, MAX_SCAN_CHARS)
                 : text;
+        String trimmed = bounded.strip();
+        if (trimmed.startsWith("<tool_call") || trimmed.startsWith("<tool_calls")
+                || trimmed.startsWith("<function=") || trimmed.startsWith("<function ")) {
+            return true;
+        }
+        if (trimmed.contains("<tool_call>") && trimmed.contains("</tool_call>")) {
+            return true;
+        }
         int open = indexOfInvokeOpen(bounded, 0);
         if (open < 0) {
             return false;

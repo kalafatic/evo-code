@@ -73,6 +73,18 @@ public interface SessionService {
                 () -> new IllegalArgumentException("Unknown session: " + sessionId));
     }
 
+    /**
+     * Runs an operation while holding the per-session mutation lock. Services that make
+     * multi-step session decisions (for example transitioning to RUNNING, executing a
+     * mutating tool and returning to SUSPENDED) use this to keep concurrent requests on
+     * one session deterministic. Implementations with no shared state default to direct
+     * execution.
+     */
+    default <T> T withSessionLock(String sessionId,
+                                  java.util.function.Supplier<T> operation) {
+        return operation.get();
+    }
+
     /** Request payload for session creation. */
     record CreateSessionRequest(
             String title,
