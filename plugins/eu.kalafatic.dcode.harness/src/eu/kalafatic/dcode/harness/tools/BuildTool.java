@@ -68,6 +68,11 @@ public final class BuildTool implements Tool {
     }
 
     @Override
+    public boolean supportsReadOnlyExecution() {
+        return true;
+    }
+
+    @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
         String repoName = ToolArgs.string(arguments, "repository", null);
         if (repoName == null) {
@@ -95,7 +100,8 @@ public final class BuildTool implements Tool {
                             context.toolCallId(),
                             "run_build: " + repoName,
                             context.cancellationRequested(),
-                            context.workspaceRoot()));
+                            context.workspaceRoot(),
+                            context.readOnly()));
             ExecutionService.AwaitResult result = execution.await();
             String out = execution.output();
             recordResult(context, repository, command, repoDir, result, out,
@@ -154,6 +160,9 @@ public final class BuildTool implements Tool {
     }
 
     private static List<String> detectBuildCommand(Path repoDir, String customGoal) {
+        if (Files.isExecutable(repoDir.resolve("build.sh"))) {
+            return List.of("./build.sh");
+        }
         if (Files.isExecutable(repoDir.resolve("mvnw"))) {
             return List.of("./mvnw", "-B",
                     customGoal.isBlank() ? "verify" : customGoal);

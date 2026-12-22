@@ -109,6 +109,13 @@ public final class SessionExecutor {
             blockedTools = new java.util.concurrent.ConcurrentHashMap<>();
     private int maxReworkCycles = 2;
     private int stagnationThreshold = 2;
+    /**
+     * Optional bounded execution timeout per session run (seconds; 0 = disabled).
+     * On expiry the run is cancelled through the existing cancellation supplier and
+     * finalized as FAILED with an explicit durable timeout reason.
+     */
+    private volatile long executionTimeoutSeconds =
+            Math.max(0, Long.getLong("dcode.session.timeoutSeconds", 0L));
     private Supplier<BuildResultService> buildResultSupplier = () -> null;
     private Supplier<HandoffService> handoffSupplier = () -> null;
     private StrategyPlanner strategyPlanner;
@@ -171,6 +178,15 @@ public final class SessionExecutor {
             return;
         }
         blockedTools.put(sessionId, java.util.Set.copyOf(tools));
+    }
+
+    /** Sets the optional per-run execution timeout in seconds (0 = disabled). */
+    public void setExecutionTimeoutSeconds(long seconds) {
+        this.executionTimeoutSeconds = Math.max(0, seconds);
+    }
+
+    public long executionTimeoutSeconds() {
+        return executionTimeoutSeconds;
     }
 
     /** Bounds the number of evolutionary rework cycles (default 2). */
@@ -261,14 +277,20 @@ public final class SessionExecutor {
 
     private void submitInternal(String sessionId, String task, String metadataJson,
                                 String providerIdOverride, String modelIdOverride) {
-        if (running.containsKey(sessionId)) {
+        Future<?> active = running.get(sessionId);
+        if (active != null && !active.isDone()) {
             throw new IllegalStateException("Session already executing: " + sessionId);
         }
+        if (active != null) {
+            running.remove(sessionId, active);
+        }
         SessionService sessionService = sessionSupplier.get();
-        Session session = sessionService.transition(sessionId, SessionState.RUNNING);
+        Session session = prepareContinuation(sessionService, sessionId);
         sessionService.appendMessage(sessionId, MessageRole.USER, task, metadataJson);
         AtomicBoolean cancelled = new AtomicBoolean(false);
+        AtomicBoolean timedOut = new AtomicBoolean(false);
         cancellations.put(sessionId, cancelled);
+        scheduleExecutionTimeout(sessionId, cancelled, timedOut);
         if (metadataJson != null && !metadataJson.isBlank()) {
             structuredMetadata.put(sessionId, metadataJson);
         }
@@ -278,8 +300,68 @@ public final class SessionExecutor {
                     modelIdOverride));
         }
         Future<?> future = executor.submit(() -> execute(session, task, cancelled,
-                metadataJson));
+                timedOut, metadataJson));
         running.put(sessionId, future);
+    }
+
+    /** Schedules the bounded timeout for one active execution (identity-checked). */
+    private void scheduleExecutionTimeout(String sessionId, AtomicBoolean cancelled,
+                                          AtomicBoolean timedOut) {
+        long timeout = executionTimeoutSeconds;
+        if (timeout <= 0) {
+            return;
+        }
+        java.util.concurrent.CompletableFuture.delayedExecutor(timeout,
+                java.util.concurrent.TimeUnit.SECONDS).execute(() -> {
+            // Only the still-current execution may be timed out; a completed run or a
+            // subsequent continuation has a different token and must not be affected.
+            if (cancellations.get(sessionId) == cancelled && !cancelled.get()) {
+                timedOut.set(true);
+                cancelled.set(true);
+            }
+        });
+    }
+
+    /**
+     * Explicit session continuation semantics shared by submit/start:
+     * <ul>
+     *   <li>CREATED / SUSPENDED / WAITING_FOR_APPROVAL: normal transition to RUNNING;</li>
+     *   <li>RUNNING without an active executor (interrupted/stale after restart):
+     *       recovered as RUNNING through the validated SUSPENDED intermediate state with
+     *       an explicit diagnostic message;</li>
+     *   <li>COMPLETED / FAILED / CANCELLED: explicit continuation/retry of the same
+     *       session (documented system message, validated transition to RUNNING).</li>
+     * </ul>
+     * ARCHIVED sessions are rejected; active sessions are rejected before this method.
+     */
+    private Session prepareContinuation(SessionService sessionService, String sessionId) {
+        Session current = sessionService.getSession(sessionId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown session: "
+                        + sessionId));
+        SessionState state = current.getState();
+        switch (state) {
+            case CREATED, SUSPENDED, WAITING_FOR_APPROVAL ->
+                    { return sessionService.transition(sessionId, SessionState.RUNNING); }
+            case RUNNING -> {
+                // No active executor owns this state: an interrupted/stale RUNNING
+                // session. Recover deterministically through a validated transition.
+                sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        "Recovered interrupted RUNNING session (no active execution was "
+                                + "present); continuing in the same session.");
+                sessionService.transition(sessionId, SessionState.SUSPENDED);
+                return sessionService.transition(sessionId, SessionState.RUNNING);
+            }
+            case COMPLETED, FAILED, CANCELLED -> {
+                sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        "Explicit continuation of " + state + " session: starting a new "
+                                + "run in the same session.");
+                return sessionService.transition(sessionId, SessionState.RUNNING);
+            }
+            case ARCHIVED -> throw new IllegalStateException("Session " + sessionId
+                    + " is ARCHIVED; continuation is not permitted");
+            default -> throw new IllegalStateException("Session " + sessionId + " is in "
+                    + "unsupported state " + state + " for continuation");
+        }
     }
 
     /** Requests cancellation of a running session. Idempotent. */
@@ -297,8 +379,8 @@ public final class SessionExecutor {
     }
 
     private void execute(Session session, String task, AtomicBoolean cancelled,
-                         String structuredJson) {
-        runExecution(session, task, cancelled, null, null);
+                         AtomicBoolean timedOut, String structuredJson) {
+        runExecution(session, task, cancelled, null, null, timedOut);
     }
 
     /**
@@ -327,7 +409,9 @@ public final class SessionExecutor {
         }
         sessionService.transition(sessionId, SessionState.RUNNING);
         AtomicBoolean cancelled = new AtomicBoolean(false);
+        AtomicBoolean timedOut = new AtomicBoolean(false);
         cancellations.put(sessionId, cancelled);
+        scheduleExecutionTimeout(sessionId, cancelled, timedOut);
         sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
                 "Resuming from durable handoff. Completed: " + handoff.completedWork()
                         + (handoff.remainingWork() != null
@@ -339,12 +423,14 @@ public final class SessionExecutor {
                 "{\"handoffId\":\"" + handoff.id() + "\"}"));
         Session resumed = sessionService.getSession(sessionId).orElse(session);
         Future<?> future = executor.submit(() ->
-                runExecution(resumed, handoff.objective(), cancelled, handoff, null));
+                runExecution(resumed, handoff.objective(), cancelled, handoff, null,
+                        timedOut));
         running.put(sessionId, future);
     }
 
     private void runExecution(Session session, String task, AtomicBoolean cancelled,
-                              Handoff resumeHandoff, String parentStrategyId) {
+                              Handoff resumeHandoff, String parentStrategyId,
+                              AtomicBoolean timedOut) {
         String sessionId = session.getId();
         SessionService sessionService = sessionSupplier.get();
         WorkspaceService workspaceService = workspaceSupplier.get();
@@ -429,11 +515,29 @@ public final class SessionExecutor {
                     null, System.currentTimeMillis() - startMs, outcome.toolCalls(),
                     outcome.error());
 
-            if (cancelled.get()) {
-                agentEngine.finishRun(run.id(), ExecutionState.CANCELLED, outcome.summary());
-                recordProcessOutcome(sessionId, processService, strategy, Process.CANCELLED,
-                        Strategy.FAILED, "Execution cancelled", outcome.summary());
-                sessionService.transition(sessionId, SessionState.CANCELLED);
+            if (timedOut.get() || cancelled.get()) {
+                boolean timeout = timedOut.get();
+                String reason = timeout
+                        ? "Execution timed out after " + executionTimeoutSeconds + "s"
+                        : "Execution cancelled";
+                ExecutionState terminal = timeout ? ExecutionState.FAILED
+                        : ExecutionState.CANCELLED;
+                SessionState sessionTerminal = timeout ? SessionState.FAILED
+                        : SessionState.CANCELLED;
+                agentEngine.finishRun(run.id(), terminal, reason);
+                recordProcessOutcome(sessionId, processService, strategy,
+                        timeout ? Process.FAILED : Process.CANCELLED, Strategy.FAILED,
+                        reason, outcome.summary());
+                sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                        (timeout ? "[TIMEOUT] " : "[CANCELLED] ") + reason);
+                sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        "Terminal execution reason: " + reason);
+                sessionService.transition(sessionId, sessionTerminal);
+                eventBus.publish(StandardEvent.of(
+                        timeout ? DCodeEventType.SYSTEM_ERROR : DCodeEventType.SYSTEM_INFO,
+                        sessionId, "{\"code\":\""
+                                + (timeout ? "EXECUTION_TIMEOUT" : "EXECUTION_CANCELLED")
+                                + "\",\"message\":\"" + escape(reason) + "\"}"));
                 return;
             }
             if (!outcome.success()) {
@@ -498,7 +602,7 @@ public final class SessionExecutor {
             }
         } finally {
             running.remove(sessionId);
-            cancellations.remove(sessionId);
+            cancellations.remove(sessionId, cancelled);
             taskOverrides.remove(sessionId);
             structuredMetadata.remove(sessionId);
             blockedTools.remove(sessionId);
@@ -733,9 +837,20 @@ public final class SessionExecutor {
         if (gitAccounts != null) {
             services.put("gitAccounts", gitAccounts);
         }
-        services.put("sessionService", sessionSupplier.get());
+        SessionService sessionService = sessionSupplier.get();
+        services.put("sessionService", sessionService);
         services.put("eventBus", eventBus);
         services.put("agentRunId", agentRunId);
+        if (sessionService != null) {
+            try {
+                sessionService.getSession(sessionId).ifPresent(session ->
+                        services.put("readOnly", session.getAgentRole() != null
+                                && eu.kalafatic.dcode.harness.agent.MultiAgentRuntime
+                                        .isReadOnlyRole(session.getAgentRole())));
+            } catch (RuntimeException ignored) {
+                // role isolation default remains false on lookup failure
+            }
+        }
         java.util.Set<String> blocked = blockedTools.get(sessionId);
         if (blocked != null && !blocked.isEmpty()) {
             services.put("blockedTools", blocked);

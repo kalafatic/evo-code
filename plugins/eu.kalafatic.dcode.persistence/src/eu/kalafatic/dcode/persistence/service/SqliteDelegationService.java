@@ -54,19 +54,42 @@ public final class SqliteDelegationService implements DelegationService {
 
     @Override
     public Delegation update(String id, String state, String result, String error) {
+        return update(id, state, result, error, null);
+    }
+
+    @Override
+    public Delegation update(String id, String state, String result, String error,
+                             String agentRunId) {
         database.inTransaction(connection -> {
+            String timestamp = Instant.now().toString();
+            boolean terminal = isTerminal(state);
+            // completed_at is only stamped for terminal states so an in-flight update
+            // never makes a RUNNING delegation look finished; agent_run_id is preserved
+            // unless a new run id is explicitly supplied.
             try (PreparedStatement s = connection.prepareStatement(
-                    "UPDATE delegations SET state = ?, result = ?, error = ?, completed_at = ?"
-                            + " WHERE id = ?")) {
+                    "UPDATE delegations SET state = ?, result = ?, error = ?,"
+                            + " completed_at = CASE WHEN ? THEN ? ELSE completed_at END,"
+                            + " agent_run_id = COALESCE(?, agent_run_id) WHERE id = ?")) {
                 s.setString(1, state);
                 s.setString(2, result);
                 s.setString(3, error);
-                s.setString(4, Instant.now().toString());
-                s.setString(5, id);
+                s.setInt(4, terminal ? 1 : 0);
+                s.setString(5, timestamp);
+                s.setString(6, agentRunId == null || agentRunId.isBlank()
+                        ? null : agentRunId);
+                s.setString(7, id);
                 s.executeUpdate();
             }
         });
         return get(id).orElse(null);
+    }
+
+    private static boolean isTerminal(String state) {
+        return Delegation.COMPLETED.equals(state)
+                || Delegation.FAILED.equals(state)
+                || Delegation.CANCELLED.equals(state)
+                || Delegation.BLOCKED.equals(state)
+                || Delegation.INTERRUPTED.equals(state);
     }
 
     @Override

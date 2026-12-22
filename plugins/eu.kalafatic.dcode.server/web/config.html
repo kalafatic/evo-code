@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EVO-Code Configuration</title>
+  <link rel="stylesheet" href="evo-ui/css/evo.css">
+  <link rel="stylesheet" href="css/config.css">
+</head>
+<body class="evocfg-app">
+<header class="evocfg-header">
+  <div class="evocfg-brand">
+    <span class="evocfg-logo">E</span>
+    <div>
+      <div class="evocfg-title">EVO-Code Configuration</div>
+      <div class="evocfg-sub">Independent engineering-harness configuration · owned by EVO-Code, separate from ENR</div>
+    </div>
+  </div>
+  <nav class="evocfg-nav" aria-label="EVO-Code pages">
+    <a href="index.html">Inference</a>
+    <a href="settings.html">Settings</a>
+    <a class="active" href="config.html">Configuration</a>
+    <a href="controlroom.html">Control Room</a>
+  </nav>
+  <div class="evocfg-actions">
+    <span id="ec-conn" class="evocfg-pill">connecting…</span>
+    <span id="ec-rev" class="evocfg-pill">revision —</span>
+    <span id="ec-dirty" class="evocfg-pill evocfg-clean">saved</span>
+    <button class="evocfg-btn" id="ec-validate">Validate</button>
+    <button class="evocfg-btn evocfg-primary" id="ec-save">Save &amp; Apply</button>
+    <button class="evocfg-btn" id="ec-reload">Reload</button>
+    <button class="evocfg-btn" id="ec-token">Key</button>
+    <button class="evocfg-btn evocfg-danger" id="ec-reset">Restore Defaults</button>
+  </div>
+</header>
+<nav class="evocfg-tabs" id="ec-tabs" aria-label="Configuration sections">
+  <button data-tab="overview">Overview</button>
+  <button data-tab="providers">Providers</button>
+  <button data-tab="models">Models</button>
+  <button data-tab="agents">Agents</button>
+  <button data-tab="context">Context</button>
+  <button data-tab="permissions">Permissions</button>
+  <button data-tab="orchestration">Orchestration</button>
+  <button data-tab="profiles">Profiles</button>
+  <button data-tab="diagnostics">Diagnostics</button>
+  <button data-tab="configuration">Configuration</button>
+</nav>
+<div id="ec-banner" class="evocfg-banner hidden"></div>
+<main class="evocfg-main">
+  <section id="ec-content" class="evocfg-content"></section>
+  <aside class="evocfg-side">
+    <div class="evocfg-card">
+      <h3>Configuration ownership</h3>
+      <p><strong>Owner:</strong> EVO-Code</p>
+      <p><strong>File:</strong> <span id="ec-path">—</span></p>
+      <p>Providers, models, agents, permissions and orchestration belong to EVO-Code and are independent from ENR configuration.</p>
+    </div>
+    <div class="evocfg-card">
+      <h3>Lifecycle</h3>
+      <div id="ec-lifecycle">No pending changes.</div>
+    </div>
+    <div class="evocfg-card">
+      <h3>Validation</h3>
+      <div id="ec-validation">Not validated yet.</div>
+    </div>
+  </aside>
+</main>
+<div id="ec-toast" class="evocfg-toast hidden" role="status" aria-live="polite"></div>
+<div id="ec-token-modal" class="evocfg-modal hidden">
+  <div class="evocfg-modal-box">
+    <h3>Server bearer token</h3>
+    <input id="ec-token-input" type="password" placeholder="leave empty to clear">
+    <div class="evocfg-modal-actions">
+      <button class="evocfg-btn" id="ec-token-cancel">Cancel</button>
+      <button class="evocfg-btn evocfg-primary" id="ec-token-apply">Apply</button>
+    </div>
+  </div>
+</div>
+<script src="js/api.js"></script>
+<script src="js/config.js"></script>
+</body>
+</html>

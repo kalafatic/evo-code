@@ -58,6 +58,12 @@ public final class ToolEngine {
         Tool tool = registry.find(toolName)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown tool: " + toolName));
         ToolDefinition definition = tool.definition();
+        if (context.readOnly() && !definition.readOnly()
+                && !tool.supportsReadOnlyExecution()) {
+            return failedCall(context, definition, arguments,
+                    "Tool '" + toolName + "' mutates state and is blocked for read-only "
+                            + "agent roles (TESTER/REVIEWER/ARCHITECT)");
+        }
         if (!definition.readOnly() && context.session().getState() != SessionState.RUNNING) {
             return failedCall(context, definition, arguments,
                     "Tool '" + toolName + "' mutates state; the session must be RUNNING "
@@ -81,7 +87,8 @@ public final class ToolEngine {
             ToolContext effectiveContext = new ToolContext(context.session(),
                     context.workspace(), context.workspaceRoot(), context.repositories(),
                     context.gitAccounts(), context.cancellationRequested(), context.log(),
-                    callId, context.agentRunId());
+                    callId, context.agentRunId(), context.readOnly(),
+                    context.delegationDepth(), context.delegationAllowed());
             result = tool.execute(effectiveContext, arguments);
         } catch (Throwable t) {
             result = ToolResult.failure(t.getClass().getSimpleName() + ": " + t.getMessage());

@@ -125,6 +125,24 @@ class ToolEngineTest {
     }
 
     @Test
+    void readOnlyRoleBlocksMutatingTools() throws Exception {
+        Session s = Session.builder().id("s-ro").workspaceId("w1").title("t")
+                .state(SessionState.RUNNING).build();
+        ToolContext readOnly = new ToolContext(s, workspace, temp, null, null,
+                () -> false, null, null, "run-1", true);
+        var write = toolEngine.execute(readOnly, "write_file",
+                Map.of("path", "blocked.txt", "content", "x"));
+        assertEquals(ExecutionState.FAILED, write.state());
+        assertTrue(write.errorMessage().contains("read-only"), write.errorMessage());
+        assertFalse(Files.exists(temp.resolve("blocked.txt")),
+                "read-only role must not create files");
+
+        Files.writeString(temp.resolve("readable.txt"), "ok");
+        var read = toolEngine.execute(readOnly, "read_file", Map.of("path", "readable.txt"));
+        assertEquals(ExecutionState.COMPLETED, read.state());
+    }
+
+    @Test
     void searchCodeSkipsBinaryFiles() throws Exception {
         // A workspace with a text file and a binary file (invalid UTF-8, as a compiled
         // .class would be). The search must find the text match and ignore the binary

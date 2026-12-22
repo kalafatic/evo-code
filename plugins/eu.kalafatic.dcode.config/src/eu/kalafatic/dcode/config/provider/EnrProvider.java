@@ -60,6 +60,7 @@ public final class EnrProvider implements RuntimeAdapter {
     private final HttpLlmSupport http;
     private final Supplier<String> authTokenSupplier;
     private volatile String authToken;
+    private final Map<String, String> configuration = new LinkedHashMap<>();
 
     public EnrProvider(String providerId, String displayName, String baseUrl,
                        Duration timeout) {
@@ -329,6 +330,7 @@ public final class EnrProvider implements RuntimeAdapter {
         if (request.maxTokens() > 0) {
             body.put("maxTokens", request.maxTokens());
         }
+        ReasoningConfig.applyEnr(body, configuration);
         return body;
     }
 
@@ -395,6 +397,17 @@ public final class EnrProvider implements RuntimeAdapter {
                     authToken = (value == null || value.isBlank()) ? null : value;
                 }
                 default -> {
+                    String lower = entry.getKey() == null ? ""
+                            : entry.getKey().toLowerCase(java.util.Locale.ROOT);
+                    if (lower.equals("reasoning") || lower.equals("reasoningeffort")
+                            || lower.equals("reasoning_effort")
+                            || lower.equals("reasoninglevel")) {
+                        if (value == null || value.isBlank()) {
+                            this.configuration.remove(entry.getKey());
+                        } else {
+                            this.configuration.put(entry.getKey(), value);
+                        }
+                    }
                 }
             }
         }
@@ -405,6 +418,7 @@ public final class EnrProvider implements RuntimeAdapter {
         Map<String, String> config = new LinkedHashMap<>();
         config.put("endpoint", baseUrl);
         config.put("authToken", authToken == null ? "" : "****** (configured)");
+        config.putAll(this.configuration);
         return config;
     }
 }

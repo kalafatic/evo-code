@@ -40,6 +40,8 @@ public final class ConfigActivator implements BundleActivator {
             agentRegistryRegistration;
     private ServiceRegistration<eu.kalafatic.dcode.config.profile.ProfileRegistry>
             profileRegistryRegistration;
+    private ServiceRegistration<eu.kalafatic.dcode.config.system.EvoCodeConfigurationService>
+            systemConfigRegistration;
     private ServiceAvailabilityGate gate;
     private eu.kalafatic.dcode.core.service.DynamicServiceLookup services;
 
@@ -87,6 +89,13 @@ public final class ConfigActivator implements BundleActivator {
         profileRegistryRegistration = context.registerService(
                 eu.kalafatic.dcode.config.profile.ProfileRegistry.class,
                 profileRegistry, null);
+        eu.kalafatic.dcode.config.system.EvoCodeConfigurationService systemConfig =
+                new eu.kalafatic.dcode.config.system.EvoCodeConfigurationService(
+                        configurationService.getConfiguration().dataDir(),
+                        configurationService, runtimeManager);
+        systemConfigRegistration = context.registerService(
+                eu.kalafatic.dcode.config.system.EvoCodeConfigurationService.class,
+                systemConfig, null);
 
         lifecycle.registerAction(LifecycleStage.PROVIDERS, "provider-services",
                 new DCodeLifecycle.LifecycleAction() {
@@ -130,6 +139,9 @@ public final class ConfigActivator implements BundleActivator {
         }
         if (profileRegistryRegistration != null) {
             profileRegistryRegistration.unregister();
+        }
+        if (systemConfigRegistration != null) {
+            systemConfigRegistration.unregister();
         }
         if (services != null) {
             services.close();

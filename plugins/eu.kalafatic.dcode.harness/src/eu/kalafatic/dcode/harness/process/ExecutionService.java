@@ -124,11 +124,21 @@ public final class ExecutionService {
             String toolCallId,
             String label,
             BooleanSupplier cancellationRequested,
-            Path workspaceRoot
+            Path workspaceRoot,
+            boolean readOnlyWorkspace
     ) {
         public ExecutionSpec {
             command = List.copyOf(Objects.requireNonNull(command, "command"));
             environment = environment == null ? Map.of() : Map.copyOf(environment);
+        }
+
+        /** Backward-compatible constructor without read-only workspace isolation. */
+        public ExecutionSpec(List<String> command, Path cwd, Map<String, String> environment,
+                             long timeoutSeconds, String sessionId, String agentRunId,
+                             String toolCallId, String label,
+                             BooleanSupplier cancellationRequested, Path workspaceRoot) {
+            this(command, cwd, environment, timeoutSeconds, sessionId, agentRunId,
+                    toolCallId, label, cancellationRequested, workspaceRoot, false);
         }
 
         /** Backward-compatible constructor without an explicit workspace root. */
@@ -137,7 +147,7 @@ public final class ExecutionService {
                              String toolCallId, String label,
                              BooleanSupplier cancellationRequested) {
             this(command, cwd, environment, timeoutSeconds, sessionId, agentRunId,
-                    toolCallId, label, cancellationRequested, cwd);
+                    toolCallId, label, cancellationRequested, cwd, false);
         }
     }
 
@@ -159,7 +169,7 @@ public final class ExecutionService {
         sanitizeEnvironment(environment);
         environment.putAll(spec.environment());
         ProcessSandbox.Plan plan = ProcessSandbox.prepare(spec.command(), spec.cwd(),
-                spec.workspaceRoot(), environment);
+                spec.workspaceRoot(), environment, spec.readOnlyWorkspace());
         ProcessBuilder builder = new ProcessBuilder(plan.command());
         if (spec.cwd() != null) {
             builder.directory(spec.cwd().toFile());

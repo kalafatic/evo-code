@@ -4,8 +4,10 @@ import eu.kalafatic.dcode.core.log.DCodeLog;
 import eu.kalafatic.dcode.core.model.RepositoryRef;
 import eu.kalafatic.dcode.core.model.Workspace;
 import org.eclipse.core.resources.IFile;
+import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
+import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IncrementalProjectBuilder;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
@@ -144,16 +146,14 @@ public final class JavaWorkspaceManager {
                         + moduleDir, e);
             }
         }
-        // Reactor classpath: sibling Maven modules participate as JDT project entries
-        // (shared source index, matching a reactor build).
+        // Classpath for every kind: source folders are linked to repository directories,
+        // project metadata stays inside the Eclipse workspace (never in the repository).
         for (ProjectHandle handle : handles) {
-            if (handle.kind() == JavaProjectKind.MAVEN) {
-                try {
-                    applyClasspath(handle, handles);
-                } catch (Exception e) {
-                    DCodeLog.error("java.tooling", "Failed to set classpath for "
-                            + handle.moduleDir(), e);
-                }
+            try {
+                applyClasspath(handle, handles);
+            } catch (Exception e) {
+                DCodeLog.error("java.tooling", "Failed to set classpath for "
+                        + handle.moduleDir(), e);
             }
         }
         return handles;
@@ -356,23 +356,36 @@ public final class JavaWorkspaceManager {
         }
         if (path.isAbsolute()) {
             // Workspace-absolute classpath paths start with the project name; resolve
-            // them against the project location (which may be outside the workspace).
+            // them through workspace resources so linked source folders map to the real
+            // repository directories (project metadata stays in the workspace).
             if (path.segmentCount() > 0
                     && path.segment(0).equals(handle.project().getName())) {
-                IPath location = handle.project().getLocation();
+                IPath relative = path.removeFirstSegments(1);
+                IResource resource = relative.segmentCount() == 0
+                        ? handle.project()
+                        : handle.project().findMember(relative);
+                IPath location = resource != null ? resource.getLocation() : null;
                 if (location == null) {
-                    return null;
+                    IPath projectLocation = handle.project().getLocation();
+                    if (projectLocation == null) {
+                        return null;
+                    }
+                    location = projectLocation.append(relative);
                 }
-                return java.nio.file.Path.of(
-                        location.append(path.removeFirstSegments(1)).toOSString());
+                return java.nio.file.Path.of(location.toOSString());
             }
             return java.nio.file.Path.of(path.toOSString());
         }
-        IPath location = handle.project().getLocation();
+        IResource resource = handle.project().findMember(path);
+        IPath location = resource != null ? resource.getLocation() : null;
         if (location == null) {
-            return null;
+            IPath projectLocation = handle.project().getLocation();
+            if (projectLocation == null) {
+                return null;
+            }
+            location = projectLocation.append(path);
         }
-        return java.nio.file.Path.of(location.append(path).toOSString());
+        return java.nio.file.Path.of(location.toOSString());
     }
 
     /** Classpath of a project as a classpath-string (for AST/batch compiler). */
@@ -431,20 +444,30 @@ public final class JavaWorkspaceManager {
 
     // ---- internals ----
 
-    private static IProject findProjectAtLocation(java.nio.file.Path moduleDir) {
-        for (IProject candidate : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {
-            try {
-                IPath location = candidate.getLocation();
-                if (location != null && candidate.isOpen()
-                        && java.nio.file.Path.of(location.toOSString()).normalize()
-                        .equals(moduleDir.normalize())) {
-                    return candidate;
-                }
-            } catch (Exception ignored) {
-                // skip unreadable projects
-            }
+    private static boolean linkedModuleMatches(IProject project,
+                                              java.nio.file.Path moduleDir) {
+        if (!project.exists() || !project.isOpen()) {
+            return false;
         }
-        return null;
+        try {
+            IFolder src = project.getFolder("src");
+            if (src.exists() && src.isLinked() && src.getLocation() != null) {
+                return java.nio.file.Path.of(src.getLocation().toOSString()).normalize()
+                        .equals(moduleDir.resolve("src").normalize());
+            }
+            IPath location = project.getLocation();
+            if (location != null) {
+                java.nio.file.Path projectLocation =
+                        java.nio.file.Path.of(location.toOSString()).normalize();
+                // Legacy in-place project whose contents live directly in the repository.
+                if (projectLocation.equals(moduleDir.normalize())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+            // treat unreadable stale project as non-matching
+        }
+        return false;
     }
 
     private ProjectHandle importProject(Workspace workspace, RepositoryRef repository,
@@ -459,37 +482,24 @@ public final class JavaWorkspaceManager {
 
         IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject(projectName);
         boolean adopted = false;
-        if (!project.exists()) {
-            // Another manager instance (or a previous runtime) may already have
-            // imported this module directory under a different project name.
-            IProject existingAtLocation = findProjectAtLocation(moduleDir);
-            if (existingAtLocation != null && existingAtLocation.isOpen()) {
-                project = existingAtLocation;
-                adopted = true;
-            }
-        }
-        if (!adopted && project.exists()) {
-            // The Eclipse workspace outlives one runtime/test; a project with the same
-            // name may point at a stale location. Recreate it when locations differ;
-            // adopt it when it already maps to this module directory.
-            IPath currentLocation = project.getLocation();
-            boolean sameLocation = currentLocation != null
-                    && java.nio.file.Path.of(currentLocation.toOSString()).normalize()
-                    .equals(moduleDir.normalize());
-            if (sameLocation && project.isOpen()) {
+        if (project.exists()) {
+            if (linkedModuleMatches(project, moduleDir)) {
                 adopted = true;
             } else {
                 try {
-                    project.delete(true, false, new NullProgressMonitor());
+                    // Project metadata lives inside the Eclipse workspace; deleting the
+                    // stale metadata project never deletes repository content.
+                    project.delete(true, true, new NullProgressMonitor());
                 } catch (CoreException ignored) {
-                    // recreate below; stale project is unusable anyway
+                    // recreate below; stale metadata project is unusable anyway
                 }
             }
         }
         if (!adopted && !project.exists()) {
             IProjectDescription description = ResourcesPlugin.getWorkspace()
                     .newProjectDescription(projectName);
-            description.setLocation(new Path(moduleDir.toString()));
+            // Deliberately NO setLocation(moduleDir): Eclipse would write .project,
+            // .classpath, .settings and build output into the repository.
             description.setNatureIds(new String[]{JavaCore.NATURE_ID});
             org.eclipse.core.resources.ICommand buildCommand = description.newCommand();
             buildCommand.setBuilderName(JavaCore.BUILDER_ID);
@@ -499,6 +509,7 @@ public final class JavaWorkspaceManager {
         if (!project.isOpen()) {
             project.open(new NullProgressMonitor());
         }
+        linkSourceFolders(project, moduleDir, kind);
         IJavaProject javaProject = JavaCore.create(project);
         javaProject.setOption(JavaCore.COMPILER_SOURCE, "21");
         javaProject.setOption(JavaCore.COMPILER_CODEGEN_TARGET_PLATFORM, "21");
@@ -510,6 +521,92 @@ public final class JavaWorkspaceManager {
         return handle;
     }
 
+    /**
+     * Links repository source directories into the metadata-only Eclipse project. No
+     * files are written into the repository; linked folders resolve directly to the
+     * repository sources for JDT indexing and compilation.
+     */
+    private void linkSourceFolders(IProject project, java.nio.file.Path moduleDir,
+                                   JavaProjectKind kind) {
+        java.util.LinkedHashSet<String> topLevelDirectories = new java.util.LinkedHashSet<>();
+        if (kind == JavaProjectKind.ECLIPSE) {
+            for (String path : eclipseClasspath(moduleDir).sources()) {
+                java.nio.file.Path dir = moduleDir.resolve(path).normalize();
+                if (Files.isDirectory(dir) && dir.startsWith(moduleDir)) {
+                    java.nio.file.Path relative = moduleDir.relativize(dir);
+                    if (relative.getNameCount() > 0) {
+                        topLevelDirectories.add(relative.getName(0).toString());
+                    }
+                }
+            }
+        }
+        java.nio.file.Path src = moduleDir.resolve("src");
+        if (Files.isDirectory(src)) {
+            topLevelDirectories.add("src");
+        }
+        for (String top : topLevelDirectories) {
+            java.nio.file.Path target = moduleDir.resolve(top);
+            if (!Files.isDirectory(target)) {
+                continue;
+            }
+            IFolder folder = project.getFolder(top);
+            if (folder.exists()) {
+                continue;
+            }
+            try {
+                folder.createLink(new Path(target.toAbsolutePath().toString()),
+                        IResource.REPLACE, new NullProgressMonitor());
+            } catch (CoreException e) {
+                DCodeLog.warn("java.tooling", "Failed to link source directory "
+                        + target + " into " + project.getName() + ": " + e.getMessage());
+            }
+        }
+    }
+
+    private record EclipseClasspath(java.util.List<String> sources,
+                                    java.util.List<String> libraries) {
+    }
+
+    /** Parses a repository .classpath file read-only (never saved back to the repo). */
+    private EclipseClasspath eclipseClasspath(java.nio.file.Path moduleDir) {
+        java.util.List<String> sources = new ArrayList<>();
+        java.util.List<String> libraries = new ArrayList<>();
+        java.nio.file.Path file = moduleDir.resolve(".classpath");
+        if (!Files.isRegularFile(file)) {
+            if (Files.isDirectory(moduleDir.resolve("src"))) {
+                sources.add("src");
+            }
+            return new EclipseClasspath(sources, libraries);
+        }
+        try {
+            javax.xml.parsers.DocumentBuilderFactory factory =
+                    javax.xml.parsers.DocumentBuilderFactory.newInstance();
+            org.w3c.dom.Document document = factory.newDocumentBuilder()
+                    .parse(file.toFile());
+            org.w3c.dom.NodeList entries = document.getElementsByTagName("classpathentry");
+            for (int i = 0; i < entries.getLength(); i++) {
+                org.w3c.dom.Element entry = (org.w3c.dom.Element) entries.item(i);
+                String entryKind = entry.getAttribute("kind");
+                String entryPath = entry.getAttribute("path");
+                if (entryPath == null || entryPath.isBlank()) {
+                    continue;
+                }
+                if ("src".equals(entryKind)) {
+                    sources.add(entryPath);
+                } else if ("lib".equals(entryKind)) {
+                    libraries.add(entryPath);
+                }
+            }
+        } catch (Exception e) {
+            DCodeLog.warn("java.tooling", "Could not parse .classpath of " + moduleDir
+                    + ": " + e.getMessage());
+            if (Files.isDirectory(moduleDir.resolve("src"))) {
+                sources.add("src");
+            }
+        }
+        return new EclipseClasspath(sources, libraries);
+    }
+
     private void applyClasspath(ProjectHandle handle, List<ProjectHandle> reactor)
             throws Exception {
         List<IClasspathEntry> entries = new ArrayList<>();
@@ -517,17 +614,22 @@ public final class JavaWorkspaceManager {
         java.nio.file.Path jrt = java.nio.file.Path.of(System.getProperty("java.home"), "lib", "jrt-fs.jar");
         entries.add(JavaCore.newLibraryEntry(new Path(jrt.toString()), null, null, false));
 
-        IPath projectLocation = handle.project().getLocation();
+        java.nio.file.Path moduleDir = java.nio.file.Path.of(handle.moduleDir()).normalize();
         for (java.nio.file.Path source : sourceDirectoriesOfKind(handle)) {
-            IPath relativeSource = projectLocation != null
-                    ? new Path(source.toString()).makeRelativeTo(projectLocation)
-                    : new Path(source.toString());
-            // JDT classpath entry paths are workspace-absolute (project-relative).
+            if (!source.startsWith(moduleDir)) {
+                continue;
+            }
+            String relative = moduleDir.relativize(source).toString()
+                    .replace('\\', '/');
+            if (relative.isBlank()) {
+                continue;
+            }
+            // JDT classpath entry paths are workspace-absolute; linked folders map
+            // them to the real repository source directories.
             IPath entryPath = new Path("/").append(handle.project().getName())
-                    .append(relativeSource);
+                    .append(relative);
             entries.add(JavaCore.newSourceEntry(entryPath, null));
         }
-        java.nio.file.Path output = java.nio.file.Path.of(handle.moduleDir(), "target", "classes");
 
         if (handle.kind() == JavaProjectKind.MAVEN) {
             for (String jar : mavenClasspath(handle.moduleDir())) {
@@ -543,16 +645,18 @@ public final class JavaWorkspaceManager {
                 }
             }
         } else if (handle.kind() == JavaProjectKind.ECLIPSE) {
-            // The .classpath file is read from the project location itself.
-            IFile classpathFile = handle.project().getFile(".classpath");
-            if (classpathFile.exists()) {
-                entries.clear();
-                entries.addAll(java.util.Arrays.asList(
-                        handle.javaProject().readRawClasspath()));
+            for (String library : eclipseClasspath(moduleDir).libraries()) {
+                java.nio.file.Path libraryPath = moduleDir.resolve(library).normalize();
+                if (Files.isRegularFile(libraryPath)) {
+                    entries.add(JavaCore.newLibraryEntry(new Path(
+                            libraryPath.toString()), null, null, false));
+                }
             }
         }
         handle.javaProject().setRawClasspath(entries.toArray(new IClasspathEntry[0]),
                 new NullProgressMonitor());
+        // Output location is relative to the metadata-only project location inside the
+        // Eclipse workspace; no bin/ or target/ metadata is written into the repository.
         handle.javaProject().setOutputLocation(new Path("/")
                 .append(handle.project().getName()).append("target/classes"),
                 new NullProgressMonitor());
@@ -569,6 +673,19 @@ public final class JavaWorkspaceManager {
         if (handle.kind() == JavaProjectKind.MAVEN) {
             addIfExists(result, module.resolve("src/main/java"));
             addIfExists(result, module.resolve("src/test/java"));
+            addIfExists(result, module.resolve("src/java"));
+            if (result.isEmpty()) {
+                // Tycho/Eclipse-layout modules with pom.xml keep sources under src/
+                // (package directories directly below src, not src/main/java).
+                addIfExists(result, module.resolve("src"));
+            }
+        } else if (handle.kind() == JavaProjectKind.ECLIPSE) {
+            for (String path : eclipseClasspath(module).sources()) {
+                java.nio.file.Path dir = module.resolve(path).normalize();
+                if (dir.startsWith(module.normalize())) {
+                    addIfExists(result, dir);
+                }
+            }
         } else {
             addIfExists(result, module.resolve("src"));
         }
@@ -636,7 +753,8 @@ public final class JavaWorkspaceManager {
         }
         return maven && (Files.isDirectory(dir.resolve("src/main/java"))
                 || Files.isDirectory(dir.resolve("src/test/java"))
-                || Files.isDirectory(dir.resolve("src/java")));
+                || Files.isDirectory(dir.resolve("src/java"))
+                || Files.isDirectory(dir.resolve("src")));
     }
 
     private static boolean isSkippedDirectory(String name) {
@@ -779,9 +897,14 @@ public final class JavaWorkspaceManager {
                                 java.nio.file.Path moduleDir) {
         String relative = repoDir.relativize(moduleDir).toString().replace('/', '_')
                 .replace('\\', '_').replace('.', '_');
-        String base = repository.name() + "__" + (relative.isBlank() ? "root" : relative)
-                + "_" + instanceId;
-        return base.length() > 80 ? base.substring(0, 80) : base;
+        String hash = Integer.toHexString(moduleDir.toAbsolutePath().normalize()
+                .toString().hashCode());
+        String base = repository.name() + "__" + (relative.isBlank() ? "root" : relative);
+        String suffix = "_" + hash;
+        if (base.length() + suffix.length() > 80) {
+            base = base.substring(0, 80 - suffix.length());
+        }
+        return base + suffix;
     }
 
     private static String key(String repositoryName, java.nio.file.Path moduleDir) {

@@ -51,6 +51,10 @@
             id="eu.kalafatic.dcode.ui.views.changes"
             name="Changes"/>
       <view category="eu.kalafatic.dcode.ui"
+            class="eu.kalafatic.dcode.ui.views.EvoCodeConfigurationView"
+            id="eu.kalafatic.dcode.ui.views.configuration"
+            name="EVO-Code Configuration"/>
+      <view category="eu.kalafatic.dcode.ui"
             class="eu.kalafatic.dcode.ui.views.ProvidersView"
             id="eu.kalafatic.dcode.ui.views.providers"
             name="Providers"/>

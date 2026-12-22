@@ -7,6 +7,9 @@ import fi.iki.elonen.NanoHTTPD;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 
 /**
@@ -236,6 +239,17 @@ public final class DCodeHttpServer extends NanoHTTPD {
             throw new IOException("Failed to read request body", e);
         }
         String body = files.get("postData");
+        if (body == null) {
+            // NanoHTTPD stores PUT bodies in a temporary file under the "content" key.
+            String contentPath = files.get("content");
+            if (contentPath != null && !contentPath.isBlank()) {
+                try {
+                    body = Files.readString(Path.of(contentPath), StandardCharsets.UTF_8);
+                } catch (IOException e) {
+                    throw new IOException("Failed to read request body", e);
+                }
+            }
+        }
         return body != null ? body : "";
     }
 }

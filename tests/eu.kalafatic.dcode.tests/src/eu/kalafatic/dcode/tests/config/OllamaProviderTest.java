@@ -5,6 +5,8 @@ import eu.kalafatic.dcode.config.provider.ChatMessage;
 import eu.kalafatic.dcode.config.provider.ChatResponse;
 import eu.kalafatic.dcode.config.provider.OllamaProvider;
 import eu.kalafatic.dcode.config.provider.ProviderException;
+import eu.kalafatic.dcode.config.provider.ToolCallSpec;
+import eu.kalafatic.dcode.config.provider.ToolSchema;
 import eu.kalafatic.dcode.config.runtime.StreamListener;
 import eu.kalafatic.dcode.config.runtime.StreamResult;
 import org.junit.jupiter.api.AfterEach;
@@ -131,6 +133,81 @@ class OllamaProviderTest {
         var models = provider.listModels();
         assertEquals(1, models.size());
         assertTrue(models.get(0).loaded(), "loaded state must come from /api/ps");
+    }
+
+    @Test
+    void sendsNativeToolsAndParsesToolCalls() throws IOException {
+        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"\","
+                        + "\"tool_calls\":[{\"id\":\"call_1\",\"function\":{\"name\":"
+                        + "\"read_file\",\"arguments\":{\"path\":\"README.md\"}}}]},"
+                        + "\"done\":true,\"done_reason\":\"stop\","
+                        + "\"prompt_eval_count\":4,\"eval_count\":2}"));
+        ChatRequest request = new ChatRequest("qwen3", List.of(ChatMessage.user("hi")),
+                0.0, 64, List.of(new ToolSchema("read_file", "Read a file",
+                "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}")));
+        ChatResponse response = provider.complete(request);
+        MockHttpServer.Request body = mock.requests().get(0);
+        assertTrue(body.body().contains("\"tools\""), body.body());
+        assertTrue(body.body().contains("\"read_file\""), body.body());
+        assertTrue(response.hasToolCalls());
+        ToolCallSpec call = response.toolCalls().get(0);
+        assertEquals("call_1", call.id());
+        assertEquals("read_file", call.name());
+        assertEquals("{\"path\":\"README.md\"}", call.argumentsJson());
+    }
+
+    @Test
+    void streamingParsesNativeToolCalls() throws Exception {
+        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"\","
+                        + "\"tool_calls\":[{\"function\":{\"name\":\"list_files\","
+                        + "\"arguments\":{\"path\":\".\"}}}]},\"done\":false}\n"
+                        + "{\"message\":{\"role\":\"assistant\",\"content\":\"\"},"
+                        + "\"done\":true,\"done_reason\":\"stop\","
+                        + "\"prompt_eval_count\":3,\"eval_count\":1}\n"));
+        AtomicReference<StreamResult> result = new AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        ChatRequest request = new ChatRequest("qwen3", List.of(ChatMessage.user("hi")),
+                0.0, 64, List.of(new ToolSchema("list_files", "List files",
+                "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}")));
+        provider.stream(request, new StreamListener() {
+            @Override
+            public void onToken(String token) {
+            }
+
+            @Override
+            public void onComplete(StreamResult streamResult) {
+                result.set(streamResult);
+                latch.countDown();
+            }
+
+            @Override
+            public void onError(ProviderException error) {
+                latch.countDown();
+            }
+        });
+        assertTrue(latch.await(5, TimeUnit.SECONDS));
+        assertNotNull(result.get());
+        assertTrue(result.get().response().hasToolCalls());
+        assertEquals("list_files", result.get().response().toolCalls().get(0).name());
+        assertEquals("{\"path\":\".\"}",
+                result.get().response().toolCalls().get(0).argumentsJson());
+    }
+
+    @Test
+    void toolResultMessagesRoundTripToolCallId() throws IOException {
+        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"done\"},"
+                        + "\"done\":true,\"done_reason\":\"stop\"}"));
+        provider.complete(new ChatRequest("qwen3", List.of(
+                ChatMessage.assistant("", List.of(new ToolCallSpec("call_1",
+                        "read_file", "{\"path\":\"x\"}"))),
+                ChatMessage.tool("call_1", "file content")), 0.0, 64));
+        String body = mock.requests().get(0).body();
+        assertTrue(body.contains("\"tool_calls\""), body);
+        assertTrue(body.contains("\"tool_call_id\":\"call_1\""), body);
+        assertTrue(body.contains("\"role\":\"tool\""), body);
     }
 
     @Test

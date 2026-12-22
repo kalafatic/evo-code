@@ -70,7 +70,8 @@ public final class SubagentResultIntegrator {
         ToolEngine engine = toolEngineSupplier.get();
         if (engine != null) {
             for (ToolCall call : engine.callsOf(sessionId)) {
-                if (!MUTATING_TOOLS.contains(call.toolName())) {
+                if (!MUTATING_TOOLS.contains(call.toolName())
+                        || call.state() != eu.kalafatic.dcode.core.model.ExecutionState.COMPLETED) {
                     continue;
                 }
                 String runId = call.agentRunId();

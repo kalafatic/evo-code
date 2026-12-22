@@ -549,6 +549,60 @@ public final class DCodeApiClient {
         return post("/api/v1/agents/" + agentId + "/default", mapper.createObjectNode());
     }
 
+    // ---- independent EVO-Code configuration ----
+
+    public CompletableFuture<JsonNode> configurationSnapshot() {
+        return get("/api/v1/config");
+    }
+
+    public CompletableFuture<JsonNode> validateConfiguration(JsonNode configuration) {
+        ObjectNode body = mapper.createObjectNode();
+        body.set("configuration", configuration.deepCopy());
+        return post("/api/v1/config/validate", body);
+    }
+
+    public CompletableFuture<JsonNode> saveConfiguration(JsonNode configuration, long expectedRevision) {
+        ObjectNode body = mapper.createObjectNode();
+        body.set("configuration", configuration.deepCopy());
+        body.put("expectedRevision", expectedRevision);
+        return post("/api/v1/config/save", body);
+    }
+
+    public CompletableFuture<JsonNode> resetConfiguration(long expectedRevision) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("expectedRevision", expectedRevision);
+        return post("/api/v1/config/reset", body);
+    }
+
+    public CompletableFuture<JsonNode> exportConfiguration() {
+        return get("/api/v1/config/export");
+    }
+
+    public CompletableFuture<JsonNode> importConfiguration(JsonNode configuration, long expectedRevision) {
+        ObjectNode body = mapper.createObjectNode();
+        body.set("configuration", configuration.deepCopy());
+        body.put("expectedRevision", expectedRevision);
+        return post("/api/v1/config/import", body);
+    }
+
+    public CompletableFuture<JsonNode> configurationBackups() {
+        return get("/api/v1/config/backups");
+    }
+
+    public CompletableFuture<JsonNode> rollbackConfiguration(String backupId) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("backupId", backupId);
+        return post("/api/v1/config/rollback", body);
+    }
+
+    public CompletableFuture<JsonNode> configurationDiagnostics() {
+        return get("/api/v1/config/diagnostics");
+    }
+
+    public CompletableFuture<JsonNode> negotiateConfiguration(JsonNode request) {
+        return post("/api/v1/config/negotiate", request);
+    }
+
     // ---- port & network monitor ----
 
     public CompletableFuture<JsonNode> ports() {

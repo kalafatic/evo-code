@@ -18,6 +18,9 @@ public enum AgentRole {
     /** Architecture analysis agent. */
     ARCHITECT,
 
+    /** Implementation agent: executes approved engineering changes. */
+    BUILD,
+
     /** Test design/verification agent. */
     TESTER,
 

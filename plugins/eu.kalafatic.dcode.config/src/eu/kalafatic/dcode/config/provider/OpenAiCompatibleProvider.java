@@ -333,6 +333,7 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
             }
             body.put("tool_choice", "auto");
         }
+        ReasoningConfig.applyOpenAiCompatible(body, configuration);
         return body;
     }
 

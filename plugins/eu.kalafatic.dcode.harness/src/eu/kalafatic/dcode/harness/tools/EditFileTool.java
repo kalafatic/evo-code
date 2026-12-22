@@ -27,6 +27,9 @@ public final class EditFileTool implements Tool {
 
     @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
+        if (context.readOnly()) {
+            return ToolResult.failure("edit_file is blocked for read-only agent roles");
+        }
         String relative = ToolArgs.string(arguments, "path", null);
         String oldText = ToolArgs.string(arguments, "oldText", null);
         String newText = ToolArgs.string(arguments, "newText", null);

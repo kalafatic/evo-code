@@ -90,10 +90,22 @@ public final class DelegateTaskTool implements Tool {
     }
 
     @Override
+    public boolean supportsReadOnlyExecution() {
+        // Delegation itself does not modify the workspace; each child enforces its own
+        // role policy (read-only TESTER/REVIEWER/ARCHITECT, writable BUILD).
+        return true;
+    }
+
+    @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
+        if (!context.delegationAllowed()) {
+            return ToolResult.failure("Delegation is not permitted for this read-only "
+                    + "agent role (TESTER/REVIEWER)");
+        }
         Object rawTasks = arguments.get("tasks");
-        if (rawTasks instanceof List<?> list && !list.isEmpty()) {
-            return runParallel(context, list);
+        List<?> taskList = asTaskList(rawTasks);
+        if (taskList != null && !taskList.isEmpty()) {
+            return runParallel(context, taskList);
         }
         String task = ToolArgs.string(arguments, "task", null);
         if (task == null || task.isBlank()) {
@@ -110,6 +122,36 @@ public final class DelegateTaskTool implements Tool {
         ObjectNode node = resultNode(results.get(0));
         attachIntegration(context, results, node);
         return ToolResult.ok(node.toString());
+    }
+
+    /**
+     * Normalizes a {@code tasks} argument. Models frequently encode the JSON array as a
+     * JSON string; parse that bounded string into a task list instead of rejecting an
+     * otherwise valid multi-task delegation.
+     */
+    @SuppressWarnings("unchecked")
+    private List<?> asTaskList(Object rawTasks) {
+        if (rawTasks instanceof List<?> list) {
+            return list;
+        }
+        if (rawTasks instanceof String text && !text.isBlank()) {
+            String trimmed = text.strip();
+            if (trimmed.startsWith("[")) {
+                try {
+                    JsonNode node = mapper.readTree(trimmed);
+                    if (node != null && node.isArray()) {
+                        List<Object> converted = new ArrayList<>();
+                        for (JsonNode element : node) {
+                            converted.add(mapper.convertValue(element, Map.class));
+                        }
+                        return converted;
+                    }
+                } catch (Exception ignored) {
+                    // not a valid JSON array string; fall through to single-task error
+                }
+            }
+        }
+        return null;
     }
 
     private ToolResult runParallel(ToolContext context, List<?> rawTasks) {
@@ -221,6 +263,16 @@ public final class DelegateTaskTool implements Tool {
             @Override
             public String parentRunId() {
                 return context.agentRunId();
+            }
+
+            @Override
+            public int delegationDepth() {
+                return context.delegationDepth();
+            }
+
+            @Override
+            public boolean delegationAllowed() {
+                return context.delegationAllowed();
             }
         };
     }

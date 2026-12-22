@@ -89,6 +89,9 @@ public final class ToolCallingAgentLoop {
     }
 
     private static final int DEFAULT_MAX_ITERATIONS = 40;
+    private static final int DEFAULT_MAX_TOOL_CALLS = 240;
+    private static final int DEFAULT_LOOP_MAX_REPEATS = 3;
+    private static final int DEFAULT_LOOP_WINDOW_SIZE = 8;
     private static final int MAX_PROTOCOL_ERRORS = 3;
     private static final int REQUESTED_OUTPUT_TOKENS = 4096;
 
@@ -130,10 +133,26 @@ public final class ToolCallingAgentLoop {
             loopSessionService = sessionService;
         }
         final SessionService effectiveSessionService = loopSessionService;
+        final boolean readOnlyRole = Boolean.TRUE.equals(services.get("readOnly"));
+        final int delegationDepth = intSetting(services, "delegationDepth", 0);
+        final boolean delegationAllowed = !Boolean.FALSE.equals(
+                services.get("delegationAllowed"));
+        // Read-only roles are not advertised mutating tools that cannot execute for them;
+        // the ToolEngine policy gate remains the authoritative enforcement layer.
+        List<eu.kalafatic.dcode.harness.tool.ToolDefinition> availableDefinitions =
+                toolRegistry.definitions().stream()
+                        .filter(definition -> (!readOnlyRole || definition.readOnly()
+                                || toolRegistry.find(definition.name())
+                                        .map(eu.kalafatic.dcode.harness.tool.Tool
+                                                ::supportsReadOnlyExecution)
+                                        .orElse(false))
+                                && (delegationAllowed
+                                        || !definition.name().equals("delegate_task")))
+                        .toList();
         ContextEngine.ContextBudget budget = ContextEngine.ContextBudget.forModel(
                 resolveContextWindow(providerId, modelId), REQUESTED_OUTPUT_TOKENS);
         String systemPrompt = contextEngine.buildSystemPrompt(workspace, session, task,
-                toolRegistry.definitions());
+                availableDefinitions);
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(systemPrompt));
 
@@ -227,14 +246,23 @@ public final class ToolCallingAgentLoop {
         }
         // Provider-independent tool schemas for native function calling. Adapters that do
         // not support native tool calling ignore them; the text protocol remains available.
-        List<ToolSchema> toolSchemas = toolRegistry.definitions().stream()
+        List<ToolSchema> toolSchemas = availableDefinitions.stream()
                 .map(definition -> new ToolSchema(definition.name(), definition.description(),
                         definition.parametersJson()))
                 .toList();
+        int effectiveMaxIterations = intSetting(services, "maxIterations", maxIterations);
+        int maxToolCalls = intSetting(services, "maxToolCalls", DEFAULT_MAX_TOOL_CALLS);
+        boolean loopDetectionEnabled = booleanSetting(services, "loopDetectionEnabled", true);
+        int loopMaxRepeats = Math.max(1, intSetting(services, "loopMaxRepeats",
+                DEFAULT_LOOP_MAX_REPEATS));
+        int loopWindowSize = Math.max(loopMaxRepeats, intSetting(services, "loopWindowSize",
+                DEFAULT_LOOP_WINDOW_SIZE));
+        ToolLoopGuard loopGuard = new ToolLoopGuard(loopDetectionEnabled, loopMaxRepeats,
+                loopWindowSize);
         try {
             int toolOutputTokenBudget = Math.max(128,
                     Math.min(2048, budget.maxPromptTokens() / 8));
-            for (int iteration = 0; iteration < maxIterations; iteration++) {
+            for (int iteration = 0; iteration < effectiveMaxIterations; iteration++) {
                 if (cancellationRequested.getAsBoolean()) {
                     return new Outcome(false, "Cancelled by user", iteration, toolCalls, null);
                 }
@@ -263,10 +291,20 @@ public final class ToolCallingAgentLoop {
                     NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                             response.content(), workspace, session, services, messages,
                             effectiveSessionService, blockedTools, cancellationRequested,
-                            toolOutputTokenBudget);
+                            toolOutputTokenBudget, loopGuard);
                     toolCalls += nativeResult.executed();
                     if (nativeResult.mutatingFailed()) {
                         mutatingToolFailed = true;
+                    }
+                    if (nativeResult.loopTermination() != null) {
+                        return new Outcome(false, nativeResult.loopTermination(), iteration + 1,
+                                toolCalls, nativeResult.loopTermination());
+                    }
+                    if (maxToolCalls > 0 && toolCalls > maxToolCalls) {
+                        String message = "Tool-call budget exhausted (" + maxToolCalls
+                                + " tool calls)";
+                        return new Outcome(false, message, iteration + 1, toolCalls,
+                                "TOOL_BUDGET_EXHAUSTED: " + message);
                     }
                     continue;
                 }
@@ -282,10 +320,21 @@ public final class ToolCallingAgentLoop {
                         NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                                 response.content(), workspace, session, services, messages,
                                 effectiveSessionService, blockedTools, cancellationRequested,
-                                toolOutputTokenBudget);
+                                toolOutputTokenBudget, loopGuard);
                         toolCalls += nativeResult.executed();
                         if (nativeResult.mutatingFailed()) {
                             mutatingToolFailed = true;
+                        }
+                        if (nativeResult.loopTermination() != null) {
+                            return new Outcome(false, nativeResult.loopTermination(),
+                                    iteration + 1, toolCalls,
+                                    nativeResult.loopTermination());
+                        }
+                        if (maxToolCalls > 0 && toolCalls > maxToolCalls) {
+                            String message = "Tool-call budget exhausted (" + maxToolCalls
+                                    + " tool calls)";
+                            return new Outcome(false, message, iteration + 1, toolCalls,
+                                    "TOOL_BUDGET_EXHAUSTED: " + message);
                         }
                         continue;
                     }
@@ -373,7 +422,8 @@ public final class ToolCallingAgentLoop {
                                     cancellationRequested,
                                     message -> effectiveSessionService.appendMessage(
                                             session.getId(), MessageRole.SYSTEM, message),
-                                    null, (String) services.get("agentRunId"));
+                                    null, (String) services.get("agentRunId"),
+                                    readOnlyRole, delegationDepth, delegationAllowed);
                             try {
                                 var multiCall = toolEngine.execute(multiContext, toolName,
                                         arguments);
@@ -388,12 +438,43 @@ public final class ToolCallingAgentLoop {
                                         + "):\n" + modelOutput));
                                 effectiveSessionService.appendMessage(session.getId(),
                                         MessageRole.TOOL, toolName + ": " + output);
+                                boolean mutationSucceeded = multiCall.errorMessage() == null
+                                        && !tool.get().definition().readOnly()
+                                        && !tool.get().supportsReadOnlyExecution();
+                                String loopSignal = loopGuard.record(toolName, arguments,
+                                        mutationSucceeded);
+                                if (loopSignal != null) {
+                                    if (loopSignal.startsWith("STOP:")) {
+                                        String message = loopSignal.substring(5);
+                                        return new Outcome(false, message, iteration + 1,
+                                                toolCalls, message);
+                                    }
+                                    String warning = loopSignal.substring(5);
+                                    messages.add(ChatMessage.user(warning));
+                                    effectiveSessionService.appendMessage(session.getId(),
+                                            MessageRole.SYSTEM, warning);
+                                }
+                                if (maxToolCalls > 0 && toolCalls > maxToolCalls) {
+                                    String message = "Tool-call budget exhausted ("
+                                            + maxToolCalls + " tool calls)";
+                                    return new Outcome(false, message, iteration + 1,
+                                            toolCalls, "TOOL_BUDGET_EXHAUSTED: " + message);
+                                }
                             } catch (RuntimeException e) {
-                                if (!tool.get().definition().readOnly()) {
+                                if (!tool.get().definition().readOnly()
+                                        && !(readOnlyRole
+                                                && tool.get().supportsReadOnlyExecution())) {
                                     mutatingToolFailed = true;
                                 }
                                 messages.add(ChatMessage.user("Tool error: " + toolName
                                         + " failed: " + e.getMessage()));
+                                String loopSignal = loopGuard.record(toolName, arguments,
+                                        false);
+                                if (loopSignal != null && loopSignal.startsWith("STOP:")) {
+                                    String message = loopSignal.substring(5);
+                                    return new Outcome(false, message, iteration + 1,
+                                            toolCalls, message);
+                                }
                             }
                         }
                         continue;
@@ -454,7 +535,8 @@ public final class ToolCallingAgentLoop {
                         message -> effectiveSessionService.appendMessage(session.getId(),
                                 MessageRole.SYSTEM, message),
                         null,
-                        (String) services.get("agentRunId"));
+                        (String) services.get("agentRunId"),
+                        readOnlyRole, delegationDepth, delegationAllowed);
                 eu.kalafatic.dcode.core.model.ToolCall call;
                 try {
                     call = toolEngine.execute(toolContext, toolName, arguments);
@@ -462,7 +544,9 @@ public final class ToolCallingAgentLoop {
                     // A tool failure is a recoverable observation for the agent, never a
                     // successful completion and never a silent skip.
                     toolErrors++;
-                    if (!registeredTool.get().definition().readOnly()) {
+                    if (!registeredTool.get().definition().readOnly()
+                            && !(readOnlyRole
+                                    && registeredTool.get().supportsReadOnlyExecution())) {
                         mutatingToolFailed = true;
                     }
                     String failure = "Tool '" + toolName + "' failed: " + e.getMessage();
@@ -476,7 +560,9 @@ public final class ToolCallingAgentLoop {
                 }
                 toolCalls++;
                 if (call.errorMessage() != null
-                        && !registeredTool.get().definition().readOnly()) {
+                        && !registeredTool.get().definition().readOnly()
+                        && !(readOnlyRole
+                                && registeredTool.get().supportsReadOnlyExecution())) {
                     mutatingToolFailed = true;
                 }
                 String toolOutput = call.errorMessage() != null
@@ -488,9 +574,32 @@ public final class ToolCallingAgentLoop {
                         + modelOutput));
                 effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
                         toolName + ": " + toolOutput);
+                boolean mutationSucceeded = call.errorMessage() == null
+                        && !registeredTool.get().definition().readOnly()
+                        && !registeredTool.get().supportsReadOnlyExecution();
+                String loopSignal = loopGuard.record(toolName, arguments,
+                        mutationSucceeded);
+                if (loopSignal != null) {
+                    if (loopSignal.startsWith("STOP:")) {
+                        String message = loopSignal.substring(5);
+                        return new Outcome(false, message, iteration + 1, toolCalls,
+                                message);
+                    }
+                    String warning = loopSignal.substring(5);
+                    messages.add(ChatMessage.user(warning));
+                    effectiveSessionService.appendMessage(session.getId(),
+                            MessageRole.SYSTEM, warning);
+                }
+                if (maxToolCalls > 0 && toolCalls > maxToolCalls) {
+                    String message = "Tool-call budget exhausted (" + maxToolCalls
+                            + " tool calls)";
+                    return new Outcome(false, message, iteration + 1, toolCalls,
+                            "TOOL_BUDGET_EXHAUSTED: " + message);
+                }
             }
-            return new Outcome(false, "Iteration budget exhausted (" + maxIterations
-                    + " iterations)", maxIterations, toolCalls, null);
+            return new Outcome(false, "Iteration budget exhausted ("
+                    + effectiveMaxIterations + " iterations)", effectiveMaxIterations,
+                    toolCalls, null);
         } catch (Exception e) {
             return new Outcome(false, "Agent loop failed: " + e.getMessage(), 0, toolCalls,
                     e.getMessage());
@@ -498,7 +607,11 @@ public final class ToolCallingAgentLoop {
     }
 
     /** Result of executing one native tool-call batch. */
-    private record NativeResult(int executed, boolean mutatingFailed) {
+    private record NativeResult(int executed, boolean mutatingFailed,
+                                String loopTermination) {
+        NativeResult(int executed, boolean mutatingFailed) {
+            this(executed, mutatingFailed, null);
+        }
     }
 
     /**
@@ -512,7 +625,11 @@ public final class ToolCallingAgentLoop {
             Workspace workspace, Session session, Map<String, Object> services,
             List<ChatMessage> messages, SessionService effectiveSessionService,
             java.util.Set<String> blockedTools, BooleanSupplier cancellationRequested,
-            int toolOutputTokenBudget) {
+            int toolOutputTokenBudget, ToolLoopGuard loopGuard) {
+        final boolean readOnlyRole = Boolean.TRUE.equals(services.get("readOnly"));
+        final int delegationDepth = intSetting(services, "delegationDepth", 0);
+        final boolean delegationAllowed = !Boolean.FALSE.equals(
+                services.get("delegationAllowed"));
         // One assistant message carrying the native tool calls (so providers that require
         // the assistant tool_calls message round-trip get it), then one TOOL result per
         // call, in order.
@@ -526,6 +643,9 @@ public final class ToolCallingAgentLoop {
         boolean mutatingFailed = false;
         for (ToolCallSpec call : calls) {
             String output;
+            Map<String, Object> arguments = toArguments(call.argumentsJson());
+            boolean mutationSucceeded = false;
+            boolean recordProgress = false;
             if (blockedTools.contains(call.name())) {
                 String diagnostic = "Tool '" + call.name() + "' is blocked by the "
                         + "approval policy. Call eclipse_propose_edit.";
@@ -538,7 +658,6 @@ public final class ToolCallingAgentLoop {
                                     .map(eu.kalafatic.dcode.harness.tool.ToolDefinition::name)
                                     .sorted().toList();
                 } else {
-                    Map<String, Object> arguments = toArguments(call.argumentsJson());
                     try {
                         ToolContext context = new ToolContext(session, workspace,
                                 java.nio.file.Path.of(workspace.rootPath()),
@@ -549,21 +668,29 @@ public final class ToolCallingAgentLoop {
                                 cancellationRequested,
                                 message -> effectiveSessionService.appendMessage(
                                         session.getId(), MessageRole.SYSTEM, message),
-                                null, (String) services.get("agentRunId"));
+                                null, (String) services.get("agentRunId"),
+                                readOnlyRole, delegationDepth, delegationAllowed);
                         var toolCall = toolEngine.execute(context, call.name(), arguments);
                         executed++;
+                        recordProgress = true;
                         output = toolCall.errorMessage() != null
                                 ? "ERROR: " + toolCall.errorMessage()
                                 : toolCall.resultJson() != null
                                         ? extractOutput(toolCall.resultJson()) : "";
+                        mutationSucceeded = toolCall.errorMessage() == null
+                                && !tool.get().definition().readOnly()
+                                && !tool.get().supportsReadOnlyExecution();
                         if (toolCall.errorMessage() != null
-                                && !tool.get().definition().readOnly()) {
+                                && !tool.get().definition().readOnly()
+                                && !(Boolean.TRUE.equals(services.get("readOnly"))
+                                        && tool.get().supportsReadOnlyExecution())) {
                             mutatingFailed = true;
                         }
                     } catch (RuntimeException e) {
                         if (!tool.get().definition().readOnly()) {
                             mutatingFailed = true;
                         }
+                        recordProgress = true;
                         output = "ERROR: Tool '" + call.name() + "' failed: " + e.getMessage();
                     }
                 }
@@ -572,6 +699,20 @@ public final class ToolCallingAgentLoop {
                     contextEngine.truncateToTokens(output, toolOutputTokenBudget)));
             effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
                     call.name() + ": " + output);
+            if (recordProgress) {
+                String loopSignal = loopGuard.record(call.name(), arguments,
+                        mutationSucceeded);
+                if (loopSignal != null) {
+                    if (loopSignal.startsWith("STOP:")) {
+                        return new NativeResult(executed, mutatingFailed,
+                                loopSignal.substring(5));
+                    }
+                    String warning = loopSignal.substring(5);
+                    messages.add(ChatMessage.user(warning));
+                    effectiveSessionService.appendMessage(session.getId(),
+                            MessageRole.SYSTEM, warning);
+                }
+            }
         }
         return new NativeResult(executed, mutatingFailed);
     }
@@ -708,6 +849,135 @@ public final class ToolCallingAgentLoop {
         return 0;
     }
 
+    private static int intSetting(Map<String, Object> services, String key, int fallback) {
+        Object value = services == null ? null : services.get(key);
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Integer.parseInt(text.strip());
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private static boolean booleanSetting(Map<String, Object> services, String key,
+                                          boolean fallback) {
+        Object value = services == null ? null : services.get(key);
+        if (value instanceof Boolean flag) {
+            return flag;
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            return !List.of("false", "off", "0", "no", "disabled")
+                    .contains(text.strip().toLowerCase(java.util.Locale.ROOT));
+        }
+        return fallback;
+    }
+
+    /**
+     * Bounded tool-loop detector. Equivalent repeated calls (same tool + canonical
+     * arguments) without an intervening successful state mutation are treated as a
+     * loop. The first detection injects a recovery instruction; the second terminates
+     * the task with an explicit reason. Different arguments or any successful
+     * mutating tool call reset progress, so legitimate repeated use of one tool is not
+     * interrupted.
+     */
+    private final class ToolLoopGuard {
+        private final boolean enabled;
+        private final int maxRepeats;
+        private final int windowSize;
+        private final java.util.ArrayDeque<String> recent = new java.util.ArrayDeque<>();
+        private final java.util.Map<String, Integer> warnings = new java.util.HashMap<>();
+
+        ToolLoopGuard(boolean enabled, int maxRepeats, int windowSize) {
+            this.enabled = enabled;
+            this.maxRepeats = maxRepeats;
+            this.windowSize = windowSize;
+        }
+
+        String record(String toolName, Map<String, Object> arguments,
+                      boolean mutationSucceeded) {
+            if (!enabled) {
+                return null;
+            }
+            String signature = canonicalCall(toolName, arguments);
+            if (mutationSucceeded) {
+                recent.clear();
+                warnings.remove(signature);
+                return null;
+            }
+            recent.addLast(signature);
+            while (recent.size() > windowSize) {
+                recent.removeFirst();
+            }
+            int count = 0;
+            for (String entry : recent) {
+                if (entry.equals(signature)) {
+                    count++;
+                }
+            }
+            if (count < maxRepeats) {
+                return null;
+            }
+            int warned = warnings.merge(signature, 1, Integer::sum);
+            recent.clear();
+            if (warned == 1) {
+                return "WARN:Repeated equivalent tool call detected (" + toolName
+                        + " called " + count + " times without progress). Change the "
+                        + "arguments or approach, or provide a final answer; repeating "
+                        + "the same call will terminate the task.";
+            }
+            return "STOP:Tool loop detected: " + toolName + " repeated " + count
+                    + " equivalent times without progress ("
+                    + abbreviate(signature) + ")";
+        }
+
+        private String canonicalCall(String toolName, Map<String, Object> arguments) {
+            try {
+                JsonNode node = mapper.valueToTree(arguments);
+                return toolName + ":" + canonicalJson(node);
+            } catch (Exception e) {
+                return toolName + ":" + String.valueOf(arguments);
+            }
+        }
+    }
+
+    private static String canonicalJson(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return "null";
+        }
+        if (node.isObject()) {
+            java.util.TreeMap<String, JsonNode> sorted = new java.util.TreeMap<>();
+            node.fields().forEachRemaining(entry -> sorted.put(entry.getKey(),
+                    entry.getValue()));
+            StringBuilder builder = new StringBuilder("{");
+            boolean first = true;
+            for (var entry : sorted.entrySet()) {
+                if (!first) {
+                    builder.append(',');
+                }
+                first = false;
+                builder.append('"').append(escapeJson(entry.getKey())).append("\":")
+                        .append(canonicalJson(entry.getValue()));
+            }
+            return builder.append('}').toString();
+        }
+        if (node.isArray()) {
+            StringBuilder builder = new StringBuilder("[");
+            for (int i = 0; i < node.size(); i++) {
+                if (i > 0) {
+                    builder.append(',');
+                }
+                builder.append(canonicalJson(node.get(i)));
+            }
+            return builder.append(']').toString();
+        }
+        return node.toString();
+    }
+
     /** Publishes per-iteration token/context telemetry for benchmark and diagnostics. */
     private void publishUsage(Map<String, Object> services, String sessionId,
                               String providerId, String modelId, int iteration,
@@ -734,6 +1004,19 @@ public final class ToolCallingAgentLoop {
             data.put("finishReason", response.finishReason() == null
                     ? "" : response.finishReason());
             data.put("incomplete", response.incomplete());
+            String reasoningSetting = "provider-default";
+            try {
+                if (providers != null && providerId != null) {
+                    var provider = providers.find(providerId);
+                    if (provider.isPresent()) {
+                        reasoningSetting = eu.kalafatic.dcode.config.provider.ReasoningConfig
+                                .effectiveValue(provider.get().getConfiguration());
+                    }
+                }
+            } catch (RuntimeException ignored) {
+                // diagnostics must never fail inference telemetry
+            }
+            data.put("reasoningSetting", reasoningSetting);
             eventBus.publish(StandardEvent.of(DCodeEventType.MODEL_USAGE_RECORDED,
                     sessionId, data.toString()));
         } catch (RuntimeException ignored) {

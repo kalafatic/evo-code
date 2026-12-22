@@ -11,6 +11,7 @@ import eu.kalafatic.dcode.core.service.SessionService;
 import eu.kalafatic.dcode.persistence.db.SchemaMigrationService;
 import eu.kalafatic.dcode.persistence.db.SqliteDatabaseManager;
 import eu.kalafatic.dcode.persistence.recovery.DelegationRecoveryService;
+import eu.kalafatic.dcode.persistence.recovery.SessionRecoveryService;
 import eu.kalafatic.dcode.persistence.service.SqliteDelegationService;
 import eu.kalafatic.dcode.persistence.service.SqliteExecutionAuditService;
 import eu.kalafatic.dcode.persistence.service.SqliteSessionService;
@@ -23,6 +24,7 @@ import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Delegation recovery (Priority 2): interrupted delegations are reconciled against their
@@ -70,18 +72,20 @@ class DelegationRecoveryTest {
                 "delegated work done"));
 
         // Delegations: in-flight with a running run; in-flight whose run completed;
-        // in-flight with no run (orphan); and a preserved completed delegation.
+        // in-flight with no run (orphan); a queued delegation that never started; and a
+        // preserved completed delegation.
         delegations.record(delegation("d-running", sessionId, Delegation.RUNNING,
                 "run-running", null));
         delegations.record(delegation("d-reconcile", sessionId, Delegation.RUNNING,
                 "run-completed", null));
         delegations.record(delegation("d-orphan", sessionId, Delegation.RUNNING, null, null));
+        delegations.record(delegation("d-queued", sessionId, Delegation.QUEUED, null, null));
         delegations.record(delegation("d-completed", sessionId, Delegation.COMPLETED,
                 "run-completed", "done"));
 
         int reconciled = new DelegationRecoveryService(sessions, workspaces, delegations,
                 audit).recover();
-        assertEquals(3, reconciled, "three in-flight delegations must be reconciled");
+        assertEquals(4, reconciled, "four in-flight delegations must be reconciled");
 
         assertEquals(Delegation.INTERRUPTED, delegations.get("d-running").orElseThrow().state());
         assertEquals(Delegation.COMPLETED, delegations.get("d-reconcile").orElseThrow().state());
@@ -89,6 +93,8 @@ class DelegationRecoveryTest {
                 delegations.get("d-reconcile").orElseThrow().result(),
                 "a completed agent run must finalize its delegation with the run summary");
         assertEquals(Delegation.INTERRUPTED, delegations.get("d-orphan").orElseThrow().state());
+        assertEquals(Delegation.INTERRUPTED, delegations.get("d-queued").orElseThrow().state(),
+                "a QUEUED delegation without an execution must not survive as QUEUED or success");
         assertEquals(Delegation.COMPLETED, delegations.get("d-completed").orElseThrow().state(),
                 "completed delegations must be preserved");
 
@@ -97,5 +103,50 @@ class DelegationRecoveryTest {
                 .filter(r -> r.id().equals("run-running")).findFirst().orElseThrow();
         assertEquals(ExecutionState.FAILED, runRunning.state());
         assertNotNull(runRunning.summary());
+    }
+
+    @Test
+    void restartRecoveryLeavesNoActiveSessionOrDelegationAndPreservesCompletedWork() {
+        SqliteDatabaseManager db = new SqliteDatabaseManager(temp.resolve("dr2.db"));
+        new SchemaMigrationService(db).migrate();
+        InMemoryEventBus bus = new InMemoryEventBus(null, t -> {});
+        SqliteWorkspaceService workspaces = new SqliteWorkspaceService(db, bus);
+        SqliteSessionService sessions = new SqliteSessionService(db, bus, workspaces);
+        SqliteDelegationService delegations = new SqliteDelegationService(db);
+        SqliteExecutionAuditService audit = new SqliteExecutionAuditService(db);
+        var ws = workspaces.createWorkspace("rec2", WorkspaceMode.LOCAL, null);
+        var session = sessions.createSession(new SessionService.CreateSessionRequest(
+                "active", ws.id(), null, null, null, null));
+        String sessionId = session.getId();
+        sessions.transition(sessionId, SessionState.RUNNING);
+        audit.recordAgentRun(run("active-run", sessionId, ExecutionState.RUNNING, null));
+        audit.recordAgentRun(run("done-run", sessionId, ExecutionState.COMPLETED, "done"));
+        delegations.record(delegation("active-queued", sessionId, Delegation.QUEUED,
+                null, null));
+        delegations.record(delegation("active-running", sessionId, Delegation.RUNNING,
+                "active-run", null));
+        delegations.record(delegation("done", sessionId, Delegation.COMPLETED,
+                "done-run", "completed result"));
+
+        new SessionRecoveryService(sessions, workspaces).recover();
+        new DelegationRecoveryService(sessions, workspaces, delegations, audit).recover();
+
+        assertEquals(SessionState.FAILED,
+                sessions.getSession(sessionId).orElseThrow().getState());
+        assertTrue(sessions.listMessages(sessionId).stream()
+                        .anyMatch(m -> m.content() != null
+                                && m.content().contains("Runtime restarted")),
+                "restart failure reason must be durable");
+        var all = delegations.listBySession(sessionId);
+        assertEquals(3, all.size());
+        assertTrue(all.stream().noneMatch(d -> Delegation.QUEUED.equals(d.state())
+                        || Delegation.RUNNING.equals(d.state())),
+                "no QUEUED/RUNNING delegation may survive recovery: " + all);
+        assertEquals(Delegation.COMPLETED,
+                delegations.get("done").orElseThrow().state());
+        assertEquals("completed result",
+                delegations.get("done").orElseThrow().result());
+        assertNotNull(delegations.get("active-queued").orElseThrow().error());
+        assertNotNull(delegations.get("active-running").orElseThrow().error());
     }
 }

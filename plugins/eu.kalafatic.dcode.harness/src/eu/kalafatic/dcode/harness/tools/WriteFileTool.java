@@ -29,6 +29,9 @@ public final class WriteFileTool implements Tool {
 
     @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
+        if (context.readOnly()) {
+            return ToolResult.failure("write_file is blocked for read-only agent roles");
+        }
         String relative = ToolArgs.string(arguments, "path", null);
         String content = ToolArgs.string(arguments, "content", null);
         if (relative == null || content == null) {

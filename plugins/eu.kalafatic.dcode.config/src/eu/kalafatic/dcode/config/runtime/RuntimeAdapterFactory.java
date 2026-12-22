@@ -21,7 +21,7 @@ public final class RuntimeAdapterFactory {
     public RuntimeAdapter create(RuntimeRegistration registration,
                                  Supplier<String> authTokenSupplier,
                                  Supplier<String> apiKeySupplier) {
-        return switch (registration.type()) {
+        RuntimeAdapter adapter = switch (registration.type()) {
             case ENR -> new EnrProvider(registration.id(), registration.name(),
                     registration.endpoint(), null, authTokenSupplier);
             case OLLAMA -> new OllamaProvider(registration.id(), registration.name(),
@@ -29,5 +29,10 @@ public final class RuntimeAdapterFactory {
             case OPENAI_COMPATIBLE -> new OpenAiCompatibleProvider(registration.id(),
                     registration.name(), registration.endpoint(), apiKeySupplier, null);
         };
+        if (registration.configuration() != null
+                && !registration.configuration().isEmpty()) {
+            adapter.updateConfiguration(registration.configuration());
+        }
+        return adapter;
     }
 }

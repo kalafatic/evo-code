@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Phase-3 EVO-Code Agent Orchestration Dashboard</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:24px;background:#0f172a;color:#e2e8f0}
+h1,h2{color:#f8fafc} .card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:16px;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:13px} th,td{border:1px solid #334155;padding:6px 8px;text-align:left}
+th{background:#334155} tr.pass td:first-child{border-left:5px solid #22c55e} tr.fail td:first-child{border-left:5px solid #ef4444} tr.partial td:first-child{border-left:5px solid #f59e0b}
+code,pre{background:#0b1220;border-radius:6px;padding:2px 5px} pre{padding:12px;overflow:auto;font-size:12px}
+.kpi{display:flex;gap:12px;flex-wrap:wrap} .kpi div{background:#0b1220;border:1px solid #334155;border-radius:8px;padding:10px 14px;min-width:170px}
+.small{color:#94a3b8;font-size:12px}
+</style></head><body>
+<h1>Phase-3 EVO-Code Agent Orchestration Remediation Dashboard</h1>
+<p class="small">Baseline preserved: /tmp/evo-llm-benchmark/harness-comparison-20261221 &middot; Phase-3 raw: /tmp/evo-llm-benchmark/phase3/benchmark/raw &middot; Generated from actual raw evidence; NOT_TESTED is never scored as PASS.</p>
+<div class="card"><h2>Key results</h2><div class="kpi">
+<div><b>Deadlock reproduction</b><br>Fixed: direct delegate completed in 4.6882s</div>
+<div><b>Durable delegation</b><br>COMPLETED</div>
+<div><b>Continuation COMPLETED</b><br>accepted True in 0.039s</div>
+<div><b>Read-only isolation</b><br>write blocked + OS shell Permission denied</div>
+<div><b>Reasoning diagnostics</b><br>[&#x27;disabled&#x27;]</div>
+<div><b>Java 25 build</b><br>BUILD SUCCESS (see report)</div>
+</div></div>
+<div class="card"><h2>Before / After / OpenCode benchmark matrix</h2>
+<table><thead><tr><th>Matrix</th><th>Model</th><th>Task</th><th>Status</th><th>Eval PASS</th><th>Session state</th><th>Duration s</th><th>Tools</th><th>Delegation roles</th><th>Raw file</th></tr></thead>
+<tbody><tr class='partial'><td>EVO-before</td><td>Qwen3-14B</td><td>C</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='fail'><td>EVO-after</td><td>Qwen3-14B</td><td>C</td><td>TIMEOUT</td><td>NO</td><td>RUNNING</td><td>240.144</td><td>10</td><td>-</td><td>hf.co_Qwen_Qwen3-14B-GGUF_Q4_K_M__C.json</td></tr><tr class='fail'><td>OpenCode-before</td><td>Qwen3-14B</td><td>C</td><td>TIMEOUT</td><td>NO</td><td>-</td><td>241.033</td><td>8</td><td>-</td><td>hf.co_Qwen_Qwen3-14B-GGUF_Q4_K_M__C.json</td></tr><tr class='fail'><td>EVO-before</td><td>Qwen3-14B</td><td>F</td><td>TIMEOUT</td><td>NO</td><td>RUNNING</td><td>300.322</td><td>13</td><td>-</td><td>hf.co_Qwen_Qwen3-14B-GGUF_Q4_K_M__F.json</td></tr><tr class='fail'><td>EVO-after</td><td>Qwen3-14B</td><td>F</td><td>TIMEOUT</td><td>YES</td><td>RUNNING</td><td>241.03</td><td>8</td><td>-</td><td>hf.co_Qwen_Qwen3-14B-GGUF_Q4_K_M__F.json</td></tr><tr class='pass'><td>OpenCode-before</td><td>Qwen3-14B</td><td>F</td><td>PASS</td><td>YES</td><td>-</td><td>211.877</td><td>5</td><td>-</td><td>hf.co_Qwen_Qwen3-14B-GGUF_Q4_K_M__F.json</td></tr><tr class='partial'><td>EVO-before</td><td>Qwen3-14B</td><td>G</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='fail'><td>EVO-after</td><td>Qwen3-14B</td><td>G</td><td>TIMEOUT</td><td>NO</td><td>RUNNING</td><td>420.929</td><td>18</td><td>BUILD</td><td>hf.co_Qwen_Qwen3-14B-GGUF_Q4_K_M__G.json</td></tr><tr class='partial'><td>OpenCode-before</td><td>Qwen3-14B</td><td>G</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>EVO-before</td><td>Qwen3-Coder-30B-32K</td><td>C</td><td>PARTIAL</td><td>NO</td><td>-</td><td>133.132</td><td>2</td><td>-</td><td>qwen3-coder-30b-32k_latest__suite.json</td></tr><tr class='partial'><td>EVO-after</td><td>Qwen3-Coder-30B-32K</td><td>C</td><td>PARTIAL</td><td>NO</td><td>WAITING_FOR_APPROVAL</td><td>193.562</td><td>30</td><td>-</td><td>qwen3-coder-30b-32k_latest__C.json</td></tr><tr class='partial'><td>OpenCode-before</td><td>Qwen3-Coder-30B-32K</td><td>C</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>EVO-before</td><td>Qwen3-Coder-30B-32K</td><td>F</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>EVO-after</td><td>Qwen3-Coder-30B-32K</td><td>F</td><td>PARTIAL</td><td>NO</td><td>FAILED</td><td>161.355</td><td>40</td><td>-</td><td>qwen3-coder-30b-32k_latest__F.json</td></tr><tr class='partial'><td>OpenCode-before</td><td>Qwen3-Coder-30B-32K</td><td>F</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>EVO-before</td><td>Qwen3-Coder-30B-32K</td><td>G</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='fail'><td>EVO-after</td><td>Qwen3-Coder-30B-32K</td><td>G</td><td>TIMEOUT</td><td>NO</td><td>RUNNING</td><td>420.939</td><td>45</td><td>BUILD</td><td>qwen3-coder-30b-32k_latest__G.json</td></tr><tr class='partial'><td>OpenCode-before</td><td>Qwen3-Coder-30B-32K</td><td>G</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='fail'><td>EVO-before</td><td>MiMo-Bench-16K</td><td>C</td><td>FAIL</td><td>NO</td><td>-</td><td>111.76</td><td>-</td><td>-</td><td>mimo-bench-16k_latest__suite.json</td></tr><tr class='partial'><td>EVO-after</td><td>MiMo-Bench-16K</td><td>C</td><td>PARTIAL</td><td>NO</td><td>FAILED</td><td>123.939</td><td>42</td><td>-</td><td>mimo-bench-16k_latest__C.json</td></tr><tr class='partial'><td>OpenCode-before</td><td>MiMo-Bench-16K</td><td>C</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>EVO-before</td><td>MiMo-Bench-16K</td><td>F</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>EVO-after</td><td>MiMo-Bench-16K</td><td>F</td><td>PARTIAL</td><td>NO</td><td>FAILED</td><td>25.223</td><td>30</td><td>-</td><td>mimo-bench-16k_latest__F.json</td></tr><tr class='fail'><td>OpenCode-before</td><td>MiMo-Bench-16K</td><td>F</td><td>TIMEOUT</td><td>NO</td><td>-</td><td>181.009</td><td>38</td><td>-</td><td>mimo-bench-16k_latest__F.json</td></tr><tr class='partial'><td>EVO-before</td><td>MiMo-Bench-16K</td><td>G</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>EVO-after</td><td>MiMo-Bench-16K</td><td>G</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr><tr class='partial'><td>OpenCode-before</td><td>MiMo-Bench-16K</td><td>G</td><td>NOT_TESTED</td><td>NO</td><td>-</td><td>-</td><td>-</td><td>-</td><td></td></tr></tbody></table>
+<p class="small">Status PASS requires independent evaluation success and no timeout. Task G raw files include delegation roles/states in the JSON evidence.</p></div>
+<div class="card"><h2>Direct after-fix product probes</h2>
+<table><thead><tr><th>Probe</th><th>Expected condition</th><th>Observed evidence</th></tr></thead><tbody>
+<tr><td>Direct delegate_task</td><td>True</td><td>4.6882s; child=PHASE3_CHILD_OK; delegation=COMPLETED</td></tr><tr><td>Continuation of COMPLETED session</td><td>True</td><td>turn2=COMPLETED; explicit message=True</td></tr><tr><td>Reviewer write_file blocked</td><td>True</td><td>Tool &#x27;write_file&#x27; mutates state and is blocked for read-only agent roles (TESTER/REVIEWER/ARCHITECT)</td></tr><tr><td>Reviewer shell write denied (OS)</td><td>True</td><td>/bin/bash: line 1: shell_forbidden.txt: Permission denied
+PHASE3_AFTER_TOKEN_445566
+</td></tr><tr><td>Reasoning disabled in diagnostics</td><td>True</td><td>[&#x27;disabled&#x27;]</td></tr>
+</tbody></table></div>
+<div class="card"><h2>Evidence index</h2><ul>
+<li><code>/tmp/evo-llm-benchmark/phase3/repro/jstack_mimo_12s_1700381.txt</code> (pre-fix deadlock thread dump)</li>
+<li><code>/tmp/evo-llm-benchmark/phase3/repro/repro_result.json</code>, <code>/tmp/evo-llm-benchmark/phase3/repro/repro2_result.json</code></li>
+<li><code>/tmp/evo-llm-benchmark/phase3/after/after_fix_probes.json</code></li>
+<li><code>/tmp/evo-llm-benchmark/phase3/benchmark_results.json</code>, <code>/tmp/evo-llm-benchmark/phase3/benchmark_results.csv</code></li>
+<li><code>/tmp/evo-llm-benchmark/phase3/PHASE3_REMEDIATION_REPORT.md</code></li>
+<li>Baseline: <code>/tmp/evo-llm-benchmark/harness-comparison-20261221/benchmark_results.json</code></li>
+</ul></div>
+<div class="card"><h2>Loop/reasoning diagnostics excerpts</h2><pre>{
+  &quot;mimo_F_loop_termination&quot;: &quot;[FAILED] Tool loop detected: run_tests repeated 3 equivalent times without progress (run_tests:{\&quot;repository\&quot;:\&quot;repo\&quot;})&quot;,
+  &quot;qwen14b_F_token_usage&quot;: {
+    &quot;iterations&quot;: 8,
+    &quot;prompt_tokens_reported&quot;: 42594,
+    &quot;completion_tokens_reported&quot;: 3895,
+    &quot;reasoning_tokens_reported&quot;: 0,
+    &quot;estimated_prompt_tokens_total&quot;: 48427,
+    &quot;estimated_prompt_tokens_max&quot;: 11260,
+    &quot;context_window_tokens&quot;: 40960,
+    &quot;max_prompt_tokens&quot;: 34304,
+    &quot;max_output_tokens&quot;: 4096,
+    &quot;provider_prompt_tokens_max&quot;: 9952,
+    &quot;reasoning_settings&quot;: [
+      &quot;disabled&quot;
+    ],
+    &quot;loop_detection_reasons&quot;: [
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;
+    ]
+  },
+  &quot;mimo_F_token_usage&quot;: {
+    &quot;iterations&quot;: 30,
+    &quot;prompt_tokens_reported&quot;: 217396,
+    &quot;completion_tokens_reported&quot;: 863,
+    &quot;reasoning_tokens_reported&quot;: 0,
+    &quot;estimated_prompt_tokens_total&quot;: 220198,
+    &quot;estimated_prompt_tokens_max&quot;: 10252,
+    &quot;context_window_tokens&quot;: 16384,
+    &quot;max_prompt_tokens&quot;: 11264,
+    &quot;max_output_tokens&quot;: 4096,
+    &quot;provider_prompt_tokens_max&quot;: 10399,
+    &quot;reasoning_settings&quot;: [
+      &quot;disabled&quot;
+    ],
+    &quot;loop_detection_reasons&quot;: [
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;,
+      &quot;stop&quot;
+    ]
+  }
+}</pre></div>
+</body></html>

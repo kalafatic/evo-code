@@ -142,6 +142,17 @@ public final class ProcessSandbox {
      */
     public static Plan prepare(List<String> originalCommand, Path cwd, Path workspaceRoot,
                                Map<String, String> environment) throws IOException {
+        return prepare(originalCommand, cwd, workspaceRoot, environment, false);
+    }
+
+    /**
+     * Prepares the command/environment for one execution. When
+     * {@code readOnlyWorkspace} is true the workspace is granted read-only access only
+     * (OS-enforced, inheritable by descendants), used for read-only agent roles.
+     */
+    public static Plan prepare(List<String> originalCommand, Path cwd, Path workspaceRoot,
+                               Map<String, String> environment, boolean readOnlyWorkspace)
+            throws IOException {
         Mode mode = configuredMode();
         if (mode == Mode.DISABLED) {
             return new Plan(originalCommand, null, false, "disabled");
@@ -220,8 +231,13 @@ public final class ProcessSandbox {
                 command.add("--ro");
                 command.add(path);
             }
-            command.add("--rw");
-            command.add(realWorkspace.toString());
+            if (readOnlyWorkspace) {
+                command.add("--ro");
+                command.add(realWorkspace.toString());
+            } else {
+                command.add("--rw");
+                command.add(realWorkspace.toString());
+            }
             command.add("--rw");
             command.add(temp.toAbsolutePath().toString());
             command.add("--cwd");

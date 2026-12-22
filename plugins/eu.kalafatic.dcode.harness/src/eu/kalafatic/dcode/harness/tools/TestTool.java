@@ -62,6 +62,11 @@ public final class TestTool implements Tool {
     }
 
     @Override
+    public boolean supportsReadOnlyExecution() {
+        return true;
+    }
+
+    @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
         String repoName = ToolArgs.string(arguments, "repository", null);
         if (repoName == null) {
@@ -87,7 +92,8 @@ public final class TestTool implements Tool {
                             context.toolCallId(),
                             "run_tests: " + repoName,
                             context.cancellationRequested(),
-                            context.workspaceRoot()));
+                            context.workspaceRoot(),
+                            context.readOnly()));
             ExecutionService.AwaitResult result = execution.await();
             String out = execution.output();
             recordResult(context, repository, command, repoDir, result, out,
@@ -146,6 +152,11 @@ public final class TestTool implements Tool {
     }
 
     private static List<String> detectTestCommand(Path repoDir) {
+        // Explicit repository test script takes precedence: simple Java 25 projects can
+        // ship a deterministic run-tests.sh without a build-tool wrapper.
+        if (Files.isExecutable(repoDir.resolve("run-tests.sh"))) {
+            return List.of("./run-tests.sh");
+        }
         if (Files.isExecutable(repoDir.resolve("mvnw"))) {
             return List.of("./mvnw", "-B", "test");
         }

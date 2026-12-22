@@ -126,7 +126,12 @@ class ContextBudgetTest {
         InMemorySessionService sessionService = new InMemorySessionService(bus, workspaceService);
         DefaultProviderRegistry providers = new DefaultProviderRegistry();
         FakeLlmProvider provider = new FakeLlmProvider(
-                "{\"tool\":\"big_output\",\"arguments\":{}}", "{\"final\":\"done\"}");
+                "{\"tool\":\"big_output\",\"arguments\":{}}", "{\"final\":\"done\"}") {
+            @Override
+            public Map<String, String> getConfiguration() {
+                return Map.of("reasoning", "disabled");
+            }
+        };
         providers.register(provider);
         DefaultModelRouter router = new DefaultModelRouter();
         router.setDefaultModel("fake", "fake-model");
@@ -157,6 +162,7 @@ class ContextBudgetTest {
         String firstUsage = usageEvents.get(0);
         assertTrue(firstUsage.contains("\"contextWindowTokens\":4096"), firstUsage);
         assertTrue(firstUsage.contains("\"maxPromptTokens\":"), firstUsage);
+        assertTrue(firstUsage.contains("\"reasoningSetting\":\"disabled\""), firstUsage);
 
         // Every request must fit within the prompt budget and the huge tool output must
         // be truncated in the model-facing message (the persisted tool call keeps it).

@@ -147,7 +147,7 @@ class SubagentIntegrationTest {
         var results = runtime.run(List.of(
                 new MultiAgentRuntime.SubTask("a", "write A", AgentRole.ANALYZER, "sub-a",
                         "fake-model", List.of(), List.of()),
-                new MultiAgentRuntime.SubTask("b", "write B", AgentRole.TESTER, "sub-b",
+                new MultiAgentRuntime.SubTask("b", "write B", AgentRole.BUILD, "sub-b",
                         "fake-model", List.of(), List.of())),
                 context(session.getId(), s));
 
@@ -161,7 +161,7 @@ class SubagentIntegrationTest {
         assertTrue(report.producedFiles().containsKey("project/src/B.java"), report.toString());
         assertEquals(AgentRole.ANALYZER,
                 report.producedFiles().get("project/src/A.java").get(0).role());
-        assertEquals(AgentRole.TESTER,
+        assertEquals(AgentRole.BUILD,
                 report.producedFiles().get("project/src/B.java").get(0).role());
     }
 
@@ -187,7 +187,7 @@ class SubagentIntegrationTest {
         var results = runtime.run(List.of(
                 new MultiAgentRuntime.SubTask("a", "write Shared", AgentRole.ANALYZER,
                         "sub-a", "fake-model", List.of(), List.of()),
-                new MultiAgentRuntime.SubTask("b", "write Shared too", AgentRole.TESTER,
+                new MultiAgentRuntime.SubTask("b", "write Shared too", AgentRole.BUILD,
                         "sub-b", "fake-model", List.of(), List.of())),
                 context(session.getId(), s));
 
@@ -221,7 +221,7 @@ class SubagentIntegrationTest {
         var results = runtime.run(List.of(
                 new MultiAgentRuntime.SubTask("a", "write Shared", AgentRole.ANALYZER,
                         "sub-a", "fake-model", List.of(), List.of()),
-                new MultiAgentRuntime.SubTask("b", "write Shared too", AgentRole.TESTER,
+                new MultiAgentRuntime.SubTask("b", "write Shared too", AgentRole.BUILD,
                         "sub-b", "fake-model", List.of(), List.of())),
                 context(session.getId(), s));
 

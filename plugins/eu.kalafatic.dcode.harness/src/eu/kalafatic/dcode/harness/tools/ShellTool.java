@@ -50,6 +50,13 @@ public final class ShellTool implements Tool {
     }
 
     @Override
+    public boolean supportsReadOnlyExecution() {
+        // Process execution is allowed for read-only roles under OS read-only workspace
+        // isolation (Landlock): the process cannot modify workspace files.
+        return true;
+    }
+
+    @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
         String command = ToolArgs.string(arguments, "command", null);
         if (command == null || command.isBlank()) {
@@ -67,6 +74,11 @@ public final class ShellTool implements Tool {
         } catch (IllegalArgumentException e) {
             return ToolResult.failure(e.getMessage());
         }
+        if (!java.nio.file.Files.isDirectory(cwd)) {
+            return ToolResult.failure("Working directory does not exist in the workspace: "
+                    + (cwdArg.isBlank() ? "." : cwdArg)
+                    + " (paths are workspace-relative; list files to locate a directory)");
+        }
 
         context.log("shell: " + command);
         try {
@@ -79,7 +91,8 @@ public final class ShellTool implements Tool {
                             context.toolCallId(),
                             "shell: " + command,
                             context.cancellationRequested(),
-                            context.workspaceRoot()));
+                            context.workspaceRoot(),
+                            context.readOnly()));
             ExecutionService.AwaitResult result = execution.await();
             String out = execution.output();
             if (out.length() > MAX_OUTPUT_CHARS) {

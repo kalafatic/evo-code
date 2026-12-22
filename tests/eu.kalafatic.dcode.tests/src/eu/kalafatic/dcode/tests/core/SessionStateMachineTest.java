@@ -40,13 +40,18 @@ class SessionStateMachineTest {
     }
 
     @Test
-    void terminalStatesOnlyArchive() {
+    void terminalStatesCanBeExplicitlyContinuedOrArchived() {
+        // Explicit continuation semantics: COMPLETED/FAILED/CANCELLED may re-enter
+        // RUNNING (explicit continuation/retry in the same session) or be archived;
+        // ARCHIVED is final.
         for (SessionState terminal : new SessionState[]{
                 SessionState.COMPLETED, SessionState.FAILED, SessionState.CANCELLED}) {
             assertTrue(terminal.isTerminal());
+            assertTrue(terminal.isContinuable());
             assertTrue(SessionState.isValidTransition(terminal, SessionState.ARCHIVED));
-            assertFalse(SessionState.isValidTransition(terminal, SessionState.RUNNING));
+            assertTrue(SessionState.isValidTransition(terminal, SessionState.RUNNING));
             assertFalse(SessionState.isValidTransition(terminal, SessionState.COMPLETED));
+            assertFalse(SessionState.isValidTransition(terminal, SessionState.SUSPENDED));
         }
         assertFalse(SessionState.isValidTransition(SessionState.ARCHIVED, SessionState.RUNNING));
         assertFalse(SessionState.isValidTransition(SessionState.ARCHIVED, SessionState.CREATED));

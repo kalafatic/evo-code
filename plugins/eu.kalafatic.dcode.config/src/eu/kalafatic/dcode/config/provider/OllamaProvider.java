@@ -35,6 +35,8 @@ public final class OllamaProvider implements RuntimeAdapter {
     private final String baseUrl;
     private final Duration timeout;
     private final HttpLlmSupport http;
+    private final java.util.Map<String, String> configuration =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public OllamaProvider(String providerId, String displayName, String baseUrl,
                           Duration timeout) {
@@ -268,9 +270,42 @@ public final class OllamaProvider implements RuntimeAdapter {
         int promptTokens = response.path("prompt_eval_count").asInt(0);
         int completionTokens = response.path("eval_count").asInt(0);
         int reasoning = reasoningChunks(message);
-        boolean incomplete = (finish == null || finish.isBlank()) && content.isBlank();
+        List<ToolCallSpec> toolCalls = parseToolCalls(message.path("tool_calls"));
+        boolean incomplete = (finish == null || finish.isBlank()) && content.isBlank()
+                && toolCalls.isEmpty();
         return new ChatResponse(content, finish, promptTokens, completionTokens,
-                reasoning, incomplete);
+                reasoning, incomplete, toolCalls);
+    }
+
+    /** Normalizes Ollama native {@code tool_calls} into provider-independent calls. */
+    private static List<ToolCallSpec> parseToolCalls(JsonNode toolCalls) {
+        List<ToolCallSpec> result = new ArrayList<>();
+        if (!toolCalls.isArray()) {
+            return result;
+        }
+        int index = 0;
+        for (JsonNode call : toolCalls) {
+            JsonNode function = call.path("function");
+            String name = function.path("name").asText(call.path("name").asText(""));
+            if (name.isBlank()) {
+                index++;
+                continue;
+            }
+            JsonNode arguments = function.path("arguments");
+            if (arguments.isMissingNode() || arguments.isNull()) {
+                arguments = call.path("arguments");
+            }
+            String argsJson = arguments.isTextual() ? arguments.asText("{}")
+                    : arguments.isMissingNode() || arguments.isNull() ? "{}"
+                    : arguments.toString();
+            String id = call.path("id").asText(null);
+            if (id == null || id.isBlank()) {
+                id = "ollama-call-" + index;
+            }
+            result.add(new ToolCallSpec(id, name, argsJson));
+            index++;
+        }
+        return result;
     }
 
     /** Presence of a thinking/reasoning block (its text is never retained or logged). */
@@ -296,12 +331,17 @@ public final class OllamaProvider implements RuntimeAdapter {
             options.put("num_predict", request.maxTokens());
         }
         StringBuilder content = new StringBuilder();
+        java.util.Map<Integer, String> toolNames = new java.util.LinkedHashMap<>();
+        java.util.Map<Integer, String> toolIds = new java.util.LinkedHashMap<>();
+        java.util.Map<Integer, StringBuilder> toolArguments =
+                new java.util.LinkedHashMap<>();
         return http.streamLines(baseUrl + "/api/chat", http.write(body), timeout,
                 new HttpLlmSupport.LineHandler() {
                     private String finishReason;
                     private int promptTokens;
                     private int completionTokens;
                     private int reasoningTokens;
+                    private int nextToolIndex;
 
                     @Override
                     public void onLine(String line) {
@@ -320,6 +360,38 @@ public final class OllamaProvider implements RuntimeAdapter {
                             if (reasoningChunks(message) > 0) {
                                 reasoningTokens++;
                             }
+                            JsonNode calls = message.path("tool_calls");
+                            if (calls.isArray()) {
+                                int position = 0;
+                                for (JsonNode call : calls) {
+                                    int index = call.path("index").isNumber()
+                                            ? call.path("index").asInt(position)
+                                            : nextToolIndex++;
+                                    JsonNode function = call.path("function");
+                                    String name = function.path("name").asText(
+                                            call.path("name").asText(""));
+                                    if (!name.isBlank()) {
+                                        toolNames.put(index, name);
+                                    }
+                                    String id = call.path("id").asText(null);
+                                    if (id != null && !id.isBlank()) {
+                                        toolIds.put(index, id);
+                                    }
+                                    JsonNode arguments = function.path("arguments");
+                                    if (arguments.isMissingNode() || arguments.isNull()) {
+                                        arguments = call.path("arguments");
+                                    }
+                                    StringBuilder args = toolArguments.computeIfAbsent(
+                                            index, k -> new StringBuilder());
+                                    if (arguments.isTextual()) {
+                                        args.append(arguments.asText(""));
+                                    } else if (arguments.isObject()) {
+                                        args.setLength(0);
+                                        args.append(arguments.toString());
+                                    }
+                                    position++;
+                                }
+                            }
                             if (node.path("done").asBoolean(false)) {
                                 finishReason = node.path("done_reason").asText(null);
                                 promptTokens = node.path("prompt_eval_count").asInt(0);
@@ -332,7 +404,17 @@ public final class OllamaProvider implements RuntimeAdapter {
 
                     @Override
                     public void onFinished() {
-                        if (content.length() == 0 && finishReason == null) {
+                        List<ToolCallSpec> toolCalls = new ArrayList<>();
+                        for (var entry : toolNames.entrySet()) {
+                            String args = toolArguments.getOrDefault(entry.getKey(),
+                                    new StringBuilder()).toString();
+                            toolCalls.add(new ToolCallSpec(
+                                    toolIds.getOrDefault(entry.getKey(),
+                                            "ollama-call-" + entry.getKey()),
+                                    entry.getValue(), args.isBlank() ? "{}" : args));
+                        }
+                        if (content.length() == 0 && finishReason == null
+                                && toolCalls.isEmpty()) {
                             // An empty 200 stream hides the real cause (some runtime shims,
                             // e.g. ENR's Ollama-compatible surface, return HTTP 200 with no
                             // body when a model fails to load). Probe the blocking endpoint
@@ -350,11 +432,11 @@ public final class OllamaProvider implements RuntimeAdapter {
                                     ProviderException.Category.RESPONSE_EMPTY));
                             return;
                         }
-                        boolean incomplete = finishReason == null;
+                        boolean incomplete = finishReason == null && toolCalls.isEmpty();
                         listener.onComplete(new StreamResult(new ChatResponse(
                                 content.toString(), finishReason != null ? finishReason
                                 : "stop", promptTokens, completionTokens, reasoningTokens,
-                                incomplete), false, null));
+                                incomplete, toolCalls), false, null));
                     }
 
                     @Override
@@ -426,11 +508,71 @@ public final class OllamaProvider implements RuntimeAdapter {
             ObjectNode entry = messages.addObject();
             entry.put("role", message.role().name().toLowerCase());
             entry.put("content", message.content());
+            if (message.toolCallId() != null) {
+                entry.put("tool_call_id", message.toolCallId());
+            }
+            if (message.hasToolCalls()) {
+                ArrayNode calls = entry.putArray("tool_calls");
+                for (ToolCallSpec call : message.toolCalls()) {
+                    ObjectNode toolCall = calls.addObject();
+                    if (call.id() != null) {
+                        toolCall.put("id", call.id());
+                    }
+                    toolCall.put("type", "function");
+                    ObjectNode function = toolCall.putObject("function");
+                    function.put("name", call.name());
+                    try {
+                        function.set("arguments", new com.fasterxml.jackson.databind
+                                .ObjectMapper().readTree(call.argumentsJson()));
+                    } catch (Exception e) {
+                        function.putObject("arguments");
+                    }
+                }
+            }
             if (message.hasImages()) {
                 ArrayNode images = entry.putArray("images");
                 message.images().forEach(images::add);
             }
         }
+        if (request.hasTools()) {
+            ArrayNode tools = body.putArray("tools");
+            for (ToolSchema schema : request.tools()) {
+                ObjectNode tool = tools.addObject();
+                tool.put("type", "function");
+                ObjectNode function = tool.putObject("function");
+                function.put("name", schema.name());
+                function.put("description", schema.description());
+                try {
+                    function.set("parameters", new com.fasterxml.jackson.databind
+                            .ObjectMapper().readTree(schema.parametersJson()));
+                } catch (Exception e) {
+                    function.putObject("parameters").put("type", "object");
+                }
+            }
+        }
+        ReasoningConfig.applyOllama(body, configuration);
         return body;
+    }
+
+    @Override
+    public void updateConfiguration(java.util.Map<String, String> config) {
+        configuration.clear();
+        if (config != null) {
+            config.forEach((key, value) -> {
+                if (key != null && value != null && !isSecretKey(key)) {
+                    configuration.put(key, value);
+                }
+            });
+        }
+    }
+
+    @Override
+    public java.util.Map<String, String> getConfiguration() {
+        return java.util.Map.copyOf(configuration);
+    }
+
+    private static boolean isSecretKey(String key) {
+        String lower = key.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("key") || lower.contains("token") || lower.contains("secret");
     }
 }

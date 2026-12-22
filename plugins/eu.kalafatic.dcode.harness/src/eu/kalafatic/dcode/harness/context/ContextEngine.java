@@ -246,6 +246,11 @@ public final class ContextEngine {
                 + "report real results in your final message.\n");
         prompt.append("- Do not commit or push unless explicitly instructed.\n");
         prompt.append("- Do not invent facts about files you did not read.\n");
+        prompt.append("- When a build/test tool result reports successful completion "
+                + "(for example \"BUILD OK\" and \"TEST EXIT CODE: 0\" or \"OK (N tests)\") "
+                + "and no requested work remains, immediately return a final summary and do "
+                + "not repeat the same verification command, write the same file again, or "
+                + "run echo/status commands.\n");
         return prompt.toString();
     }
 

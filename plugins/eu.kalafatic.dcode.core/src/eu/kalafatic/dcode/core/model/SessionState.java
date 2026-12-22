@@ -21,16 +21,16 @@ public enum SessionState {
     /** Execution finished; a human decision (approve/reject/commit) is pending. */
     WAITING_FOR_APPROVAL,
 
-    /** Terminal: completed successfully. */
+    /** Completed successfully. May be explicitly continued or retried in the same session. */
     COMPLETED,
 
-    /** Terminal: failed; diagnostics are recorded in the session events. */
+    /** Failed; diagnostics are recorded in the session events. May be explicitly retried. */
     FAILED,
 
-    /** Terminal: cancelled by user or policy. */
+    /** Cancelled by user or policy. May be explicitly retried in the same session. */
     CANCELLED,
 
-    /** Terminal: archived for retention. */
+    /** Terminal: archived for retention. Cannot be continued. */
     ARCHIVED;
 
     /**
@@ -51,13 +51,23 @@ public enum SessionState {
             case WAITING_FOR_APPROVAL -> to == SessionState.COMPLETED || to == SessionState.RUNNING
                     || to == SessionState.FAILED || to == SessionState.CANCELLED
                     || to == SessionState.ARCHIVED;
-            case COMPLETED, FAILED, CANCELLED -> to == SessionState.ARCHIVED;
+            // Explicit continuation/retry semantics: COMPLETED/FAILED/CANCELLED sessions
+            // may be re-entered (RUNNING) by an explicit continuation operation, or
+            // archived. ARCHIVED remains terminal.
+            case COMPLETED, FAILED, CANCELLED -> to == SessionState.ARCHIVED
+                    || to == SessionState.RUNNING;
             case ARCHIVED -> false;
         };
     }
 
     public boolean isTerminal() {
         return this == COMPLETED || this == FAILED || this == CANCELLED || this == ARCHIVED;
+    }
+
+    /** True when an explicit continuation/retry may re-enter RUNNING. */
+    public boolean isContinuable() {
+        return this == CREATED || this == SUSPENDED || this == WAITING_FOR_APPROVAL
+                || this == COMPLETED || this == FAILED || this == CANCELLED;
     }
 
     public boolean isActive() {

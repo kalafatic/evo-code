@@ -57,6 +57,7 @@ public final class DCodePerspectiveFactory implements IPerspectiveFactory {
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.workspace");
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.console");
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.connection");
+        layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.configuration");
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.inference");
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.aiworkspace");
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.runtimeselector");

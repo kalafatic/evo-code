@@ -17,6 +17,7 @@ import eu.kalafatic.dcode.config.runtime.RuntimeRegistration;
 import eu.kalafatic.dcode.config.runtime.RuntimeRegistry;
 import eu.kalafatic.dcode.config.runtime.RuntimeType;
 import eu.kalafatic.dcode.config.runtime.StreamResult;
+import eu.kalafatic.dcode.config.system.EvoCodeConfigurationService;
 import eu.kalafatic.dcode.core.config.ConfigurationService;
 import eu.kalafatic.dcode.core.event.DCodeEvent;
 import eu.kalafatic.dcode.core.event.EventBus;
@@ -80,6 +81,7 @@ public final class DCodeApi {
     private final java.util.function.Supplier<eu.kalafatic.dcode.harness.registry.HarnessRegistry> harnessSupplier;
     private final java.util.function.Supplier<eu.kalafatic.dcode.config.agent.AgentRegistry> agentSupplier;
     private final java.util.function.Supplier<eu.kalafatic.dcode.config.profile.ProfileRegistry> profileSupplier;
+    private java.util.function.Supplier<EvoCodeConfigurationService> systemConfigSupplier = () -> null;
     private java.util.function.Supplier<eu.kalafatic.dcode.core.service.ChangeSetService> changeSetSupplier =
             () -> null;
     private java.util.function.Supplier<eu.kalafatic.dcode.core.service.VerificationService> verificationSupplier =
@@ -107,6 +109,17 @@ public final class DCodeApi {
     private volatile int httpPortActual;
     private volatile String httpPortBindAddress = "";
     private volatile Runnable shutdownAction;
+    /**
+     * Tracks in-flight mutating tool calls per session so the session state transition
+     * lock is held only around state mutation, never across tool/model/child execution.
+     */
+    private final java.util.concurrent.ConcurrentHashMap<String, SessionToolActivity>
+            toolActivities = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final class SessionToolActivity {
+        int active;
+        boolean returnsToSuspended;
+    }
 
     public DCodeApi(Supplier<SessionService> sessionSupplier,
                     Supplier<WorkspaceService> workspaceSupplier,
@@ -236,6 +249,11 @@ public final class DCodeApi {
             }
         }
         return null;
+    }
+
+    /** Injects the independent EVO-Code system configuration service. */
+    public void setSystemConfigSupplier(Supplier<EvoCodeConfigurationService> supplier) {
+        this.systemConfigSupplier = supplier == null ? () -> null : supplier;
     }
 
     /** Authorization: bearer token required only when a server token is configured. */
@@ -412,6 +430,9 @@ public final class DCodeApi {
             if (parts.length >= 2 && parts[1].equals("agents")) {
                 return payload(handleAgents(method, parts, session));
             }
+            if (parts.length >= 2 && parts[1].equals("config")) {
+                return handleSystemConfiguration(method, parts, session);
+            }
             if (parts.length >= 2 && parts[1].equals("models")) {
                 return payload(handleModels(method, parts, session));
             }
@@ -437,6 +458,118 @@ public final class DCodeApi {
             return errorPayload(500, "INTERNAL_ERROR", e.getClass().getSimpleName() + ": "
                     + e.getMessage(), false);
         }
+    }
+
+
+    // ---- independent EVO-Code system configuration ----
+
+    private ApiPayload handleSystemConfiguration(String method, String[] parts,
+                                                 NanoHTTPD.IHTTPSession session) throws IOException {
+        EvoCodeConfigurationService service = systemConfigSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("EVO-Code configuration service is unavailable");
+        }
+        String sub = parts.length > 2 ? parts[2] : "";
+        try {
+            return dispatchSystemConfiguration(service, method, sub, session);
+        } catch (IllegalStateException e) {
+            return errorPayload(409, "CONFLICT", e.getMessage(), false);
+        }
+    }
+
+    private ApiPayload dispatchSystemConfiguration(EvoCodeConfigurationService service,
+                                                     String method, String sub,
+                                                     NanoHTTPD.IHTTPSession session) throws IOException {
+        switch (sub) {
+            case "" -> {
+                if ("GET".equals(method)) {
+                    return payload(service.snapshotJson());
+                }
+                if ("PUT".equals(method) || "POST".equals(method)) {
+                    JsonNode body = parseBody(session);
+                    JsonNode proposed = body.has("configuration") ? body.get("configuration") : body;
+                    long expected = expectedConfigRevision(body);
+                    String json = service.saveJson(proposed.toString(), expected);
+                    JsonNode res = mapper.readTree(json);
+                    return new ApiPayload(res.path("saved").asBoolean(false) ? 200 : 422, json);
+                }
+                throw new IllegalArgumentException("Only GET/PUT/POST supported for /api/v1/config");
+            }
+            case "validate" -> {
+                requireMethod(method, "POST");
+                JsonNode body = parseBody(session);
+                JsonNode proposed = body.has("configuration") ? body.get("configuration") : body;
+                String proposedJson = proposed.isObject() && proposed.size() == 0
+                        ? service.configurationJson() : proposed.toString();
+                return payload(service.validateJson(proposedJson));
+            }
+            case "save" -> {
+                requireMethod(method, "POST", "PUT");
+                JsonNode body = parseBody(session);
+                JsonNode proposed = body.has("configuration") ? body.get("configuration") : body;
+                String json = service.saveJson(proposed.toString(), expectedConfigRevision(body));
+                JsonNode res = mapper.readTree(json);
+                return new ApiPayload(res.path("saved").asBoolean(false) ? 200 : 422, json);
+            }
+            case "reset" -> {
+                requireMethod(method, "POST", "PUT");
+                JsonNode body = parseBody(session);
+                return payload(service.resetJson(expectedConfigRevision(body)));
+            }
+            case "export" -> {
+                requireMethod(method, "GET");
+                return payload(service.exportJson());
+            }
+            case "import" -> {
+                requireMethod(method, "POST");
+                JsonNode body = parseBody(session);
+                JsonNode imported = body.has("configuration") ? body.get("configuration") : body;
+                String json = service.importJson(imported.toString(), expectedConfigRevision(body));
+                JsonNode res = mapper.readTree(json);
+                return new ApiPayload(res.path("saved").asBoolean(false) ? 200 : 422, json);
+            }
+            case "backups" -> {
+                requireMethod(method, "GET");
+                return payload(service.backupsJson());
+            }
+            case "rollback" -> {
+                requireMethod(method, "POST");
+                JsonNode body = parseBody(session);
+                String id = body.path("backupId").asText(body.path("id").asText(""));
+                return payload(service.rollbackJson(id));
+            }
+            case "diagnostics" -> {
+                requireMethod(method, "GET");
+                return payload(service.diagnosticsJson());
+            }
+            case "effective" -> {
+                requireMethod(method, "GET");
+                return payload(service.effectiveJson());
+            }
+            case "negotiate" -> {
+                requireMethod(method, "POST", "GET");
+                JsonNode body = parseBody(session);
+                return payload(service.negotiateJson(body.toString()));
+            }
+            default -> throw new NotFoundException("Unknown configuration route: /config/" + sub);
+        }
+    }
+
+    private static long expectedConfigRevision(JsonNode body) {
+        if (body != null && body.has("expectedRevision")) return body.get("expectedRevision").asLong(-1);
+        if (body != null && body.get("configuration") != null
+                && body.get("configuration").has("revision")) {
+            return body.get("configuration").get("revision").asLong(-1);
+        }
+        if (body != null && body.has("revision")) return body.get("revision").asLong(-1);
+        return -1;
+    }
+
+    private static void requireMethod(String actual, String... allowed) {
+        for (String candidate : allowed) {
+            if (candidate.equals(actual)) return;
+        }
+        throw new IllegalArgumentException("Method " + actual + " not allowed");
     }
 
     // ---- filesystem browsing (server-side folder picker) ----
@@ -1728,32 +1861,48 @@ public final class DCodeApi {
             throw new IllegalArgumentException("Field 'sessionId' is required");
         }
         SessionService sessions = sessionSupplier.get();
-        // Serialize tool execution with all other mutations of this session. A mutating
-        // tool transitions the session to RUNNING and back to SUSPENDED; without this
-        // lock two concurrent HTTP calls race on the same transition (HTTP 409).
-        return sessions.withSessionLock(sessionId, () -> {
-        var dcodeSession = requireSession(sessions, sessionId);
+        boolean mutating = !tool.definition().readOnly();
+        final eu.kalafatic.dcode.core.model.Session[] sessionHolder =
+                new eu.kalafatic.dcode.core.model.Session[1];
+        if (mutating) {
+            // The session lock is held ONLY for the state transition. Tool execution
+            // (including delegation and child agents appending messages to this session)
+            // must run outside it; otherwise a child blocks on the parent's monitor.
+            sessionHolder[0] = sessions.withSessionLock(sessionId, () -> {
+                var current = requireSession(sessions, sessionId);
+                SessionToolActivity activity = toolActivities.computeIfAbsent(sessionId,
+                        key -> new SessionToolActivity());
+                if (activity.active == 0) {
+                    var state = current.getState();
+                    switch (state) {
+                        case CREATED, SUSPENDED, WAITING_FOR_APPROVAL -> {
+                            current = sessions.transition(sessionId,
+                                    eu.kalafatic.dcode.core.model.SessionState.RUNNING);
+                            activity.returnsToSuspended = true;
+                        }
+                        case RUNNING -> activity.returnsToSuspended = false;
+                        default -> throw new IllegalStateException(
+                                "Session " + sessionId + " is " + state
+                                        + "; mutating tools require a resumable session");
+                    }
+                }
+                activity.active++;
+                return current;
+            });
+        } else {
+            sessionHolder[0] = requireSession(sessions, sessionId);
+        }
+        var dcodeSession = sessionHolder[0];
         var workspace = workspaceSupplier.get().getWorkspace(dcodeSession.getWorkspaceId())
                 .orElseThrow(() -> new NotFoundException("Workspace of session not found"));
         if (workspace.rootPath() == null || workspace.rootPath().isBlank()) {
+            if (mutating) {
+                releaseToolActivity(sessions, sessionId);
+            }
             throw new IllegalStateException("Workspace has no root path");
         }
         var repositories = repositoryOperationsSupplier.get();
         var gitAccounts = gitAccountsSupplier.get();
-
-        boolean mutating = !tool.definition().readOnly();
-        var state = dcodeSession.getState();
-        if (mutating) {
-            switch (state) {
-                case CREATED, SUSPENDED, WAITING_FOR_APPROVAL ->
-                        dcodeSession = sessions.transition(sessionId,
-                                eu.kalafatic.dcode.core.model.SessionState.RUNNING);
-                case RUNNING -> { /* already active */ }
-                default -> throw new IllegalStateException(
-                        "Session " + sessionId + " is " + state
-                                + "; mutating tools require a resumable session");
-            }
-        }
 
         java.util.Map<String, Object> arguments = new java.util.LinkedHashMap<>();
         body.fields().forEachRemaining(entry -> {
@@ -1762,16 +1911,26 @@ public final class DCodeApi {
             }
         });
 
+        boolean readOnlyRole = dcodeSession.getAgentRole() == AgentRole.TESTER
+                || dcodeSession.getAgentRole() == AgentRole.REVIEWER
+                || dcodeSession.getAgentRole() == AgentRole.ARCHITECT;
+        boolean delegationAllowedRole = dcodeSession.getAgentRole() != AgentRole.TESTER
+                && dcodeSession.getAgentRole() != AgentRole.REVIEWER;
         var toolContext = new eu.kalafatic.dcode.harness.tool.ToolContext(
                 dcodeSession, workspace, java.nio.file.Path.of(workspace.rootPath()),
                 repositories, gitAccounts, () -> false,
                 message -> sessions.appendMessage(sessionId,
-                        eu.kalafatic.dcode.core.model.MessageRole.SYSTEM, message));
-        var call = toolEngine.execute(toolContext, toolName, arguments);
-
-        if (mutating) {
-            sessions.transition(sessionId,
-                    eu.kalafatic.dcode.core.model.SessionState.SUSPENDED);
+                        eu.kalafatic.dcode.core.model.MessageRole.SYSTEM, message),
+                null, dcodeSession.getAgentRole() == null ? null
+                        : dcodeSession.getAgentRole().name(), readOnlyRole, 0,
+                delegationAllowedRole);
+        eu.kalafatic.dcode.core.model.ToolCall call;
+        try {
+            call = toolEngine.execute(toolContext, toolName, arguments);
+        } finally {
+            if (mutating) {
+                releaseToolActivity(sessions, sessionId);
+            }
         }
 
         ObjectNode node = mapper.createObjectNode();
@@ -1810,6 +1969,32 @@ public final class DCodeApi {
         }
         node.set("result", result);
         return ok(node);
+    }
+
+    /**
+     * Releases one in-flight mutating tool activity for a session. Only when the last
+     * concurrent tool of the batch finishes does a RUNNING state created by the API
+     * return to SUSPENDED (and the state transition runs under the session lock).
+     */
+    private void releaseToolActivity(SessionService sessions, String sessionId) {
+        sessions.withSessionLock(sessionId, () -> {
+            SessionToolActivity activity = toolActivities.get(sessionId);
+            if (activity == null) {
+                return null;
+            }
+            activity.active--;
+            if (activity.active > 0) {
+                return null;
+            }
+            toolActivities.remove(sessionId, activity);
+            if (activity.returnsToSuspended
+                    && sessions.getSession(sessionId).orElse(null) != null
+                    && sessions.getSession(sessionId).get().getState()
+                            == eu.kalafatic.dcode.core.model.SessionState.RUNNING) {
+                sessions.transition(sessionId,
+                        eu.kalafatic.dcode.core.model.SessionState.SUSPENDED);
+            }
+            return null;
         });
     }
 

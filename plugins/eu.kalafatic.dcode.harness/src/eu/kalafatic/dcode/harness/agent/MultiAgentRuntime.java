@@ -104,6 +104,14 @@ public final class MultiAgentRuntime {
         BooleanSupplier cancellationRequested();
 
         String parentRunId();
+
+        default int delegationDepth() {
+            return 0;
+        }
+
+        default boolean delegationAllowed() {
+            return true;
+        }
     }
 
     private final ProviderRegistry providers;
@@ -115,6 +123,22 @@ public final class MultiAgentRuntime {
     private final Supplier<DelegationService> delegationSupplier;
     private final Supplier<ToolEngine> toolEngineSupplier;
     private volatile int maxConcurrent = 4;
+    /** Per-child hard timeout in seconds (default 600s; property override supported); 0 disables a deadline. */
+    private volatile long childTimeoutSeconds = Math.max(0L,
+            Long.getLong("dcode.delegation.childTimeoutSeconds", 600L));
+    /** Maximum nested delegation depth (root=0). */
+    private volatile int maxDelegationDepth = Math.max(1,
+            Integer.getInteger("dcode.delegation.maxDepth", 2));
+    /** Duplicate-delegation guard: keys of delegations currently executing in this runtime. */
+    private final Set<String> activeDelegateKeys = ConcurrentHashMap.newKeySet();
+    /** Serializes insert/update persistence per delegation id. */
+    private final ConcurrentHashMap<String, Object> persistLocks = new ConcurrentHashMap<>();
+
+    /** Read-only roles: mutating tools are blocked and OS isolation is read-only. */
+    public static boolean isReadOnlyRole(AgentRole role) {
+        return role == AgentRole.TESTER || role == AgentRole.REVIEWER
+                || role == AgentRole.ARCHITECT;
+    }
 
     public MultiAgentRuntime(ProviderRegistry providers, ModelRouter modelRouter,
                              ToolCallingAgentLoop loop, AgentEngine agentEngine,
@@ -142,6 +166,19 @@ public final class MultiAgentRuntime {
     /** Bounds concurrent sub-agent execution (resource limit). */
     public void setMaxConcurrent(int maxConcurrent) {
         this.maxConcurrent = Math.max(1, maxConcurrent);
+    }
+
+    /** Sets the per-child execution timeout in seconds (0 = unbounded). */
+    public void setChildTimeoutSeconds(long childTimeoutSeconds) {
+        this.childTimeoutSeconds = Math.max(0, childTimeoutSeconds);
+    }
+
+    public long childTimeoutSeconds() {
+        return childTimeoutSeconds;
+    }
+
+    public void setMaxDelegationDepth(int maxDelegationDepth) {
+        this.maxDelegationDepth = Math.max(1, maxDelegationDepth);
     }
 
     /**
@@ -176,6 +213,20 @@ public final class MultiAgentRuntime {
         if (tasks == null || tasks.isEmpty()) {
             return List.of();
         }
+        if (!context.delegationAllowed()
+                || context.delegationDepth() >= maxDelegationDepth) {
+            String message = !context.delegationAllowed()
+                    ? "Delegation is not permitted for this agent role"
+                    : "Maximum delegation depth exceeded (" + maxDelegationDepth + ")";
+            List<DelegationResult> denied = new ArrayList<>();
+            for (SubTask task : tasks) {
+                if (task != null) {
+                    denied.add(new DelegationResult(task.id(), false, task.role(), null,
+                            task.modelId(), null, message, 0, 0, Delegation.FAILED));
+                }
+            }
+            return denied;
+        }
         Map<String, SubTask> byId = new LinkedHashMap<>();
         for (SubTask task : tasks) {
             byId.put(task.id() != null ? task.id() : UUID.randomUUID().toString(), task);
@@ -198,23 +249,63 @@ public final class MultiAgentRuntime {
         }
 
         // Durably record every delegation up-front (conflicting ones fail immediately).
-        for (Map.Entry<String, SubTask> entry : byId.entrySet()) {
-            SubTask task = entry.getValue();
-            boolean conflict = conflicts.containsKey(entry.getKey());
-            persist(entry.getKey(), task, context, conflict ? Delegation.FAILED : Delegation.QUEUED,
-                    null, conflicts.get(entry.getKey()), null);
-            if (conflict) {
-                eventBus.publish(StandardEvent.of(DCodeEventType.DELEGATION_CONFLICT,
-                        context.session().getId(),
-                        "{\"delegationId\":\"" + entry.getKey() + "\",\"error\":\""
-                                + escapeJson(conflicts.get(entry.getKey())) + "\"}"));
+        // Duplicate delegation is prevented both within this process (active keys) and
+        // across restarts (a completed delegation of the same parent/role/task is reused
+        // instead of executed again).
+        Map<String, DelegationResult> done = new LinkedHashMap<>();
+        List<Delegation> existing = List.of();
+        DelegationService delegationService = delegationSupplier.get();
+        if (delegationService != null) {
+            try {
+                existing = delegationService.listBySession(context.session().getId());
+            } catch (RuntimeException ignored) {
+                // duplicate lookup is best-effort; execution still proceeds
             }
         }
+        Set<String> acquiredKeys = new java.util.LinkedHashSet<>();
+        for (Map.Entry<String, SubTask> entry : byId.entrySet()) {
+            String id = entry.getKey();
+            SubTask task = entry.getValue();
+            boolean conflict = conflicts.containsKey(id);
+            if (conflict) {
+                persist(id, task, context, Delegation.FAILED, null,
+                        conflicts.get(id), null);
+                eventBus.publish(StandardEvent.of(DCodeEventType.DELEGATION_CONFLICT,
+                        context.session().getId(),
+                        "{\"delegationId\":\"" + id + "\",\"error\":\""
+                                + escapeJson(conflicts.get(id)) + "\"}"));
+                continue;
+            }
+            Delegation prior = findCompletedPrior(existing, context, task);
+            if (prior != null) {
+                done.put(id, new DelegationResult(id, true, task.role(),
+                        prior.agentRunId(), prior.modelId(), prior.result(), null, 0, 0,
+                        Delegation.COMPLETED));
+                continue;
+            }
+            String dedupeKey = duplicateKey(context, task);
+            if (!activeDelegateKeys.add(dedupeKey)) {
+                String message = "Duplicate delegation already in progress for role "
+                        + task.role() + ": " + abbreviate(task.task());
+                done.put(id, new DelegationResult(id, false, task.role(), null,
+                        task.modelId(), null, message, 0, 0, Delegation.FAILED));
+                continue;
+            }
+            acquiredKeys.add(dedupeKey);
+            persist(id, task, context, Delegation.QUEUED, null, null, null);
+        }
 
-        Map<String, DelegationResult> done = new LinkedHashMap<>();
         Map<String, Future<DelegationResult>> running = new LinkedHashMap<>();
-        List<String> remaining = new ArrayList<>(byId.keySet());
+        List<String> remaining = new ArrayList<>();
+        for (String id : byId.keySet()) {
+            if (!done.containsKey(id)) {
+                remaining.add(id);
+            }
+        }
         Map<String, String> fileOwners = new ConcurrentHashMap<>();
+        Map<String, String> runIds = new ConcurrentHashMap<>();
+        Map<String, Long> startedAt = new ConcurrentHashMap<>();
+        Set<String> aborted = ConcurrentHashMap.newKeySet();
         ExecutorService pool = Executors.newFixedThreadPool(maxConcurrent, r -> {
             Thread t = new Thread(r, "dcode-subagent");
             t.setDaemon(true);
@@ -223,6 +314,46 @@ public final class MultiAgentRuntime {
         try {
             while (!remaining.isEmpty() || !running.isEmpty()) {
                 drain(running, done);
+                // Hard per-child deadline: abort a child that does not finish in time
+                // and propagate a structured failure to the parent.
+                long timeout = childTimeoutSeconds;
+                if (timeout > 0 && !running.isEmpty()) {
+                    long now = System.currentTimeMillis();
+                    var deadlineIterator = running.entrySet().iterator();
+                    while (deadlineIterator.hasNext()) {
+                        var entry = deadlineIterator.next();
+                        String id = entry.getKey();
+                        long start = startedAt.getOrDefault(id, now);
+                        if (!entry.getValue().isDone()
+                                && now - start > timeout * 1000L) {
+                            aborted.add(id);
+                            entry.getValue().cancel(true);
+                            String runId = runIds.get(id);
+                            SubTask task = byId.get(id);
+                            String message = "Child delegation timed out after "
+                                    + timeout + "s";
+                            if (runId != null) {
+                                try {
+                                    agentEngine.finishRun(runId, ExecutionState.FAILED,
+                                            message);
+                                } catch (RuntimeException ignored) {
+                                    // run already terminal
+                                }
+                            }
+                            persist(id, task, context, Delegation.FAILED, null, message,
+                                    runId);
+                            eventBus.publish(StandardEvent.of(
+                                    DCodeEventType.DELEGATION_COMPLETED,
+                                    context.session().getId(),
+                                    "{\"delegationId\":\"" + id
+                                            + "\",\"state\":\"FAILED\",\"reason\":\"TIMEOUT\","
+                                            + "\"error\":\"" + escapeJson(message) + "\"}"));
+                            done.put(id, new DelegationResult(id, false, task.role(), runId,
+                                    task.modelId(), null, message, 0, 0, Delegation.FAILED));
+                            deadlineIterator.remove();
+                        }
+                    }
+                }
                 if (context.cancellationRequested().getAsBoolean()) {
                     for (String id : remaining) {
                         if (!done.containsKey(id) && !conflicts.containsKey(id)) {
@@ -257,15 +388,17 @@ public final class MultiAgentRuntime {
                         progress = true;
                         continue;
                     }
-                    Resolution resolution = resolveDependencies(id, task, done);
+                    Resolution resolution = resolveDependencies(id, task, done, existing,
+                            byId);
                     if (resolution.isBlocked()) {
                         done.put(id, blocked(id, task, context));
                         progress = true;
                         continue;
                     }
                     if (resolution.isReady() && running.size() < maxConcurrent) {
+                        startedAt.put(id, System.currentTimeMillis());
                         running.put(id, pool.submit(() -> execute(id, task, context,
-                                fileOwners)));
+                                fileOwners, runIds, aborted)));
                         progress = true;
                     } else {
                         stillRemaining.add(id);
@@ -294,6 +427,7 @@ public final class MultiAgentRuntime {
             drain(running, done);
         } finally {
             pool.shutdownNow();
+            activeDelegateKeys.removeAll(acquiredKeys);
         }
 
         List<DelegationResult> results = new ArrayList<>();
@@ -339,27 +473,58 @@ public final class MultiAgentRuntime {
     }
 
     private Resolution resolveDependencies(String id, SubTask task,
-                                           Map<String, DelegationResult> done) {
+                                           Map<String, DelegationResult> done,
+                                           List<Delegation> existing,
+                                           Map<String, SubTask> currentTasks) {
         boolean allDone = true;
         for (String dep : task.dependencies()) {
-            DelegationResult depResult = done.get(dep);
-            if (depResult == null) {
-                allDone = false;
-                break;
+            if (currentTasks.containsKey(dep)) {
+                DelegationResult depResult = done.get(dep);
+                if (depResult == null) {
+                    allDone = false;
+                    continue;
+                }
+                if (!depResult.success()) {
+                    return Resolution.blocked();
+                }
+                continue;
             }
-            if (!depResult.success()) {
+            // Dependency from an earlier delegate_task call in the same session:
+            // resolve against its persisted delegation record so sequential parent/child
+            // orchestration (ARCHITECT -> BUILD then TESTER -> REVIEWER) works.
+            Delegation prior = null;
+            for (Delegation candidate : existing) {
+                if (dep.equals(candidate.id())) {
+                    prior = candidate;
+                }
+            }
+            if (prior == null) {
+                allDone = false;
+                continue;
+            }
+            if (Delegation.COMPLETED.equals(prior.state())) {
+                continue;
+            }
+            if (Delegation.FAILED.equals(prior.state())
+                    || Delegation.CANCELLED.equals(prior.state())
+                    || Delegation.BLOCKED.equals(prior.state())
+                    || Delegation.INTERRUPTED.equals(prior.state())) {
                 return Resolution.blocked();
             }
+            allDone = false;
         }
         return allDone ? Resolution.ready() : Resolution.waiting();
     }
 
     private DelegationResult execute(String id, SubTask task, Context context,
-                                    Map<String, String> fileOwners) {
+                                    Map<String, String> fileOwners,
+                                    Map<String, String> runIds,
+                                    Set<String> aborted) {
         ModelSelection selection = resolveModel(task.role(), task.providerId(), task.modelId());
         String sessionId = context.session().getId();
         var run = agentEngine.startRun(sessionId, task.role(), selection.providerId(),
                 selection.modelId());
+        runIds.put(id, run.id());
         eventBus.publish(StandardEvent.of(DCodeEventType.DELEGATION_STARTED, sessionId,
                 "{\"delegationId\":\"" + id + "\",\"runId\":\"" + run.id()
                         + "\",\"parentRunId\":\"" + context.parentRunId() + "\"}"));
@@ -373,35 +538,72 @@ public final class MultiAgentRuntime {
         services.put("sessionService", sessionSupplier.get());
         services.put("eventBus", eventBus);
         services.put("agentRunId", run.id());
+        // TESTER/REVIEWER/ARCHITECT are read-only roles: mutating tools are blocked and
+        // shell/build/test processes run under OS read-only workspace isolation.
+        boolean readOnly = isReadOnlyRole(task.role());
+        services.put("readOnly", readOnly);
+        services.put("delegationDepth", context.delegationDepth() + 1);
+        services.put("delegationAllowed", !readOnly
+                || task.role() == AgentRole.ARCHITECT);
         String structured = latestStructuredMetadata(sessionId);
         if (structured != null && !structured.isBlank()) {
             services.put("structuredInputJson", structured);
         }
+
+        long timeout = childTimeoutSeconds;
+        long deadline = timeout > 0 ? System.currentTimeMillis() + timeout * 1000L
+                : Long.MAX_VALUE;
+        BooleanSupplier effectiveCancellation = () ->
+                context.cancellationRequested().getAsBoolean()
+                        || (timeout > 0 && System.currentTimeMillis() > deadline);
 
         ToolCallingAgentLoop.Outcome outcome;
         try {
             outcome = loop.run(context.workspace(), context.session(),
                     "DELEGATED TASK (" + task.role() + "):\n" + task.task(),
                     selection.providerId(), selection.modelId(), services,
-                    context.cancellationRequested());
+                    effectiveCancellation);
         } catch (RuntimeException e) {
+            if (aborted.contains(id)) {
+                return new DelegationResult(id, false, task.role(), run.id(),
+                        selection.modelId(), null, "Child delegation timed out after "
+                                + timeout + "s", 0, 0, Delegation.FAILED);
+            }
             agentEngine.finishRun(run.id(), ExecutionState.FAILED, e.getMessage());
             persist(id, task, context, Delegation.FAILED, null, e.getMessage(), run.id());
             eventBus.publish(StandardEvent.of(DCodeEventType.DELEGATION_COMPLETED, sessionId,
-                    "{\"delegationId\":\"" + id + "\",\"state\":\"FAILED\"}"));
+                    "{\"delegationId\":\"" + id + "\",\"state\":\"FAILED\",\"error\":\""
+                            + escapeJson(e.getMessage()) + "\"}"));
             return new DelegationResult(id, false, task.role(), run.id(),
                     selection.modelId(), null, e.getMessage(), 0, 0, Delegation.FAILED);
         }
+        if (aborted.contains(id)) {
+            // The parent already recorded the timeout and finished the run; never
+            // overwrite the timeout result with a late child outcome.
+            return new DelegationResult(id, false, task.role(), run.id(),
+                    selection.modelId(), null, "Child delegation timed out after "
+                            + timeout + "s", outcome.toolCalls(), outcome.iterations(),
+                    Delegation.FAILED);
+        }
 
-        boolean cancelled = context.cancellationRequested().getAsBoolean();
-        boolean success = outcome.success() && !cancelled;
+        boolean parentCancelled = context.cancellationRequested().getAsBoolean();
+        boolean timedOut = !parentCancelled && timeout > 0
+                && System.currentTimeMillis() > deadline;
+        boolean cancelled = parentCancelled && !timedOut;
+        boolean mutatingFailure = outcome.mutatingToolFailed();
+        List<String> produced = (cancelled || timedOut) ? List.of()
+                : producedFiles(sessionId, run.id());
+        // Align with SessionExecutor: a recovered tool error with real produced changes is
+        // not a failed task; a mutating failure with no produced change is.
+        boolean success = outcome.success() && !cancelled && !timedOut
+                && !(mutatingFailure && produced.isEmpty());
 
         // Continuous ownership enforcement: as each sub-agent finishes, register the files it
         // actually produced. A second sub-agent writing a file already owned by another is a
         // conflict detected DURING execution (not only after the whole batch completes).
         String conflictMessage = null;
         if (success) {
-            for (String file : producedFiles(sessionId, run.id())) {
+            for (String file : produced) {
                 String previous = fileOwners.putIfAbsent(file, run.id());
                 if (previous != null && !previous.equals(run.id())) {
                     conflictMessage = "Resource conflict: '" + file
@@ -421,16 +623,26 @@ public final class MultiAgentRuntime {
                     outcome.iterations(), Delegation.FAILED);
         }
 
+        String error = success ? null
+                : timedOut
+                        ? "Child delegation timed out after " + timeout + "s"
+                        : cancelled ? "cancelled"
+                        : outcome.error() != null ? outcome.error()
+                        : mutatingFailure
+                                ? "A state-changing operation failed during the delegated task"
+                                : null;
+        String summary = timedOut ? null : outcome.summary();
         ExecutionState runState = success ? ExecutionState.COMPLETED
                 : (cancelled ? ExecutionState.CANCELLED : ExecutionState.FAILED);
         String delegationState = success ? Delegation.COMPLETED
                 : (cancelled ? Delegation.CANCELLED : Delegation.FAILED);
-        agentEngine.finishRun(run.id(), runState, outcome.summary());
-        persist(id, task, context, delegationState, outcome.summary(), outcome.error(), run.id());
+        agentEngine.finishRun(run.id(), runState, summary != null ? summary : error);
+        persist(id, task, context, delegationState, summary, error, run.id());
         eventBus.publish(StandardEvent.of(DCodeEventType.DELEGATION_COMPLETED, sessionId,
-                "{\"delegationId\":\"" + id + "\",\"state\":\"" + delegationState + "\"}"));
+                "{\"delegationId\":\"" + id + "\",\"state\":\"" + delegationState
+                        + "\",\"error\":\"" + escapeJson(error == null ? "" : error) + "\"}"));
         return new DelegationResult(id, success, task.role(), run.id(), selection.modelId(),
-                outcome.summary(), outcome.error(), outcome.toolCalls(), outcome.iterations(),
+                summary, error, outcome.toolCalls(), outcome.iterations(),
                 delegationState);
     }
 
@@ -443,6 +655,7 @@ public final class MultiAgentRuntime {
         List<String> files = new ArrayList<>();
         for (ToolCall call : engine.callsOf(sessionId)) {
             if (!MUTATING_TOOLS.contains(call.toolName())
+                    || call.state() != ExecutionState.COMPLETED
                     || !runId.equals(call.agentRunId())) {
                 continue;
             }
@@ -469,6 +682,10 @@ public final class MultiAgentRuntime {
 
     private DelegationResult cancel(String id, SubTask task, Context context) {
         persist(id, task, context, Delegation.CANCELLED, null, "cancelled", null);
+        eventBus.publish(StandardEvent.of(DCodeEventType.DELEGATION_COMPLETED,
+                context.session().getId(), "{\"delegationId\":\"" + id
+                        + "\",\"state\":\"CANCELLED\",\"reason\":\"CANCELLED\","
+                        + "\"error\":\"cancelled\"}"));
         return new DelegationResult(id, false, task.role(), null, null, null, "cancelled",
                 0, 0, Delegation.CANCELLED);
     }
@@ -491,21 +708,90 @@ public final class MultiAgentRuntime {
         if (service == null) {
             return;
         }
-        try {
-            service.record(new Delegation(id, context.session().getId(),
-                    context.parentRunId(), task.role().name(), task.task(),
-                    task.providerId(), task.modelId(), state,
-                    String.join(",", task.dependencies()),
-                    String.join(",", task.ownsFiles()), result, error,
-                    java.time.Instant.now(),
-                    Delegation.COMPLETED.equals(state) || Delegation.FAILED.equals(state)
-                            || Delegation.CANCELLED.equals(state)
-                            || Delegation.BLOCKED.equals(state)
-                            ? java.time.Instant.now() : null,
-                    agentRunId));
-        } catch (RuntimeException e) {
-            // delegation persistence is best-effort; never break execution
+        Object lock = persistLocks.computeIfAbsent(id, key -> new Object());
+        synchronized (lock) {
+            try {
+                boolean exists = service.get(id).isPresent();
+                if (!exists) {
+                    boolean terminal = isTerminalState(state);
+                    try {
+                        service.record(new Delegation(id, context.session().getId(),
+                                context.parentRunId(), task.role().name(), task.task(),
+                                task.providerId(), task.modelId(), state,
+                                String.join(",", task.dependencies()),
+                                String.join(",", task.ownsFiles()), result, error,
+                                java.time.Instant.now(),
+                                terminal ? java.time.Instant.now() : null,
+                                agentRunId));
+                        if (terminal) {
+                            persistLocks.remove(id, lock);
+                        }
+                        return;
+                    } catch (RuntimeException insertFailure) {
+                        // Another writer may have inserted the same id; update if so.
+                        if (service.get(id).isEmpty()) {
+                            return;
+                        }
+                    }
+                }
+                service.update(id, state, result, error, agentRunId);
+                if (isTerminalState(state)) {
+                    persistLocks.remove(id, lock);
+                }
+            } catch (RuntimeException e) {
+                // delegation persistence is best-effort; never break execution
+            }
         }
+    }
+
+    private static boolean isTerminalState(String state) {
+        return Delegation.COMPLETED.equals(state) || Delegation.FAILED.equals(state)
+                || Delegation.CANCELLED.equals(state) || Delegation.BLOCKED.equals(state)
+                || Delegation.INTERRUPTED.equals(state);
+    }
+
+    private static String duplicateKey(Context context, SubTask task) {
+        return context.session().getId() + "|"
+                + (context.parentRunId() == null ? "" : context.parentRunId()) + "|"
+                + task.role().name() + "|"
+                + (task.providerId() == null ? "" : task.providerId()) + "|"
+                + (task.modelId() == null ? "" : task.modelId()) + "|"
+                + task.task().trim();
+    }
+
+    private static Delegation findCompletedPrior(List<Delegation> existing,
+                                                 Context context, SubTask task) {
+        Delegation match = null;
+        for (Delegation candidate : existing) {
+            if (!Delegation.COMPLETED.equals(candidate.state())) {
+                continue;
+            }
+            if (!Objects.equals(candidate.parentAgentRunId(), context.parentRunId())
+                    || !Objects.equals(candidate.role(), task.role().name())
+                    || candidate.task() == null
+                    || !candidate.task().trim().equals(task.task().trim())) {
+                continue;
+            }
+            if (task.providerId() != null && candidate.providerId() != null
+                    && !task.providerId().equals(candidate.providerId())) {
+                continue;
+            }
+            if (task.modelId() != null && candidate.modelId() != null
+                    && !task.modelId().equals(candidate.modelId())) {
+                continue;
+            }
+            match = candidate;
+        }
+        return match;
+    }
+
+    private static String abbreviate(String value) {
+        if (value == null) {
+            return "";
+        }
+        String normalized = value.strip().replaceAll("\\s+", " ");
+        return normalized.length() <= 160 ? normalized
+                : normalized.substring(0, 157) + "...";
     }
 
     private ModelSelection resolveModel(AgentRole role, String providerId, String modelId) {

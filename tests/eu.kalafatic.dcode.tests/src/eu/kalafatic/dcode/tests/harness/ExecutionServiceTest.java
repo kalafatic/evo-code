@@ -156,6 +156,56 @@ class ExecutionServiceTest {
         assertFalse(Files.exists(root.resolve("escaped.txt")));
     }
 
+    @Test
+    void timeoutTerminatesActualProcessTree() throws Exception {
+        Path root = Files.createTempDirectory("dcode-timeout-tree-");
+        Path workspace = Files.createDirectory(root.resolve("ws"));
+        ExecutionService service = new ExecutionService();
+        String script = "sleep 60 & echo $! > child.pid; wait";
+        var ex = service.start(new ExecutionService.ExecutionSpec(
+                List.of("/bin/bash", "-c", script), workspace, Map.of(), 1,
+                "s-tree", null, null, "timeout-tree", null, workspace));
+        var result = ex.await();
+        assertTrue(result.timedOut(), "execution must time out");
+        Thread.sleep(300);
+        String pidText = Files.exists(workspace.resolve("child.pid"))
+                ? Files.readString(workspace.resolve("child.pid")).strip() : "";
+        assertFalse(pidText.isBlank(), "child pid record expected");
+        long pid = Long.parseLong(pidText);
+        boolean alive = ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false);
+        assertFalse(alive, "timeout must terminate descendant process " + pid);
+        assertFalse(ex.isAlive());
+    }
+
+    @Test
+    void readOnlyWorkspaceIsEnforcedByOsSandbox() throws Exception {
+        Assumptions.assumeTrue(ProcessSandbox.available(),
+                "Landlock ABI >= 4 is required for OS read-only workspace isolation");
+        Path root = Files.createTempDirectory("dcode-readonly-sandbox-");
+        Path workspace = Files.createDirectory(root.resolve("ws"));
+        Files.writeString(workspace.resolve("existing.txt"), "ORIGINAL\n");
+        ExecutionService service = new ExecutionService();
+        String script = String.join("; ",
+                "cat existing.txt",
+                "if (echo changed > existing.txt) 2>/dev/null; then echo WRITE_LEAK; else echo WRITE_BLOCKED; fi",
+                "if (echo new > new.txt) 2>/dev/null; then echo CREATE_LEAK; else echo CREATE_BLOCKED; fi",
+                "echo DONE");
+        var ex = service.start(new ExecutionService.ExecutionSpec(
+                List.of("/bin/bash", "-c", script), workspace, Map.of(), 30,
+                "s-readonly", null, null, "readonly-test", null, workspace, true));
+        var result = ex.await();
+        String output = ex.output();
+        assertTrue(ex.sandboxed(), "read-only execution must run under OS isolation");
+        assertTrue(result.ok(), "exit=" + result.exitCode() + " output=" + output);
+        assertTrue(output.contains("ORIGINAL"), output);
+        assertTrue(output.contains("WRITE_BLOCKED"), output);
+        assertTrue(output.contains("CREATE_BLOCKED"), output);
+        assertFalse(output.contains("WRITE_LEAK"), output);
+        assertFalse(output.contains("CREATE_LEAK"), output);
+        assertEquals("ORIGINAL\n", Files.readString(workspace.resolve("existing.txt")));
+        assertFalse(Files.exists(workspace.resolve("new.txt")));
+    }
+
     private ExecutionService.ExecutionSpec spec(String command, long timeout, String session) {
         return new ExecutionService.ExecutionSpec(
                 List.of("/bin/bash", "-c", command),

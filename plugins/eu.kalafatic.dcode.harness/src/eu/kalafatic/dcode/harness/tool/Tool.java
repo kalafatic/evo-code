@@ -19,6 +19,15 @@ public interface Tool {
         return false;
     }
 
+    /**
+     * True when this tool can execute safely for a read-only agent role because its
+     * process/filesystem effects are confined by OS-level read-only isolation. Tools
+     * that modify workspace files return false and are rejected before execution.
+     */
+    default boolean supportsReadOnlyExecution() {
+        return false;
+    }
+
     /** Requests cancellation of a running invocation (best effort). */
     default void cancel() {
     }
