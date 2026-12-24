@@ -105,17 +105,31 @@
         <em>Runtimes</em> page of the web UI) and use <em>Add…</em> or <em>Scan local…</em> to register an
         ENR, Ollama or OpenAI-compatible endpoint. Use <em>Test Connection</em> and check the model list
         below the runtime.</li>
-    <li><strong>Create a workspace.</strong> Workspaces group repositories (git worktrees) and
-        sessions. The Workspace Explorer creates and manages them; repositories can be added,
-        cloned and inspected (status/diff/commit/pull/push) from its context menu.</li>
-    <li><strong>Start a session.</strong> <em>Sessions</em> view / page ▸ <em>New session…</em>, choose a
-        workspace (and optionally runtime/model). Open the session to make it active.</li>
+    <li><strong>Create a workspace and add a repository.</strong> Workspaces group repositories
+        (project folders) and sessions. Create a workspace from the top bar or Workspace Explorer;
+        when creating it you may enter a repository name to register the root folder immediately.
+        For an existing workspace, use the <strong>+</strong> button next to the top-bar
+        <em>Repository</em> selector, <em>Add repo</em> in Workspace Explorer, or the
+        <em>+ Repository</em> button in a chat's <em>Session setup</em> bar to connect a project
+        folder as a repository. Repositories can be cloned and inspected from context menus.</li>
+    <li><strong>Start a session or setup a chat.</strong> <em>Sessions</em> view / page ▸
+        <em>New session…</em> lets you choose workspace, repository, runtime and model. In a
+        chat tab, the <em>Session setup</em> bar at the top shows and changes the active workspace
+        and repository; it explicitly tells you when a workspace has no repositories and links
+        to <em>+ Repository</em>. The selected repository is persisted in session metadata and
+        included as project context for chat requests.</li>
+    <li><strong>New chats open in new tabs.</strong> Use <em>New chat</em> (composer) or the
+        top-bar/navigator <em>Chat</em> action to open a new chat tab. Existing chat tabs and
+        their server sessions remain open and are never overwritten; switch between them in the
+        tab bar and close them with ✕.</li>
     <li><strong>Submit a task.</strong> In the Chat/AI Workspace view (or the web session tab) describe
         the coding task. Execution runs on the backend; watch tool calls in the <em>Activity</em> view
         and the structured console, and review the resulting changes in <em>Changes</em>.</li>
     <li><strong>Direct chat.</strong> The Direct Inference Chat (Window ▸ Direct Inference Chat, or the
-        web "Direct chat" button) talks to a runtime/model without a coding task — useful for model
-        experiments.</li>
+        web Chat tab) talks to a runtime/model without a coding task. When a workspace/repository
+        is selected in Session setup, the web chat includes the workspace name, repository name,
+        a bounded top-level listing and a README excerpt as project context. Each chat tab owns
+        an independent conversation/session.</li>
   </ol>
 </section>
 

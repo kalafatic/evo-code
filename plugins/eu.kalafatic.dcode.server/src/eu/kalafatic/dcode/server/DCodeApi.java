@@ -30,7 +30,25 @@ import eu.kalafatic.dcode.core.model.RepositoryRef;
 import eu.kalafatic.dcode.core.model.StructuredInput;
 import eu.kalafatic.dcode.core.model.StructuredInputAssembler;
 import eu.kalafatic.dcode.core.model.WorkspaceMode;
+import eu.kalafatic.dcode.core.eto.EtoAcceptanceCriterion;
+import eu.kalafatic.dcode.core.eto.EtoClarification;
+import eu.kalafatic.dcode.core.eto.EtoRequirement;
+import eu.kalafatic.dcode.core.eto.EtoResourceLease;
+import eu.kalafatic.dcode.core.eto.EtoTask;
+import eu.kalafatic.dcode.core.eto.EtoTestPlanItem;
+import eu.kalafatic.dcode.core.eto.EtoWorkflow;
+import eu.kalafatic.dcode.harness.eto.EtoOrchestrator;
 import eu.kalafatic.dcode.core.service.AttachmentService;
+import eu.kalafatic.dcode.core.service.CleanupAction;
+import eu.kalafatic.dcode.core.service.CleanupCategory;
+import eu.kalafatic.dcode.core.service.CleanupCategorySummary;
+import eu.kalafatic.dcode.core.service.CleanupExecutionResult;
+import eu.kalafatic.dcode.core.service.CleanupItem;
+import eu.kalafatic.dcode.core.service.CleanupItemResult;
+import eu.kalafatic.dcode.core.service.CleanupManifestSummary;
+import eu.kalafatic.dcode.core.service.CleanupPreview;
+import eu.kalafatic.dcode.core.service.CleanupScope;
+import eu.kalafatic.dcode.core.service.CleanupService;
 import eu.kalafatic.dcode.core.service.ReviewService;
 import eu.kalafatic.dcode.core.service.SessionService;
 import eu.kalafatic.dcode.core.service.WorkspaceService;
@@ -61,7 +79,7 @@ public final class DCodeApi {
 
     /** Frontend revision the web UI reports; must match web/js/api.js
      *  DCODE_FRONTEND_BUILD (asserted by FrontendDeliveryTest). */
-    public static final String FRONTEND_VERSION = "web-20261216-r1";
+    public static final String FRONTEND_VERSION = "web-20261223-r1";
 
     private final Supplier<SessionService> sessionSupplier;
     private final Supplier<WorkspaceService> workspaceSupplier;
@@ -105,7 +123,9 @@ public final class DCodeApi {
     private java.util.function.Supplier<eu.kalafatic.dcode.core.service.CandidateService> candidateSupplier =
             () -> null;
     private java.util.function.Supplier<AttachmentService> attachmentSupplier = () -> null;
+    private java.util.function.Supplier<CleanupService> cleanupSupplier = () -> null;
     private ControlRoomService controlRoom;
+    private java.util.function.Supplier<EtoOrchestrator> etoSupplier = () -> null;
     private volatile int httpPortActual;
     private volatile String httpPortBindAddress = "";
     private volatile Runnable shutdownAction;
@@ -256,6 +276,11 @@ public final class DCodeApi {
         this.systemConfigSupplier = supplier == null ? () -> null : supplier;
     }
 
+    /** Injects the unified CLEAN service (single shared implementation for all surfaces). */
+    public void setCleanupSupplier(Supplier<CleanupService> supplier) {
+        this.cleanupSupplier = supplier == null ? () -> null : supplier;
+    }
+
     /** Authorization: bearer token required only when a server token is configured. */
     public boolean isAuthorized(String authorizationHeader) {
         var expected = configuration.getSecret("server.authToken");
@@ -358,6 +383,11 @@ public final class DCodeApi {
         this.controlRoom = controlRoom;
     }
 
+    /** Injects the Engineering Task Orchestration (ETO) service. */
+    public void setEtoSupplier(Supplier<EtoOrchestrator> supplier) {
+        this.etoSupplier = supplier == null ? () -> null : supplier;
+    }
+
     /** Opens an SSE stream for one session (or all events when sessionId is null). */
     public InputStream openEventStream(String sessionId) {
         return sseHub.open(sessionId);
@@ -433,6 +463,9 @@ public final class DCodeApi {
             if (parts.length >= 2 && parts[1].equals("config")) {
                 return handleSystemConfiguration(method, parts, session);
             }
+            if (parts.length >= 2 && parts[1].equals("clean")) {
+                return handleClean(method, parts, session);
+            }
             if (parts.length >= 2 && parts[1].equals("models")) {
                 return payload(handleModels(method, parts, session));
             }
@@ -444,6 +477,9 @@ public final class DCodeApi {
             }
             if (parts.length >= 2 && parts[1].equals("controlroom")) {
                 return payload(handleControlRoom(method, parts));
+            }
+            if (parts.length >= 2 && parts[1].equals("eto")) {
+                return payload(handleEto(method, parts, session));
             }
             throw new NotFoundException("Unknown route: " + path);
         } catch (NotFoundException e) {
@@ -460,6 +496,159 @@ public final class DCodeApi {
         }
     }
 
+
+    // ---- unified CLEAN ----
+
+    private ApiPayload handleClean(String method, String[] parts,
+                                   NanoHTTPD.IHTTPSession session) throws IOException {
+        CleanupService service = cleanupSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("CLEAN service is unavailable");
+        }
+        String sub = parts.length > 2 ? parts[2] : "";
+        switch (sub) {
+            case "preview" -> {
+                if (!"GET".equals(method) && !"POST".equals(method)) {
+                    throw new IllegalArgumentException("Only GET/POST supported for /api/v1/clean/preview");
+                }
+                String scopeValue = null;
+                if ("POST".equals(method)) {
+                    JsonNode body = parseBody(session);
+                    scopeValue = body.path("scope").asText(null);
+                }
+                if (scopeValue == null || scopeValue.isBlank()) {
+                    Map<String, List<String>> query = session.getParameters();
+                    if (query != null && query.get("scope") != null
+                            && !query.get("scope").isEmpty()) {
+                        scopeValue = query.get("scope").get(0);
+                    }
+                }
+                CleanupScope scope = CleanupScope.parse(scopeValue);
+                return payload(cleanupPreviewJson(service.preview(scope)));
+            }
+            case "execute" -> {
+                if (!"POST".equals(method) && !"PUT".equals(method)) {
+                    throw new IllegalArgumentException("Only POST/PUT supported for /api/v1/clean/execute");
+                }
+                JsonNode body = parseBody(session);
+                String operationId = body.path("operationId").asText(
+                        body.path("previewId").asText(""));
+                if (operationId.isBlank()) {
+                    throw new IllegalArgumentException("Field 'operationId' is required");
+                }
+                boolean confirmed = body.path("confirm").asBoolean(false)
+                        || body.path("confirmed").asBoolean(false);
+                boolean force = body.path("force").asBoolean(false)
+                        || body.path("forceDelete").asBoolean(false)
+                        || body.path("force_delete").asBoolean(false);
+                CleanupScope scope = body.hasNonNull("scope")
+                        && !body.path("scope").asText("").isBlank()
+                        ? CleanupScope.parse(body.path("scope").asText("")) : null;
+                CleanupExecutionResult result = service.execute(operationId, scope, confirmed,
+                        force);
+                return payload(cleanupResultJson(result));
+            }
+            case "manifests" -> {
+                if (!"GET".equals(method)) {
+                    throw new IllegalArgumentException("Only GET supported for /api/v1/clean/manifests");
+                }
+                if (parts.length == 3) {
+                    return payload(cleanupManifestsJson(service.listManifests()));
+                }
+                if (parts.length == 4) {
+                    java.util.Optional<String> raw = service.readManifest(parts[3]);
+                    if (raw.isEmpty()) {
+                        throw new NotFoundException("Unknown CLEAN manifest: " + parts[3]);
+                    }
+                    return new ApiPayload(200, raw.get());
+                }
+                throw new NotFoundException("Unknown CLEAN manifests route");
+            }
+            default -> throw new NotFoundException("Unknown CLEAN route: /clean/" + sub);
+        }
+    }
+
+    private String cleanupPreviewJson(CleanupPreview preview) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        root.put("application", preview.application());
+        root.put("operationId", preview.operationId());
+        root.put("generatedAt", preview.generatedAt().toString());
+        root.put("scope", preview.scope().name());
+        root.put("settingsRetention", preview.settingsRetention());
+        root.put("planHash", preview.planHash());
+        root.put("forceSupported", true);
+        ArrayNode categories = root.putArray("categories");
+        for (CleanupCategorySummary summary : preview.categories()) {
+            ObjectNode cat = categories.addObject();
+            cat.put("category", summary.category().name());
+            cat.put("found", summary.found());
+            cat.put("retained", summary.retained());
+            cat.put("toDelete", summary.toDelete());
+            cat.put("blocked", summary.blocked());
+            cat.put("excluded", summary.excluded());
+            ArrayNode items = cat.putArray("items");
+            for (CleanupItem item : summary.items()) {
+                items.add(cleanupItemJson(item));
+            }
+        }
+        return mapper.writeValueAsString(root);
+    }
+
+    private ObjectNode cleanupItemJson(CleanupItem item) {
+        ObjectNode node = mapper.createObjectNode();
+        node.put("category", item.category().name());
+        node.put("subCategory", item.subCategory() == null ? "" : item.subCategory());
+        node.put("id", item.id());
+        node.put("objectId", item.id());
+        node.put("location", item.location() == null ? "" : item.location());
+        node.put("originalStorageLocation", item.location() == null ? "" : item.location());
+        node.put("sizeBytes", item.sizeBytes());
+        node.put("updatedAtMillis", item.updatedAtMillis());
+        node.put("action", item.action().name());
+        node.put("reason", item.reason() == null ? "" : item.reason());
+        return node;
+    }
+
+    private String cleanupResultJson(CleanupExecutionResult result) throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        root.put("operationId", result.operationId());
+        root.put("application", result.application());
+        root.put("executedAt", result.executedAt().toString());
+        root.put("status", result.status());
+        root.put("manifestPath", result.manifestPath() == null ? "" : result.manifestPath());
+        ArrayNode items = root.putArray("items");
+        for (CleanupItemResult item : result.items()) {
+            ObjectNode node = items.addObject();
+            node.put("category", item.category().name());
+            node.put("subCategory", item.subCategory() == null ? "" : item.subCategory());
+            node.put("id", item.id());
+            node.put("objectId", item.id());
+            node.put("location", item.location() == null ? "" : item.location());
+            node.put("originalStorageLocation", item.location() == null ? "" : item.location());
+            node.put("action", item.action().name());
+            node.put("result", item.result() == null ? "" : item.result());
+            node.put("failureReason",
+                    item.failureReason() == null ? "" : item.failureReason());
+        }
+        return mapper.writeValueAsString(root);
+    }
+
+    private String cleanupManifestsJson(List<CleanupManifestSummary> manifests)
+            throws IOException {
+        ObjectNode root = mapper.createObjectNode();
+        ArrayNode array = root.putArray("manifests");
+        for (CleanupManifestSummary m : manifests) {
+            ObjectNode node = array.addObject();
+            node.put("operationId", m.operationId());
+            node.put("application", m.application());
+            node.put("timestamp", m.timestamp());
+            node.put("status", m.status());
+            node.put("manifestPath", m.manifestPath());
+            node.put("toDelete", m.toDelete());
+            node.put("failed", m.failed());
+        }
+        return mapper.writeValueAsString(root);
+    }
 
     // ---- independent EVO-Code system configuration ----
 
@@ -846,10 +1035,20 @@ public final class DCodeApi {
                         throw new IllegalArgumentException("Unknown agentRole: " + roleText);
                     }
                 }
+                Map<String, String> metadata = new java.util.LinkedHashMap<>();
+                JsonNode metadataNode = body.path("metadata");
+                if (metadataNode.isObject()) {
+                    metadataNode.fields().forEachRemaining(entry -> {
+                        if (entry.getValue() != null && !entry.getValue().isNull()) {
+                            metadata.put(entry.getKey(), entry.getValue().asText());
+                        }
+                    });
+                }
                 var created = sessions.createSession(new SessionService.CreateSessionRequest(
                         body.path("title").asText(null), workspaceId,
                         body.path("providerId").asText(null),
-                        body.path("modelId").asText(null), role, null));
+                        body.path("modelId").asText(null), role,
+                        metadata.isEmpty() ? null : metadata));
                 bindAgent(created, body.path("agentId").asText(null));
                 bindProfile(created, body.path("profileId").asText(null));
                 return ok(sessionNode(created));
@@ -2417,6 +2616,284 @@ public final class DCodeApi {
 
     // ---- direct inference chat (no coding task involved) ----
 
+    // ---- Engineering Task Orchestration (ETO) ----
+
+    private String handleEto(String method, String[] parts, NanoHTTPD.IHTTPSession session)
+            throws IOException {
+        EtoOrchestrator eto = etoSupplier.get();
+        if (eto == null) {
+            throw new IllegalStateException("ETO service is unavailable");
+        }
+        if (parts.length == 3 && "workflows".equals(parts[2])) {
+            if ("GET".equals(method)) {
+                ArrayNode array = mapper.createArrayNode();
+                for (EtoWorkflow wf : eto.listWorkflows()) {
+                    array.add(etoWorkflowNode(eto, wf, false));
+                }
+                return ok(array);
+            }
+            if ("POST".equals(method)) {
+                JsonNode body = parseBody(session);
+                String assignment = body.path("assignment").asText(
+                        body.path("task").asText(""));
+                String title = body.path("title").asText(null);
+                String workspaceId = body.path("workspaceId").asText(
+                        body.path("workspace").asText(""));
+                String providerId = body.path("providerId").asText("");
+                String modelId = body.path("modelId").asText("");
+                boolean autoRun = body.path("autoRun").asBoolean(true);
+                EtoWorkflow wf = eto.createWorkflow(title, assignment, workspaceId,
+                        providerId, modelId, autoRun);
+                return ok(etoWorkflowNode(eto, wf, true));
+            }
+            throw new IllegalArgumentException("Only GET/POST supported for /api/v1/eto/workflows");
+        }
+        if (parts.length >= 4 && "workflows".equals(parts[2])) {
+            String id = parts[3];
+            EtoWorkflow wf = eto.getWorkflow(id)
+                    .orElseThrow(() -> new NotFoundException("Unknown ETO workflow: " + id));
+            if (parts.length == 4 && "GET".equals(method)) {
+                return ok(etoWorkflowNode(eto, wf, true));
+            }
+            if (parts.length == 5 && "GET".equals(method)) {
+                switch (parts[4]) {
+                    case "requirements" -> {
+                        ArrayNode a = mapper.createArrayNode();
+                        for (EtoRequirement r : eto.requirements(id)) {
+                            ObjectNode n = a.addObject();
+                            n.put("id", r.id());
+                            n.put("workflowId", r.workflowId());
+                            n.put("description", r.description());
+                            n.put("classification", r.classification());
+                            n.put("acceptanceCriterion", r.acceptanceCriterion());
+                            n.put("clarificationStatus", r.clarificationStatus());
+                            n.put("traceability", r.traceability());
+                        }
+                        return ok(a);
+                    }
+                    case "tasks" -> {
+                        ArrayNode a = mapper.createArrayNode();
+                        for (EtoTask t : eto.tasks(id)) {
+                            a.add(etoTaskNode(t));
+                        }
+                        return ok(a);
+                    }
+                    case "tests" -> {
+                        ArrayNode a = mapper.createArrayNode();
+                        for (EtoTestPlanItem t : eto.tests(id)) {
+                            a.add(etoTestNode(t));
+                        }
+                        return ok(a);
+                    }
+                    case "resources" -> {
+                        ArrayNode a = mapper.createArrayNode();
+                        for (EtoResourceLease l : eto.resourceLeases(id)) {
+                            a.add(etoLeaseNode(l));
+                        }
+                        return ok(a);
+                    }
+                    case "acceptance" -> {
+                        ArrayNode a = mapper.createArrayNode();
+                        for (EtoAcceptanceCriterion c : eto.acceptance(id)) {
+                            a.add(etoAcceptanceNode(c));
+                        }
+                        return ok(a);
+                    }
+                    case "events" -> {
+                        ArrayNode a = mapper.createArrayNode();
+                        for (String e : eto.events(id)) {
+                            try { a.add(mapper.readTree(e)); }
+                            catch (Exception ex) { a.add(e); }
+                        }
+                        return ok(a);
+                    }
+                    case "report" -> {
+                        ObjectNode n = mapper.createObjectNode();
+                        n.put("workflowId", id);
+                        n.put("state", wf.state());
+                        n.put("completionStatus", wf.completionStatus());
+                        n.put("report", wf.report());
+                        return ok(n);
+                    }
+                    default -> throw new NotFoundException("Unknown ETO route: " + parts[4]);
+                }
+            }
+            if (parts.length == 5 && "POST".equals(method)) {
+                switch (parts[4]) {
+                    case "pause" -> {
+                        return ok(etoWorkflowNode(eto, eto.pause(id), true));
+                    }
+                    case "resume" -> {
+                        EtoWorkflow resumed = eto.resume(id);
+                        eto.startAsync(id);
+                        return ok(etoWorkflowNode(eto, resumed, true));
+                    }
+                    case "cancel" -> {
+                        return ok(etoWorkflowNode(eto, eto.cancel(id), true));
+                    }
+                    case "run" -> {
+                        eto.startAsync(id);
+                        return ok(etoWorkflowNode(eto, wf, true));
+                    }
+                    default -> throw new NotFoundException("Unknown ETO action: " + parts[4]);
+                }
+            }
+            if (parts.length == 7 && "clarifications".equals(parts[4])
+                    && "answer".equals(parts[6]) && "POST".equals(method)) {
+                JsonNode body = parseBody(session);
+                String answer = body.path("answer").asText("");
+                EtoWorkflow answered = eto.answerClarification(id, parts[5], answer);
+                boolean autoRun = body.path("autoRun").asBoolean(true);
+                if (autoRun && answered.stateEnum()
+                        != eu.kalafatic.dcode.core.eto.EtoState.WAITING_FOR_USER) {
+                    eto.startAsync(id);
+                }
+                return ok(etoWorkflowNode(eto, answered, true));
+            }
+        }
+        throw new NotFoundException("Unknown ETO route");
+    }
+
+    private ObjectNode etoWorkflowNode(EtoOrchestrator eto, EtoWorkflow wf, boolean detail) {
+        ObjectNode node = mapper.createObjectNode();
+        node.put("id", wf.id());
+        node.put("title", wf.title());
+        node.put("assignment", wf.assignment());
+        node.put("workspaceId", wf.workspaceId());
+        node.put("sessionId", wf.sessionId());
+        node.put("providerId", wf.providerId());
+        node.put("modelId", wf.modelId());
+        node.put("state", wf.state());
+        node.put("stage", wf.stage());
+        node.put("cycle", wf.cycle());
+        node.put("completionStatus", wf.completionStatus());
+        node.put("blocker", wf.blocker());
+        node.put("lastError", wf.lastError());
+        node.put("currentTaskId", wf.currentTaskId());
+        node.put("createdAt", wf.createdAt().toString());
+        node.put("updatedAt", wf.updatedAt().toString());
+        if (!detail) {
+            node.put("requirements", eto.requirements(wf.id()).size());
+            List<EtoTask> tasks = eto.tasks(wf.id());
+            node.put("tasks", tasks.size());
+            node.put("tasksCompleted", tasks.stream()
+                    .filter(t -> "COMPLETED".equals(t.status())).count());
+            List<EtoClarification> clar = eto.clarifications(wf.id());
+            node.put("openQuestions", clar.stream().filter(c -> c.blocking()
+                    && EtoClarification.OPEN.equals(c.status())).count());
+            return node;
+        }
+        node.put("report", wf.report());
+        node.put("businessAnalysis", wf.businessAnalysis());
+        node.put("technicalDesign", wf.technicalDesign());
+        node.set("discovery", parseJsonOrText(wf.discoveryJson()));
+        node.set("plan", parseJsonOrText(wf.planJson()));
+        node.set("resourcePlan", parseJsonOrText(wf.resourcePlanJson()));
+        ArrayNode reqs = node.putArray("requirementsDetail");
+        for (EtoRequirement r : eto.requirements(wf.id())) {
+            ObjectNode n = reqs.addObject();
+            n.put("id", r.id());
+            n.put("description", r.description());
+            n.put("classification", r.classification());
+            n.put("acceptanceCriterion", r.acceptanceCriterion());
+            n.put("clarificationStatus", r.clarificationStatus());
+            n.put("traceability", r.traceability());
+        }
+        ArrayNode clar = node.putArray("clarifications");
+        for (EtoClarification c : eto.clarifications(wf.id())) {
+            ObjectNode n = clar.addObject();
+            n.put("id", c.id());
+            n.put("kind", c.kind());
+            n.put("blocking", c.blocking());
+            n.put("question", c.question());
+            n.put("reason", c.reason());
+            n.put("answer", c.answer());
+            n.put("status", c.status());
+        }
+        ArrayNode tasks = node.putArray("tasksDetail");
+        for (EtoTask t : eto.tasks(wf.id())) tasks.add(etoTaskNode(t));
+        ArrayNode tests = node.putArray("tests");
+        for (EtoTestPlanItem t : eto.tests(wf.id())) tests.add(etoTestNode(t));
+        ArrayNode leases = node.putArray("resourceLeases");
+        for (EtoResourceLease l : eto.resourceLeases(wf.id())) leases.add(etoLeaseNode(l));
+        ArrayNode acc = node.putArray("acceptance");
+        for (EtoAcceptanceCriterion c : eto.acceptance(wf.id())) acc.add(etoAcceptanceNode(c));
+        ArrayNode events = node.putArray("events");
+        for (String e : eto.events(wf.id())) events.add(parseJsonOrText(e));
+        return node;
+    }
+
+    private JsonNode parseJsonOrText(String value) {
+        try {
+            return mapper.readTree(value == null || value.isBlank() ? "{}" : value);
+        } catch (Exception e) {
+            return mapper.getNodeFactory().textNode(value);
+        }
+    }
+
+    private ObjectNode etoTaskNode(EtoTask t) {
+        ObjectNode n = mapper.createObjectNode();
+        n.put("id", t.id());
+        n.put("parentTaskId", t.parentTaskId());
+        n.put("title", t.title());
+        n.put("description", t.description());
+        n.put("role", t.role());
+        n.set("dependencies", mapper.valueToTree(t.dependencies()));
+        n.set("requirementIds", mapper.valueToTree(t.requirementIds()));
+        n.put("affectedRepository", t.affectedRepository());
+        n.set("affectedModules", mapper.valueToTree(t.affectedModules()));
+        n.put("complexity", t.complexity());
+        n.put("risk", t.risk());
+        n.put("status", t.status());
+        n.put("attempts", t.attempts());
+        n.put("evidence", t.evidence());
+        n.put("error", t.error());
+        n.put("verificationProcedure", t.verificationProcedure());
+        n.put("acceptanceCriteria", t.acceptanceCriteria());
+        return n;
+    }
+
+    private ObjectNode etoTestNode(EtoTestPlanItem t) {
+        ObjectNode n = mapper.createObjectNode();
+        n.put("id", t.id());
+        n.put("requirementId", t.requirementId());
+        n.put("taskId", t.taskId());
+        n.put("testType", t.testType());
+        n.put("description", t.description());
+        n.put("command", t.command());
+        n.put("expected", t.expected());
+        n.put("status", t.status());
+        n.put("evidence", t.evidence());
+        n.put("attempts", t.attempts());
+        return n;
+    }
+
+    private ObjectNode etoLeaseNode(EtoResourceLease l) {
+        ObjectNode n = mapper.createObjectNode();
+        n.put("id", l.id());
+        n.put("taskId", l.taskId());
+        n.put("resourceType", l.resourceType());
+        n.put("requested", l.requested());
+        n.put("granted", l.granted());
+        n.put("unit", l.unit());
+        n.put("state", l.state());
+        n.put("details", l.details());
+        if (l.leaseExpiresAt() != null) n.put("leaseExpiresAt", l.leaseExpiresAt().toString());
+        if (l.releasedAt() != null) n.put("releasedAt", l.releasedAt().toString());
+        return n;
+    }
+
+    private ObjectNode etoAcceptanceNode(EtoAcceptanceCriterion c) {
+        ObjectNode n = mapper.createObjectNode();
+        n.put("id", c.id());
+        n.put("requirementId", c.requirementId());
+        n.put("criterion", c.criterion());
+        n.put("mandatory", c.mandatory());
+        n.put("status", c.status());
+        n.put("evidence", c.evidence());
+        return n;
+    }
+
     private String handleInference(String method, String[] parts,
                                    NanoHTTPD.IHTTPSession session) throws IOException {
         requireRuntimes();
@@ -2522,6 +2999,13 @@ public final class DCodeApi {
                             request.temperature(), request.maxTokens());
                 }
             }
+            String projectContext = buildProjectContext(parsed, sessionId);
+            if (projectContext != null && !projectContext.isBlank()) {
+                List<ChatMessage> contextMessages = new ArrayList<>(request.messages());
+                contextMessages.add(0, ChatMessage.system(projectContext));
+                request = new ChatRequest(request.model(), contextMessages,
+                        request.temperature(), request.maxTokens());
+            }
             SessionService sessions = sessionId != null ? sessionSupplier.get() : null;
             if (sessions != null && sessions.getSession(sessionId).isEmpty()) {
                 throw new IllegalArgumentException("Unknown session: " + sessionId);
@@ -2547,6 +3031,143 @@ public final class DCodeApi {
         } catch (IOException e) {
             throw new IllegalArgumentException("Invalid request body: " + e.getMessage());
         }
+    }
+
+    /**
+     * Builds a bounded project-context system message for direct chat from the session
+     * setup (selected workspace and optional repository). Only relative names, a bounded
+     * top-level listing and a README excerpt are sent to the model; absolute server paths
+     * are never included. Returns null when no workspace is selected/resolvable.
+     */
+    private String buildProjectContext(JsonNode parsed, String sessionId) {
+        WorkspaceService workspaces = workspaceSupplier.get();
+        if (workspaces == null) {
+            return null;
+        }
+        String workspaceId = parsed.path("workspaceId").asText("");
+        if (workspaceId.isBlank() && sessionId != null) {
+            SessionService sessions = sessionSupplier.get();
+            if (sessions != null) {
+                workspaceId = sessions.getSession(sessionId)
+                        .map(eu.kalafatic.dcode.core.model.Session::getWorkspaceId)
+                        .orElse("");
+            }
+        }
+        if (workspaceId.isBlank()) {
+            return null;
+        }
+        var workspace = workspaces.getWorkspace(workspaceId).orElse(null);
+        if (workspace == null) {
+            return null;
+        }
+        String repositoryId = parsed.path("repositoryId").asText("");
+        RepositoryRef repository = null;
+        if (!repositoryId.isBlank()) {
+            for (RepositoryRef candidate : workspace.repositories()) {
+                if (repositoryId.equals(candidate.id())
+                        || repositoryId.equals(candidate.name())) {
+                    repository = candidate;
+                    break;
+                }
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        out.append("[EVO-CODE PROJECT CONTEXT]\n")
+                .append("The user selected the following session setup in EVO-Code. ")
+                .append("Use this project context when answering about the project; do not ")
+                .append("say that no project was mentioned when a workspace/repository is ")
+                .append("provided here.\n")
+                .append("Workspace: ").append(workspace.name()).append("\n");
+        if (!workspace.repositories().isEmpty()) {
+            List<String> names = new ArrayList<>();
+            for (RepositoryRef ref : workspace.repositories()) {
+                names.add(ref.name());
+            }
+            out.append("Repositories: ").append(String.join(", ", names)).append("\n");
+        } else {
+            out.append("Repositories: (none registered — the workspace root is the project)\n");
+        }
+        if (repository != null) {
+            out.append("Selected repository: ").append(repository.name()).append("\n");
+        }
+        String rootPath = workspace.rootPath();
+        if (rootPath == null || rootPath.isBlank()) {
+            return out.toString();
+        }
+        Path root;
+        try {
+            root = Path.of(rootPath).normalize();
+        } catch (RuntimeException e) {
+            return out.toString();
+        }
+        Path base = root;
+        if (repository != null && repository.localPath() != null
+                && !repository.localPath().isBlank()) {
+            try {
+                Path repoPath = Path.of(repository.localPath()).normalize();
+                if (!repoPath.isAbsolute()) {
+                    repoPath = root.resolve(repoPath).normalize();
+                }
+                if (repoPath.startsWith(root) && Files.isDirectory(repoPath)) {
+                    base = repoPath;
+                }
+            } catch (RuntimeException ignored) {
+                // keep workspace root as the bounded project base
+            }
+        }
+        if (!Files.isDirectory(base)) {
+            out.append("Repository path: (directory is not present on this server)\n");
+            return out.toString();
+        }
+        try {
+            String relative = root.relativize(base).toString();
+            if (repository != null) {
+                out.append("Selected repository path (relative to workspace): ")
+                        .append(relative.isBlank() ? "." : relative).append("\n");
+            }
+            List<String> entries = new ArrayList<>();
+            try (var stream = Files.list(base)) {
+                stream.sorted().forEach(child -> {
+                    if (entries.size() >= 60) {
+                        return;
+                    }
+                    String name = child.getFileName().toString();
+                    if (name.startsWith(".") || isSkippedDirectory(name)) {
+                        return;
+                    }
+                    entries.add(Files.isDirectory(child) ? name + "/" : name);
+                });
+            }
+            if (!entries.isEmpty()) {
+                out.append("Top-level entries: ").append(String.join(", ", entries))
+                        .append("\n");
+            }
+            Path readme = null;
+            for (String candidate : List.of("README.md", "README.txt", "readme.md",
+                    "README")) {
+                Path file = base.resolve(candidate);
+                if (Files.isRegularFile(file)) {
+                    readme = file;
+                    break;
+                }
+            }
+            if (readme != null) {
+                try {
+                    if (Files.size(readme) <= 512 * 1024) {
+                        String text = Files.readString(readme);
+                        if (text.length() > 4000) {
+                            text = text.substring(0, 4000) + "\n…(truncated)";
+                        }
+                        out.append("README.md excerpt:\n").append(text).append("\n");
+                    }
+                } catch (IOException ignored) {
+                    // README unreadable: omit excerpt
+                }
+            }
+        } catch (IOException ignored) {
+            // directory listing failed: keep the name-only context
+        }
+        return out.toString();
     }
 
     /**
@@ -3286,6 +3907,10 @@ public final class DCodeApi {
         node.put("providerId", s.getProviderId() != null ? s.getProviderId() : "");
         node.put("modelId", s.getModelId() != null ? s.getModelId() : "");
         node.put("agentRole", s.getAgentRole().name());
+        if (!s.getMetadata().isEmpty()) {
+            ObjectNode meta = node.putObject("metadata");
+            s.getMetadata().forEach(meta::put);
+        }
         return node;
     }
 

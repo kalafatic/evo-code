@@ -57,6 +57,11 @@ public final class DefaultHarnessRegistry implements HarnessRegistry {
 
     private DefaultHarnessRegistry(JsonFileHarnessStore store) {
         this.store = store;
+        loadFromStore();
+    }
+
+    private void loadFromStore() {
+        enabled.clear();
         if (store != null) {
             JsonFileHarnessStore.HarnessStoreData data = store.load();
             enabled.putAll(data.enabled());
@@ -66,6 +71,11 @@ public final class DefaultHarnessRegistry implements HarnessRegistry {
         } else {
             defaultHarnessId.set("dcode");
         }
+    }
+
+    @Override
+    public synchronized void reload() {
+        loadFromStore();
     }
 
     @Override

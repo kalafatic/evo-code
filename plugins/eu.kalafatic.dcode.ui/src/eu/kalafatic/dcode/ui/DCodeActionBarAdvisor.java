@@ -25,6 +25,7 @@ public final class DCodeActionBarAdvisor extends ActionBarAdvisor {
     private Action newSessionAction;
     private IWorkbenchAction exitAction;
     private Action aboutAction;
+    private IWorkbenchWindow window;
 
     public DCodeActionBarAdvisor(IActionBarConfigurer configurer) {
         super(configurer);
@@ -32,6 +33,7 @@ public final class DCodeActionBarAdvisor extends ActionBarAdvisor {
 
     @Override
     protected void makeActions(IWorkbenchWindow window) {
+        this.window = window;
         connectAction = new Action("&Connect to Runtime…") {
             @Override
             public void run() {
@@ -242,6 +244,16 @@ public final class DCodeActionBarAdvisor extends ActionBarAdvisor {
             }
         });
         menuBar.add(toolsMenu);
+
+        MenuManager cleanMenu = new MenuManager("CLEAN", "clean");
+        cleanMenu.add(new Action("CLEAN…") {
+            @Override
+            public void run() {
+                eu.kalafatic.dcode.ui.clean.CleanSupport.run(
+                        window != null ? window.getShell() : null, "GLOBAL");
+            }
+        });
+        menuBar.add(cleanMenu);
 
         // Web Interface lifecycle controls: the contribution item rebuilds on
         // every menu open, so enablement and status reflect the real server

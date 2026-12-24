@@ -71,6 +71,11 @@ window.DCodeSessions = (function () {
                             {
                                 label: 'Delete', danger: true,
                                 action: () => deleteSession(session, list)
+                            },
+                            {
+                                label: 'CLEAN…',
+                                action: () => window.DCodeClean.open('SESSIONS_CHATS',
+                                    () => DCodeApp.refreshWorkspaces())
                             }
                         ]);
                     };

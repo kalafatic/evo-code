@@ -49,13 +49,16 @@
                 <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2 6 4-14 2 8h6"></path></svg>
                 Control Room
             </a>
+            <a href="#" id="btn-clean" title="Clean obsolete application data while keeping the 10 newest settings" onclick="return false;">
+                CLEAN
+            </a>
         </nav>
         <div class="topbar-right">
             <span id="connection-status" class="conn conn-disconnected status-pill err" title="Server connection"><span class="dot"></span>offline</span>
             <button id="btn-notifications" class="btn-icon" title="Notifications and events" aria-label="Notifications and events">
                 <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path><path d="M10 21a2 2 0 0 0 4 0"></path></svg>
             </button>
-            <button id="btn-chat" class="btn btn-primary btn-chat" title="Open the chat / inference view (Ctrl+Enter)">
+            <button id="btn-chat" class="btn btn-primary btn-chat" title="Open a new chat tab">
                 <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
                 Chat
             </button>
@@ -72,7 +75,7 @@
             <a id="btn-help" class="btn-icon" href="help.html" target="_blank" rel="noopener" title="Help and documentation" aria-label="Help and documentation">
                 <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.6-1.5 1-1.5 2"></path><path d="M12 17h.01"></path></svg>
             </a>
-            <span id="frontend-build" class="build-badge" title="Frontend revision">web-20261216-r1</span>
+            <span id="frontend-build" class="build-badge" title="Frontend revision">web-20261223-r1</span>
         </div>
     </div>
     <div class="topbar-row topbar-row-2">
@@ -92,6 +95,11 @@
             <label class="top-field" title="Repository in the active workspace">
                 <span class="top-field-label">Repository</span>
                 <select id="top-repository" class="top-select"></select>
+                <span class="top-actions">
+                    <button id="btn-repository-add" class="btn-icon" title="Add a project folder as a repository to the active workspace" aria-label="Add repository to the active workspace">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M12 10v6M9 13h6"></path></svg>
+                    </button>
+                </span>
             </label>
             <label class="top-field" title="Inference runtime">
                 <span class="top-field-label">Runtime</span>
@@ -128,9 +136,13 @@
             <details class="nav-section" open>
                 <summary>Assistant</summary>
                 <div class="nav-group">
-                    <button class="nav-btn nav-btn-chat" id="nav-chat" title="Ask the model (opens a chat tab)">
+                    <button class="nav-btn nav-btn-chat" id="nav-chat" title="Open a new chat tab">
                         <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
                         <span>Chat</span>
+                    </button>
+                    <button class="nav-btn" data-view="eto" title="Engineering Task Orchestration workflows">
+                        <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path><circle cx="6" cy="6" r="2"></circle><circle cx="6" cy="12" r="2"></circle><circle cx="6" cy="18" r="2"></circle></svg>
+                        <span>Engineering (ETO)</span>
                     </button>
                 </div>
             </details>
@@ -290,13 +302,14 @@
             <svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
         </button>
     </span>
-    <span id="sb-build" class="sb-item">web-20261216-r1</span>
+    <span id="sb-build" class="sb-item">web-20261223-r1</span>
 </footer>
 
 <div id="modal-root"></div>
 <div id="context-menu" class="context-menu hidden"></div>
 
 <script src="js/api.js"></script>
+<script src="js/clean.js"></script>
 <script src="js/sse.js"></script>
 <script src="js/markdown.js"></script>
 <script src="js/diff.js"></script>
@@ -308,6 +321,7 @@
 <script src="js/monitor.js"></script>
 <script src="js/models.js"></script>
 <script src="js/chat.js"></script>
+<script src="js/eto.js"></script>
 <script src="js/app.js"></script>
 <script src="shared/shell.js"></script>
 <script src="shared/shell-init.js"></script>

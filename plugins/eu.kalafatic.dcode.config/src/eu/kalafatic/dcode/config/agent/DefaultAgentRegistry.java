@@ -41,12 +41,24 @@ public final class DefaultAgentRegistry implements AgentRegistry {
 
     public DefaultAgentRegistry(JsonFileAgentStore store) {
         this.store = store;
+        loadFromStore();
+    }
+
+    private void loadFromStore() {
+        customAgents.clear();
         JsonFileAgentStore.AgentStoreData data = store.load();
         for (AgentDefinition agent : data.customAgents()) {
             customAgents.put(agent.id(), agent);
         }
-        defaultAgentId.set(data.defaultAgentId() != null ? data.defaultAgentId()
-                : BUILT_INS.get(0).id());
+        defaultAgentId.set(data.defaultAgentId() != null
+                && (BUILT_INS.stream().anyMatch(a -> a.id().equals(data.defaultAgentId()))
+                || customAgents.containsKey(data.defaultAgentId()))
+                ? data.defaultAgentId() : BUILT_INS.get(0).id());
+    }
+
+    @Override
+    public synchronized void reload() {
+        loadFromStore();
     }
 
     @Override

@@ -1,0 +1,268 @@
+{
+  "feature": "EVO Unified CLEAN",
+  "generatedAt": "2026-12-23T07:55:00Z",
+  "status": {
+    "implementation": "IMPLEMENTED",
+    "build": "VERIFIED",
+    "automatedTests": "VERIFIED",
+    "liveUi": "NOT_VERIFIED",
+    "productionDataTouched": false,
+    "gitCommandsExecuted": false
+  },
+  "applications": {
+    "EVO-Code": {
+      "repository": "/home/petr/git/evo-code-221126",
+      "applicationId": "DCODE",
+      "dataRoot": "~/.dcode (or -Ddcode.home)",
+      "manifestPath": "<dataDir>/cleanup/manifests/<operationId>.json",
+      "apiBase": "/api/v1/clean",
+      "stores": [
+        "SQLite <dataDir>/dcode.db (schema v16)",
+        "<dataDir>/agents.json",
+        "<dataDir>/profiles.json",
+        "<dataDir>/runtimes.json",
+        "<dataDir>/harnesses.json",
+        "<dataDir>/evo-code/config/evo-code-config.json",
+        "<dataDir>/evo-code/config/backups/*.json",
+        "<dataDir>/attachments/*",
+        "<dataDir>/candidates/*",
+        "<dataDir>/dcode-config.json",
+        "<dataDir>/secrets.enc via ConfigurationService for orphan runtime credentials"
+      ],
+      "ui": {
+        "rcpMainMenu": "Top-level CLEAN menu (DCodeActionBarAdvisor)",
+        "rcpContextMenus": [
+          "Sessions/Session Navigator -> CLEAN (SESSIONS_CHATS)",
+          "WorkspaceExplorer workspace -> CLEAN (PROJECTS)",
+          "WorkspaceExplorer repository -> CLEAN (REPOSITORIES)",
+          "Models -> CLEAN (EVO_MODELS)"
+        ],
+        "webMainMenu": "Topbar CLEAN action; Settings Persistence CLEAN button",
+        "webContextMenus": [
+          "Session -> CLEAN (SESSIONS_CHATS)",
+          "Workspace -> CLEAN (PROJECTS)",
+          "Repository -> CLEAN (REPOSITORIES)",
+          "Installed model -> CLEAN (EVO_MODELS)",
+          "Runtime -> CLEAN (SETTINGS)"
+        ]
+      },
+      "tests": {
+        "CleanupOwnTests": "UnifiedCleanServiceTest: 5 passed",
+        "focusedRegression": "50 passed",
+        "osgiFrontendClientRegression": "27 passed"
+      }
+    },
+    "EVO-Studio": {
+      "repository": "/home/petr/git/evo-studio-221126",
+      "applicationId": "DSTUDIO",
+      "dataRoot": "~/.dstudio (or -Ddstudio.config.dir)",
+      "manifestPath": "<configDir>/cleanup/manifests/<operationId>.json",
+      "apiBase": "/api/clean",
+      "stores": [
+        "SQLite <configDir>/dstudio.db (schema v6)",
+        "<configDir>/dstudio.properties",
+        "<configDir>/harness-runs/*",
+        "encrypted harness_config/inference_engine_config rows"
+      ],
+      "ui": {
+        "rcpMainMenu": "CLEAN menu (plugin.xml command eu.kalafatic.dstudio.command.clean)",
+        "rcpContextMenus": [
+          "Project Explorer -> CLEAN Projects",
+          "Inference Workspace -> CLEAN Sessions",
+          "Model Manager/Inference -> CLEAN EVO Models",
+          "Harness/Agents -> CLEAN Settings"
+        ],
+        "webMainMenu": "More menu CLEAN and Manage navigation CLEAN",
+        "webContextMenus": [
+          "Session -> CLEAN Sessions",
+          "Models view -> CLEAN EVO Models",
+          "Settings -> CLEAN Projects and global CLEAN"
+        ]
+      },
+      "tests": {
+        "focused": "CleanupServiceTest (8) + CleanHttpAndLifecycleTest (1): 9 passed",
+        "fullSuite": "243 passed, 0 failed, 0 errors, 0 skipped"
+      }
+    },
+    "ENR": {
+      "repository": "/home/petr/git/enr-221126",
+      "applicationId": "ENR",
+      "dataRoot": "~/.enr",
+      "manifestPath": "<dataDir>/clean/manifests/<operationId>.json",
+      "apiBase": "/api/v1/clean",
+      "stores": [
+        "<dataDir>/config/enr-config.json",
+        "<dataDir>/config/backups/*.json",
+        "<dataDir>/state.json",
+        "<modelsDir>/<id>/manifest.json",
+        "<modelsDir>/<id>/<id>.gguf|.evo",
+        "<modelsDir>/.imports/*.gguf",
+        "<modelsDir>/**/*.part",
+        "<dataDir>/model-migrations/*.json",
+        "<dataDir>/model-download-jobs.json",
+        "external/Ollama models read-only preserved"
+      ],
+      "ui": {
+        "rcpMainMenu": "CLEAN Shell menu bar, toolbar CLEAN button, CLEAN tab",
+        "rcpContextMenus": ["Models/profile tables CLEAN action"],
+        "webMainMenu": "Main navigation CLEAN page (#clean)",
+        "webContextMenus": [
+          "Models table CLEAN EVO models / CLEAN global",
+          "Model Manager installed models CLEAN EVO models / CLEAN global"
+        ]
+      },
+      "tests": {
+        "cleanupOwnTests": "CleanupServiceTest: 12 passed",
+        "affectedRegression": "121 passed",
+        "fullModuleRun": "473 run, 2 pre-existing GPU failures, 96 skipped"
+      }
+    }
+  },
+  "commonContract": {
+    "categories": [
+      "SETTINGS",
+      "SESSIONS",
+      "CHATS",
+      "PROJECTS",
+      "REPOSITORY_REGISTRATIONS",
+      "EVO_MODEL_REGISTRATIONS",
+      "EVO_MODEL_ARTIFACTS",
+      "CACHES"
+    ],
+    "scopes": [
+      "GLOBAL",
+      "SETTINGS",
+      "SESSIONS_CHATS",
+      "PROJECTS",
+      "REPOSITORIES",
+      "EVO_MODELS"
+    ],
+    "previewFields": [
+      "application",
+      "operationId",
+      "generatedAt",
+      "scope",
+      "settingsRetention",
+      "planHash",
+      "categories"
+    ],
+    "categoryFields": [
+      "category",
+      "found",
+      "retained",
+      "toDelete",
+      "blocked",
+      "excluded",
+      "items"
+    ],
+    "itemFields": [
+      "category",
+      "subCategory",
+      "objectId",
+      "originalStorageLocation",
+      "sizeBytes",
+      "updatedAtMillis",
+      "action",
+      "reason"
+    ],
+    "executeFields": [
+      "operationId",
+      "scope",
+      "confirm"
+    ],
+    "manifestFields": [
+      "schemaVersion",
+      "application",
+      "operationId",
+      "timestamp",
+      "scope",
+      "status",
+      "settingsRetention",
+      "planHash",
+      "entries",
+      "verification"
+    ],
+    "actions": ["RETAIN", "DELETE", "BLOCK", "EXCLUDE"],
+    "statuses": ["PREVIEW", "RUNNING", "COMPLETED", "PARTIAL", "FAILED"],
+    "requiresExplicitConfirmation": true,
+    "idempotentExecute": true,
+    "supportsRetry": true
+  },
+  "retentionPolicy": {
+    "settingsKeep": 10,
+    "sort": "authoritative updatedAt descending; deterministic tie-break stable identifier ascending",
+    "timestampFallback": "updatedAt/updated_at -> valid createdAt/created_at -> epoch 0",
+    "acceptedTimestampFormats": ["ISO-8601", "epoch millis number", "epoch millis string"],
+    "fewerThanTen": "retain all",
+    "protectedEntries": "built-in/active runtime entries retained with explicit reason and excluded from the 10-entry user-entry budget"
+  },
+  "modelOwnership": {
+    "policy": "EVO models eligible for CLEAN only when authoritative ENR ownership metadata owner=ENR proves ownership; never inferred from extensions/architecture/location alone",
+    "preserved": [
+      "Ollama-managed models",
+      "externally managed/local-scan models",
+      "legacy manifests without explicit owner metadata",
+      "shared-digest models",
+      "active/loaded models that cannot be safely unloaded",
+      "models referenced by active model configuration"
+    ],
+    "safeUnload": "loaded idle ENR-owned obsolete model unloaded with awaitClosed and VRAM verification before file deletion"
+  },
+  "safety": {
+    "gitWorkingTreesDeleted": false,
+    "userRepositoriesDeleted": false,
+    "broadWildcardDeletion": false,
+    "sqliteTransactions": true,
+    "sqliteIntegrityCheck": true,
+    "secretsInManifests": false,
+    "conversationContentInManifests": false,
+    "systemGcAsCleanupMechanism": false,
+    "productionDataFixtures": false
+  },
+  "limitations": [
+    "Interactive RCP and Web UI flows verified by compilation/static inspection and backend tests, not GUI automation",
+    "EVO-Code has no local EVO model registry/artifacts; EVO model categories report ENR boundary excluded",
+    "EVO-Studio has no repository registration or EVO model stores; those categories report found=0",
+    "ENR legacy manifests without explicit owner=ENR are preserved/excluded until re-registered with authoritative owner metadata",
+    "ENR full suite retains 2 pre-existing GPU allocation test failures (GpuAllocationLifecycleTest) unrelated to CLEAN",
+    "CACHES cleanup is applied through GLOBAL and dependent session cleanup (no separate CACHES scope in the family contract)",
+    "Protected built-in/active settings entries are retained and do not consume the 10-entry user retention budget"
+  ],
+  "modifiedFileSummary": {
+    "EVO-Code": [
+      "plugins/eu.kalafatic.dcode.core/src/eu/kalafatic/dcode/core/service/Cleanup*.java (10 files)",
+      "plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeCleanupService.java",
+      "plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java",
+      "plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/internal/ServerActivator.java",
+      "plugins/eu.kalafatic.dcode.client/src/eu/kalafatic/dcode/client/DCodeApiClient.java",
+      "plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/{agent,profile,runtime,system}/*",
+      "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/registry/*",
+      "plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/DCodeActionBarAdvisor.java",
+      "plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/clean/CleanSupport.java",
+      "plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/{SessionsView,SessionNavigatorView,WorkspaceExplorerView,ModelsView}.java",
+      "plugins/eu.kalafatic.dcode.server/web/{index.html,settings.html,js/clean.js,js/app.js,js/explorer.js,js/sessions.js,js/runtimes.js,js/models.js}",
+      "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/server/UnifiedCleanServiceTest.java"
+    ],
+    "EVO-Studio": [
+      "plugins/eu.kalafatic.dstudio.core/src/eu/kalafatic/dstudio/core/clean/* (10 files)",
+      "plugins/eu.kalafatic.dstudio.core/src/eu/kalafatic/dstudio/core/{inference,store,harness}/*",
+      "plugins/eu.kalafatic.dstudio.infrastructure/src/eu/kalafatic/dstudio/infrastructure/clean/DStudioCleanupService.java",
+      "plugins/eu.kalafatic.dstudio.infrastructure/src/eu/kalafatic/dstudio/infrastructure/{config,persistence}/*",
+      "plugins/eu.kalafatic.dstudio.teip/src/eu/kalafatic/dstudio/teip/server/{DStudioServer,CleanHttpHandler}.java",
+      "plugins/eu.kalafatic.dstudio.application/src/eu/kalafatic/dstudio/application/lifecycle/DStudioLifecycleCoordinator.java",
+      "plugins/eu.kalafatic.dstudio.ui/src/eu/kalafatic/dstudio/ui/{DStudioUiPlugin,handlers/CleanHandler}.java",
+      "plugins/eu.kalafatic.dstudio.ui/plugin.xml",
+      "plugins/eu.kalafatic.dstudio.teip/web/{index.html,common.js,app.js,settings.html,settings.js}",
+      "tests/eu.kalafatic.dstudio.tests/src/eu/kalafatic/dstudio/tests/{CleanupFixture,CleanupServiceTest,CleanHttpAndLifecycleTest}.java"
+    ],
+    "ENR": [
+      "enr-manager/src/main/java/ai/enr/manager/clean/CleanupService.java",
+      "enr-manager/src/main/java/ai/enr/manager/clean/TimestampParser.java",
+      "enr-manager/src/main/java/ai/enr/manager/{EnrManager,store/ModelManifest,store/ModelStore,provider/Provider,config/EnrConfigurationService,models/ModelManagementService,migration/ModelMigrationJournal,migration/ModelMigrationJournalEntry}.java",
+      "enr-server/src/main/java/ai/enr/server/{CleanApiHandlers,EnrServer,WebUiHandler}.java",
+      "enr-server/src/main/resources/web/{index.html,app.js}",
+      "enr-rcp/src/main/java/ai/enr/rcp/{EnrConfigClient,EnrConfigurationApp}.java",
+      "enr-tests/src/test/java/ai/enr/tests/CleanupServiceTest.java"
+    ]
+  }
+}

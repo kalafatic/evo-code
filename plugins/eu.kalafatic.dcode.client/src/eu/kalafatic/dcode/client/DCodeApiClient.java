@@ -908,6 +908,43 @@ public final class DCodeApiClient {
         return post("/api/v1/tools/" + toolName + "/execute", body);
     }
 
+    // ---- unified CLEAN ----
+
+    public CompletableFuture<JsonNode> cleanPreview(String scope) {
+        ObjectNode body = mapper.createObjectNode();
+        if (scope != null && !scope.isBlank()) {
+            body.put("scope", scope);
+        }
+        return post("/api/v1/clean/preview", body);
+    }
+
+    public CompletableFuture<JsonNode> cleanExecute(String operationId, String scope,
+                                                    boolean confirmed) {
+        return cleanExecute(operationId, scope, confirmed, false);
+    }
+
+    public CompletableFuture<JsonNode> cleanExecute(String operationId, String scope,
+                                                    boolean confirmed, boolean force) {
+        ObjectNode body = mapper.createObjectNode();
+        body.put("operationId", operationId);
+        if (scope != null && !scope.isBlank()) {
+            body.put("scope", scope);
+        }
+        body.put("confirm", confirmed);
+        if (force) {
+            body.put("force", true);
+        }
+        return post("/api/v1/clean/execute", body);
+    }
+
+    public CompletableFuture<JsonNode> cleanManifests() {
+        return get("/api/v1/clean/manifests");
+    }
+
+    public CompletableFuture<JsonNode> cleanManifest(String operationId) {
+        return get("/api/v1/clean/manifests/" + operationId);
+    }
+
     // ---- transport ----
 
     public CompletableFuture<JsonNode> get(String path) {

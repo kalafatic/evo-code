@@ -24,4 +24,8 @@ public interface ProfileRegistry {
     Optional<ConversationProfile> defaultProfile();
 
     void setDefaultProfile(String id);
+
+    /** Reloads persisted custom profiles/default from the backing store. */
+    default void reload() {
+    }
 }

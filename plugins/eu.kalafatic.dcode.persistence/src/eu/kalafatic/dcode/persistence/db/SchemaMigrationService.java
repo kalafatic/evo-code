@@ -571,5 +571,146 @@ public final class SchemaMigrationService {
                                 + " ON attachments(session_id, created_at)");
                     }
                 }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 17;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Engineering Task Orchestration (ETO): durable workflow aggregate,
+                    // requirements, clarifications/assumptions, task graph, test plan,
+                    // resource leases, acceptance evidence and event history.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE eto_workflows("
+                                + "id TEXT PRIMARY KEY,"
+                                + "title TEXT NOT NULL DEFAULT '',"
+                                + "assignment TEXT NOT NULL,"
+                                + "workspace_id TEXT,"
+                                + "session_id TEXT,"
+                                + "provider_id TEXT,"
+                                + "model_id TEXT,"
+                                + "state TEXT NOT NULL,"
+                                + "stage TEXT NOT NULL,"
+                                + "cycle INTEGER NOT NULL DEFAULT 0,"
+                                + "completion_status TEXT NOT NULL DEFAULT '',"
+                                + "report TEXT NOT NULL DEFAULT '',"
+                                + "business_analysis TEXT NOT NULL DEFAULT '',"
+                                + "technical_design TEXT NOT NULL DEFAULT '',"
+                                + "discovery_json TEXT NOT NULL DEFAULT '{}',"
+                                + "plan_json TEXT NOT NULL DEFAULT '{}',"
+                                + "resource_plan_json TEXT NOT NULL DEFAULT '{}',"
+                                + "current_task_id TEXT NOT NULL DEFAULT '',"
+                                + "blocker TEXT NOT NULL DEFAULT '',"
+                                + "last_error TEXT NOT NULL DEFAULT '',"
+                                + "created_at TEXT NOT NULL,"
+                                + "updated_at TEXT NOT NULL)");
+                        s.execute("CREATE INDEX idx_eto_workflows_state ON eto_workflows(state, updated_at)");
+                        s.execute("CREATE TABLE eto_requirements("
+                                + "id TEXT NOT NULL,"
+                                + "workflow_id TEXT NOT NULL REFERENCES eto_workflows(id) ON DELETE CASCADE,"
+                                + "description TEXT NOT NULL,"
+                                + "classification TEXT NOT NULL,"
+                                + "acceptance_criterion TEXT NOT NULL DEFAULT '',"
+                                + "clarification_status TEXT NOT NULL DEFAULT 'RESOLVED',"
+                                + "traceability TEXT NOT NULL DEFAULT '',"
+                                + "created_at TEXT NOT NULL,"
+                                + "PRIMARY KEY(workflow_id, id))");
+                        s.execute("CREATE INDEX idx_eto_requirements_workflow ON eto_requirements(workflow_id)");
+                        s.execute("CREATE TABLE eto_clarifications("
+                                + "id TEXT PRIMARY KEY,"
+                                + "workflow_id TEXT NOT NULL REFERENCES eto_workflows(id) ON DELETE CASCADE,"
+                                + "kind TEXT NOT NULL DEFAULT 'QUESTION',"
+                                + "blocking INTEGER NOT NULL DEFAULT 0,"
+                                + "question TEXT NOT NULL,"
+                                + "reason TEXT NOT NULL DEFAULT '',"
+                                + "answer TEXT NOT NULL DEFAULT '',"
+                                + "status TEXT NOT NULL DEFAULT 'OPEN',"
+                                + "created_at TEXT NOT NULL,"
+                                + "answered_at TEXT)");
+                        s.execute("CREATE INDEX idx_eto_clarifications_workflow ON eto_clarifications(workflow_id)");
+                        s.execute("CREATE TABLE eto_tasks("
+                                + "id TEXT NOT NULL,"
+                                + "workflow_id TEXT NOT NULL REFERENCES eto_workflows(id) ON DELETE CASCADE,"
+                                + "parent_task_id TEXT,"
+                                + "title TEXT NOT NULL,"
+                                + "description TEXT NOT NULL DEFAULT '',"
+                                + "role TEXT NOT NULL DEFAULT 'BUILD',"
+                                + "dependencies_json TEXT NOT NULL DEFAULT '[]',"
+                                + "requirement_ids_json TEXT NOT NULL DEFAULT '[]',"
+                                + "affected_repository TEXT NOT NULL DEFAULT '',"
+                                + "affected_modules_json TEXT NOT NULL DEFAULT '[]',"
+                                + "expected_changes TEXT NOT NULL DEFAULT '',"
+                                + "required_tools_json TEXT NOT NULL DEFAULT '[]',"
+                                + "required_skills_json TEXT NOT NULL DEFAULT '[]',"
+                                + "required_resources_json TEXT NOT NULL DEFAULT '[]',"
+                                + "complexity TEXT NOT NULL DEFAULT 'MEDIUM',"
+                                + "risk TEXT NOT NULL DEFAULT 'MEDIUM',"
+                                + "implementation_strategy TEXT NOT NULL DEFAULT '',"
+                                + "verification_procedure TEXT NOT NULL DEFAULT '',"
+                                + "acceptance_criteria TEXT NOT NULL DEFAULT '',"
+                                + "deliverables_json TEXT NOT NULL DEFAULT '[]',"
+                                + "status TEXT NOT NULL DEFAULT 'PENDING',"
+                                + "attempts INTEGER NOT NULL DEFAULT 0,"
+                                + "evidence TEXT NOT NULL DEFAULT '',"
+                                + "error TEXT NOT NULL DEFAULT '',"
+                                + "started_at TEXT,"
+                                + "completed_at TEXT,"
+                                + "created_at TEXT NOT NULL,"
+                                + "updated_at TEXT NOT NULL,"
+                                + "PRIMARY KEY(workflow_id, id))");
+                        s.execute("CREATE INDEX idx_eto_tasks_workflow ON eto_tasks(workflow_id, status)");
+                        s.execute("CREATE TABLE eto_tests("
+                                + "id TEXT NOT NULL,"
+                                + "workflow_id TEXT NOT NULL REFERENCES eto_workflows(id) ON DELETE CASCADE,"
+                                + "requirement_id TEXT NOT NULL DEFAULT '',"
+                                + "task_id TEXT NOT NULL DEFAULT '',"
+                                + "test_type TEXT NOT NULL,"
+                                + "description TEXT NOT NULL DEFAULT '',"
+                                + "command TEXT NOT NULL DEFAULT '',"
+                                + "expected TEXT NOT NULL DEFAULT '',"
+                                + "status TEXT NOT NULL DEFAULT 'NOT_EXECUTED',"
+                                + "evidence TEXT NOT NULL DEFAULT '',"
+                                + "attempts INTEGER NOT NULL DEFAULT 0,"
+                                + "created_at TEXT NOT NULL,"
+                                + "updated_at TEXT NOT NULL,"
+                                + "PRIMARY KEY(workflow_id, id))");
+                        s.execute("CREATE INDEX idx_eto_tests_workflow ON eto_tests(workflow_id)");
+                        s.execute("CREATE TABLE eto_resource_leases("
+                                + "id TEXT PRIMARY KEY,"
+                                + "workflow_id TEXT NOT NULL REFERENCES eto_workflows(id) ON DELETE CASCADE,"
+                                + "task_id TEXT NOT NULL DEFAULT '',"
+                                + "resource_type TEXT NOT NULL,"
+                                + "requested REAL NOT NULL DEFAULT 0,"
+                                + "granted REAL NOT NULL DEFAULT 0,"
+                                + "unit TEXT NOT NULL DEFAULT '',"
+                                + "state TEXT NOT NULL DEFAULT 'ACTIVE',"
+                                + "lease_expires_at TEXT,"
+                                + "created_at TEXT NOT NULL,"
+                                + "released_at TEXT,"
+                                + "details TEXT NOT NULL DEFAULT '')");
+                        s.execute("CREATE INDEX idx_eto_leases_workflow ON eto_resource_leases(workflow_id, state)");
+                        s.execute("CREATE TABLE eto_acceptance("
+                                + "id TEXT NOT NULL,"
+                                + "workflow_id TEXT NOT NULL REFERENCES eto_workflows(id) ON DELETE CASCADE,"
+                                + "requirement_id TEXT NOT NULL DEFAULT '',"
+                                + "criterion TEXT NOT NULL,"
+                                + "mandatory INTEGER NOT NULL DEFAULT 1,"
+                                + "status TEXT NOT NULL DEFAULT 'PENDING',"
+                                + "evidence TEXT NOT NULL DEFAULT '',"
+                                + "verified_at TEXT,"
+                                + "PRIMARY KEY(workflow_id, id))");
+                        s.execute("CREATE INDEX idx_eto_acceptance_workflow ON eto_acceptance(workflow_id)");
+                        s.execute("CREATE TABLE eto_events("
+                                + "id TEXT PRIMARY KEY,"
+                                + "workflow_id TEXT NOT NULL REFERENCES eto_workflows(id) ON DELETE CASCADE,"
+                                + "type TEXT NOT NULL,"
+                                + "data_json TEXT NOT NULL DEFAULT '{}',"
+                                + "created_at TEXT NOT NULL)");
+                        s.execute("CREATE INDEX idx_eto_events_workflow ON eto_events(workflow_id, created_at)");
+                    }
+                }
             });
 }

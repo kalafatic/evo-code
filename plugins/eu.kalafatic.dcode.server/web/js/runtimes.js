@@ -114,7 +114,8 @@ window.DCodeRuntimes = (function () {
                 },
                 { label: 'Set as default', action: () => setDefaultRuntime(runtime, list) },
                 { label: 'Edit…', action: () => editRuntime(runtime) },
-                { label: 'Remove', danger: true, action: () => removeRuntime(runtime, list) }
+                { label: 'Remove', danger: true, action: () => removeRuntime(runtime, list) },
+                { label: 'CLEAN…', action: () => window.DCodeClean.open('SETTINGS', () => loadRuntimes(list)) }
             ]);
         };
         return li;

@@ -23,4 +23,8 @@ public interface AgentRegistry {
     Optional<AgentDefinition> defaultAgent();
 
     void setDefaultAgent(String id);
+
+    /** Reloads persisted custom agents/default from the backing store. */
+    default void reload() {
+    }
 }

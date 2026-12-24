@@ -139,6 +139,14 @@ public final class SessionNavigatorView extends ViewPart implements Ui.Refreshab
                             SessionNavigatorView.this::refreshContent);
                 }
             });
+            menu.add(new org.eclipse.jface.action.Separator());
+            menu.add(new Action("CLEAN…") {
+                @Override
+                public void run() {
+                    eu.kalafatic.dcode.ui.clean.CleanSupport.run(table.getShell(),
+                            "SESSIONS_CHATS");
+                }
+            });
         });
         table.setMenu(manager.createContextMenu(table));
     }

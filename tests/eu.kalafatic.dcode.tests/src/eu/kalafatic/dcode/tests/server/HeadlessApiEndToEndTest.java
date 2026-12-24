@@ -183,6 +183,13 @@ class HeadlessApiEndToEndTest {
         String sessionId = session.path("id").asText();
         assertEquals("CREATED", session.path("state").asText());
 
+        JsonNode setupSession = ok("POST", "/api/v1/sessions",
+                "{\"title\":\"setup session\",\"workspaceId\":\"" + workspaceId
+                        + "\",\"metadata\":{\"repositoryId\":\"r1\","
+                        + "\"repositoryName\":\"project\"}}");
+        assertEquals("project",
+                setupSession.path("metadata").path("repositoryName").asText());
+
         ok("POST", "/api/v1/sessions/" + sessionId + "/start",
                 "{\"task\":\"Create a marker file\"}");
 

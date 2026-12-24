@@ -239,6 +239,13 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
                 DesktopActions.openTerminalIn(workspace.rootPath());
             }
         });
+        menu.add(new Separator());
+        menu.add(new Action("CLEAN…") {
+            @Override
+            public void run() {
+                eu.kalafatic.dcode.ui.clean.CleanSupport.run(tree.getShell(), "PROJECTS");
+            }
+        });
     }
 
     /**
@@ -364,6 +371,14 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
                                 args("repository", repoNode.repositoryName())),
                         json -> Ui.log("Java tooling: " + json.toString()),
                         "java_project_structure");
+            }
+        });
+        menu.add(new Separator());
+        menu.add(new Action("CLEAN…") {
+            @Override
+            public void run() {
+                eu.kalafatic.dcode.ui.clean.CleanSupport.run(tree.getShell(),
+                        "REPOSITORIES");
             }
         });
     }

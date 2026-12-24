@@ -746,6 +746,28 @@ public final class EvoCodeConfigurationService {
         }
     }
 
+    /**
+     * Deletes one configuration backup by id after validating the id cannot escape the
+     * backup directory. Used by unified CLEAN retention.
+     */
+    public synchronized boolean deleteBackup(String backupId) {
+        if (backupId == null || backupId.isBlank() || backupId.contains("/")
+                || backupId.contains("\\") || backupId.contains("..")) {
+            throw new IllegalArgumentException("Invalid backup id");
+        }
+        Path file = backupDir.resolve(backupId).normalize();
+        if (!file.startsWith(backupDir.normalize()) || !Files.isRegularFile(file)) {
+            return false;
+        }
+        try {
+            Files.deleteIfExists(file);
+            return true;
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to delete backup " + backupId + ": "
+                    + e.getMessage(), e);
+        }
+    }
+
     private void backupCurrentFile(String reason) {
         if (!Files.isRegularFile(configFile)) return;
         try {

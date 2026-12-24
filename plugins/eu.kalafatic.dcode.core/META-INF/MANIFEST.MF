@@ -11,6 +11,7 @@ Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=21))"
 Import-Package: org.osgi.framework;version="[1.10.0,2.0.0)"
 Export-Package: eu.kalafatic.dcode.core,
  eu.kalafatic.dcode.core.config,
+ eu.kalafatic.dcode.core.eto,
  eu.kalafatic.dcode.core.event,
  eu.kalafatic.dcode.core.lifecycle,
  eu.kalafatic.dcode.core.log,

@@ -104,6 +104,14 @@ public final class ModelsView extends ViewPart implements Ui.Refreshable {
                     refreshContent();
                 }
             });
+            menu.add(new org.eclipse.jface.action.Separator());
+            menu.add(new Action("CLEAN…") {
+                @Override
+                public void run() {
+                    eu.kalafatic.dcode.ui.clean.CleanSupport.run(tree.getShell(),
+                            "EVO_MODELS");
+                }
+            });
         });
         tree.setMenu(manager.createContextMenu(tree));
     }

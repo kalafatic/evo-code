@@ -27,6 +27,7 @@ window.DCodeApp = (function () {
 
     // ---- shared runtime/model selection (single source of truth) ----
     const selectionListeners = [];
+    const workspaceListeners = [];
     const WORKSPACE_KEY = 'dcode.workspace.id';
 
     function readSavedWorkspaceId() {
@@ -77,6 +78,41 @@ window.DCodeApp = (function () {
         if (typeof fn !== 'function') { return; }
         selectionListeners.push(fn);
         try { fn(getSelection()); } catch (e) { /* initial call isolated */ }
+    }
+
+    /** Snapshot of the active workspace/repository setup shared by the top bar and chats. */
+    function getWorkspaceContext() {
+        const ws = state.workspace || null;
+        const repo = state.repository || null;
+        return {
+            workspaceId: ws ? ws.id : '',
+            workspaceName: ws ? (ws.name || ws.id) : '',
+            workspaceRoot: ws ? (ws.rootPath || '') : '',
+            workspaces: (state.workspaces || []).slice(),
+            repositories: ws && ws.repositories ? ws.repositories.slice() : [],
+            repositoryId: repo ? repo.id : '',
+            repositoryName: repo ? (repo.name || repo.id) : '',
+            repositoryPath: repo ? (repo.localPath || '') : '',
+            sessionId: state.session ? state.session.id : ''
+        };
+    }
+
+    function notifyWorkspaceContext() {
+        const ctx = getWorkspaceContext();
+        workspaceListeners.slice().forEach((fn) => {
+            try { fn(ctx); } catch (e) { /* listener failure isolated */ }
+        });
+    }
+
+    /** Subscribes to workspace/repository setup changes; returns an unsubscribe function. */
+    function onWorkspaceContext(fn) {
+        if (typeof fn !== 'function') { return () => {}; }
+        workspaceListeners.push(fn);
+        try { fn(getWorkspaceContext()); } catch (e) { /* initial call isolated */ }
+        return () => {
+            const index = workspaceListeners.indexOf(fn);
+            if (index >= 0) { workspaceListeners.splice(index, 1); }
+        };
     }
 
     // ---- per-model failure memory (guides the selector away from broken models) ----
@@ -312,7 +348,7 @@ window.DCodeApp = (function () {
                 // Make the chat immediately discoverable: the first time the backend
                 // becomes ready with no tab open, show the Chat tab.
                 if (!state.activeTab) {
-                    openChat();
+                    openChat({ title: 'Chat', restoreSession: true });
                 }
                 return;
             }
@@ -654,28 +690,53 @@ window.DCodeApp = (function () {
             DCodeTooling.render(content);
         } else if (view === 'activity') {
             renderActivity(content);
+        } else if (view === 'eto') {
+            DCodeEto.render(content);
         }
         refreshTopbarControls();
     }
 
-    /** Opens (or focuses) the prominent Chat tab in the main work area. */
-    function openChat() {
-        const id = 'chat';
-        if (!state.tabs.has(id)) {
-            state.tabs.set(id, {
-                title: 'Chat',
-                render: () => window.DCodeChat.render()
-            });
-        }
+    /**
+     * Opens a NEW chat tab in the main work area. Each chat tab owns its own session,
+     * transcript and composer state; existing chat tabs are never reused or overwritten.
+     */
+    function openChat(options) {
+        options = options || {};
+        state.chatCounter = (state.chatCounter || 0) + 1;
+        const id = 'chat:' + Date.now().toString(36) + ':' + state.chatCounter;
+        const title = options.title || ('New chat'
+            + (state.chatCounter > 1 ? ' ' + state.chatCounter : ''));
+        state.tabs.set(id, {
+            title: title,
+            keepAlive: true,
+            render: () => window.DCodeChat.render({
+                tabId: id,
+                restoreSession: !!options.restoreSession,
+                initialSessionId: options.sessionId || ''
+            })
+        });
         state.activeTab = id;
         renderTabs();
+        logConsole('info', 'Opened new chat tab: ' + title);
+        return id;
     }
 
-    /** Wires the top-bar Chat button and the left-nav Chat entry. */
+    /** Updates a tab's visible title without re-rendering its live content. */
+    function setTabTitle(id, title) {
+        const tab = state.tabs.get(id);
+        if (!tab || !title) { return; }
+        const next = String(title);
+        if (tab.title === next) { return; }
+        tab.title = next;
+        paintTabsBar();
+    }
+
+    /** Wires the top-bar Chat button and the left-nav Chat entry (new chat tab). */
     function wireChat() {
         const btn = document.getElementById('btn-chat');
         if (btn) {
             btn.onclick = () => openChat();
+            btn.title = 'Open a new chat tab';
         }
         const nav = document.getElementById('nav-chat');
         if (nav) {
@@ -684,6 +745,7 @@ window.DCodeApp = (function () {
                 nav.classList.add('active');
                 openChat();
             };
+            nav.title = 'Open a new chat tab';
         }
         const placeholder = document.getElementById('placeholder-chat');
         if (placeholder) {
@@ -704,6 +766,13 @@ window.DCodeApp = (function () {
         const repoSel = document.getElementById('top-repository');
         if (repoSel) {
             repoSel.onchange = () => {
+                if (repoSel.value === '__add_repository__') {
+                    const previousId = state.repository ? state.repository.id : '';
+                    browseAndAddRepository(state.workspace ? state.workspace.id : '');
+                    if (previousId) { repoSel.value = previousId; }
+                    else { refreshRepositorySelector(); }
+                    return;
+                }
                 const repos = (state.workspace && state.workspace.repositories) || [];
                 const repo = repos.find((r) => r.id === repoSel.value) || null;
                 state.repository = repo;
@@ -713,7 +782,14 @@ window.DCodeApp = (function () {
                     logConsole('info', 'No repository selected.');
                 }
                 updateInspector();
+                notifyWorkspaceContext();
             };
+        }
+        const addRepository = document.getElementById('btn-repository-add');
+        if (addRepository) {
+            addRepository.onclick = () => openAddRepositoryModal({
+                workspaceId: state.workspace ? state.workspace.id : ''
+            });
         }
         const newWorkspace = document.getElementById('btn-workspace-new');
         if (newWorkspace) { newWorkspace.onclick = () => openModal('new-workspace'); }
@@ -883,9 +959,14 @@ window.DCodeApp = (function () {
         const repos = (state.workspace && state.workspace.repositories) || [];
         sel.innerHTML = '';
         if (!repos.length) {
-            sel.appendChild(new Option('(no repositories)', ''));
+            const add = new Option('＋ Browse & add repository…', '__add_repository__');
+            add.title = 'Browse for a project folder and add it as a repository to the active workspace';
+            sel.appendChild(add);
+            sel.title = 'No repositories in this workspace — choose Add repository… '
+                + 'or the + button to connect a project folder';
             state.repository = null;
             updateInspector();
+            notifyWorkspaceContext();
             return;
         }
         repos.forEach((repo) => {
@@ -893,12 +974,73 @@ window.DCodeApp = (function () {
             option.title = repo.localPath || repo.id;
             sel.appendChild(option);
         });
+        const addOption = new Option('＋ Browse & add repository…', '__add_repository__');
+        addOption.title = 'Browse for another project folder and add it to this workspace';
+        sel.appendChild(addOption);
+        sel.title = 'Repository in the active workspace';
         const previous = state.repository
             && repos.find((r) => r.id === state.repository.id);
         const chosen = previous || repos[0];
         sel.value = chosen.id;
         state.repository = chosen;
         updateInspector();
+        notifyWorkspaceContext();
+    }
+
+    /** Selects a repository in the active workspace (used by chat setup and modals). */
+    function selectRepositoryById(id) {
+        if (!id) { return; }
+        const repos = (state.workspace && state.workspace.repositories) || [];
+        const repo = repos.find((r) => r.id === id || r.name === id);
+        if (!repo) { return; }
+        state.repository = repo;
+        const sel = document.getElementById('top-repository');
+        if (sel) { sel.value = repo.id; }
+        updateInspector();
+        notifyWorkspaceContext();
+        logConsole('info', 'Active repository: ' + (repo.name || repo.id));
+    }
+
+    /** Opens the Add repository dialog for the given (or active) workspace. */
+    function openAddRepositoryModal(payload) {
+        const data = payload || {};
+        if (!data.workspaceId && state.workspace) {
+            data.workspaceId = state.workspace.id;
+        }
+        openModal('add-repository', data);
+    }
+
+    /**
+     * Repository-combo quick add: browse for a project folder first, then open the
+     * Add repository dialog prefilled with that folder and a derived name.
+     */
+    function browseAndAddRepository(workspaceId) {
+        const ws = (state.workspaces || []).find((w) => w.id === workspaceId)
+            || state.workspace || null;
+        if (!ws) {
+            openModal('new-workspace');
+            return;
+        }
+        const initial = ws.rootPath || '';
+        const openPrefilled = (selected) => {
+            if (!selected) { return; }
+            openAddRepositoryModal({
+                workspaceId: ws.id,
+                prefillPath: selected,
+                prefillName: folderName(selected),
+                focusSubmit: true
+            });
+        };
+        const nav = window.DCodeNav;
+        if (nav && typeof nav.hasFolderBridge === 'function' && nav.hasFolderBridge()) {
+            const selected = nav.pickFolder(initial);
+            openPrefilled(selected);
+            return;
+        }
+        openModal('folder-browser', {
+            initialPath: initial,
+            onSelect: openPrefilled
+        });
     }
 
     /** Updates the tabbed context inspector from the live application state. */
@@ -1064,8 +1206,9 @@ window.DCodeApp = (function () {
         }
     }
 
-    function openWorkspace(workspace) {
+    function openWorkspace(workspace, options) {
         if (!workspace) { return; }
+        options = options || {};
         state.workspace = workspace;
         saveWorkspaceId(workspace.id);
         const wsSel = document.getElementById('top-workspace');
@@ -1078,11 +1221,54 @@ window.DCodeApp = (function () {
             openModal('set-workspace-root', { workspace: workspace });
             return;
         }
-        // Show the workspace contents in the main work area so switching the
-        // workspace has a visible, useful effect (the explorer remains on the left).
-        openTab('workspace:' + workspace.id, 'Workspace — ' + (workspace.name || workspace.id),
-            () => DCodeExplorer.renderFileTree(workspace));
+        if (options.openTab !== false) {
+            // Show the workspace contents in the main work area so switching the
+            // workspace has a visible, useful effect (the explorer remains on the left).
+            openTab('workspace:' + workspace.id, 'Workspace — '
+                + (workspace.name || workspace.id),
+                () => DCodeExplorer.renderFileTree(workspace));
+        }
         logConsole('info', 'Active workspace: ' + (workspace.name || workspace.id));
+    }
+
+    /**
+     * Re-fetches workspaces, updates the topbar selectors and optionally selects a
+     * workspace/repository (used after adding repositories/workspaces).
+     */
+    function refreshWorkspaces(preferredWorkspaceId, preferredRepositoryId) {
+        return DCodeApi.get('/api/v1/workspaces').then((workspaces) => {
+            state.workspaces = workspaces || [];
+            let target = null;
+            if (preferredWorkspaceId) {
+                target = state.workspaces.find((w) => w.id === preferredWorkspaceId) || null;
+            }
+            if (!target && state.workspace) {
+                target = state.workspaces.find((w) => w.id === state.workspace.id) || null;
+            }
+            if (!target) { target = state.workspaces[0] || null; }
+            state.workspace = target;
+            const wsSel = document.getElementById('top-workspace');
+            if (wsSel) {
+                wsSel.innerHTML = '';
+                if (!state.workspaces.length) {
+                    wsSel.appendChild(new Option('(no workspaces)', ''));
+                } else {
+                    state.workspaces.forEach((w) =>
+                        wsSel.appendChild(new Option(w.name, w.id)));
+                    if (target) { wsSel.value = target.id; }
+                }
+            }
+            if (target) { saveWorkspaceId(target.id); } else { saveWorkspaceId(''); }
+            if (preferredRepositoryId && target) {
+                const repo = (target.repositories || []).find((r) =>
+                    r.id === preferredRepositoryId || r.name === preferredRepositoryId);
+                if (repo) { state.repository = repo; }
+            }
+            refreshRepositorySelector();
+            updateInspector();
+            notifyWorkspaceContext();
+            return target;
+        });
     }
 
     /** Last path segment of a filesystem path (local helper, no dependencies). */
@@ -1095,11 +1281,11 @@ window.DCodeApp = (function () {
      * Selects a workspace by id (used by the Settings page "Use" action through
      * the embedded bridge). Opens its file tree like the top-bar selector.
      */
-    function selectWorkspaceById(id) {
+    function selectWorkspaceById(id, options) {
         if (!id) { return; }
         const workspace = (state.workspaces || []).find((w) => w.id === id);
         if (workspace) {
-            openWorkspace(workspace);
+            openWorkspace(workspace, options || {});
         } else {
             saveWorkspaceId(id);
             refreshTopbarControls();
@@ -1289,13 +1475,30 @@ window.DCodeApp = (function () {
         appendBottomLine('panel-events', 'event', summary);
     }
 
-    function openTab(id, title, render) {
-        state.tabs.set(id, { title, render });
+    function openTab(id, title, render, options) {
+        options = options || {};
+        if (!state.tabs.has(id)) {
+            state.tabs.set(id, { title, render, keepAlive: !!options.keepAlive });
+        } else {
+            state.tabs.get(id).title = title;
+        }
         state.activeTab = id;
         renderTabs();
     }
 
     function closeTab(id) {
+        const tab = state.tabs.get(id);
+        if (tab) {
+            try {
+                if (tab.node && typeof tab.node._destroy === 'function') {
+                    tab.node._destroy();
+                }
+                if (typeof tab.onClose === 'function') { tab.onClose(); }
+                if (tab.node && tab.node.parentNode) {
+                    tab.node.parentNode.removeChild(tab.node);
+                }
+            } catch (e) { /* cleanup must not block closing */ }
+        }
         state.tabs.delete(id);
         if (state.activeTab === id) {
             state.activeTab = state.tabs.size > 0
@@ -1304,12 +1507,14 @@ window.DCodeApp = (function () {
         renderTabs();
     }
 
-    function renderTabs() {
+    function paintTabsBar() {
         const bar = document.getElementById('tabs-bar');
+        if (!bar) { return; }
         bar.innerHTML = '';
         for (const [id, tab] of state.tabs) {
             const el = document.createElement('div');
             el.className = 'tab' + (id === state.activeTab ? ' active' : '');
+            el.title = tab.title || '';
             const label = document.createElement('span');
             label.textContent = tab.title;
             el.appendChild(label);
@@ -1327,6 +1532,18 @@ window.DCodeApp = (function () {
             };
             bar.appendChild(el);
         }
+        const newTab = document.createElement('button');
+        newTab.type = 'button';
+        newTab.className = 'tab-new';
+        newTab.title = 'New chat tab';
+        newTab.setAttribute('aria-label', 'New chat tab');
+        newTab.textContent = '＋';
+        newTab.onclick = () => openChat();
+        bar.appendChild(newTab);
+    }
+
+    function renderTabs() {
+        paintTabsBar();
         renderTab(state.activeTab);
         updateInspector();
     }
@@ -1339,12 +1556,26 @@ window.DCodeApp = (function () {
                 + 'No tab open.</div></div>';
             return;
         }
+        if (tab.keepAlive && tab.node) {
+            content.innerHTML = '';
+            content.appendChild(tab.node);
+            return;
+        }
         content.innerHTML = '';
-        Promise.resolve(tab.render()).then((rendered) => {
-            if (rendered instanceof Node) {
+        const appendRendered = (rendered) => {
+            if (!(rendered instanceof Node)) { return; }
+            if (tab.keepAlive) { tab.node = rendered; }
+            if (state.tabs.get(id) === tab && state.activeTab === id) {
+                content.innerHTML = '';
                 content.appendChild(rendered);
             }
-        });
+        };
+        const rendered = tab.render();
+        if (rendered && typeof rendered.then === 'function') {
+            Promise.resolve(rendered).then(appendRendered);
+        } else {
+            appendRendered(rendered);
+        }
     }
 
     function showContextMenu(event, items) {
@@ -1515,6 +1746,10 @@ window.DCodeApp = (function () {
             buildEditWorkspace(modal, overlay, payload || {});
             return;
         }
+        if (kind === 'add-repository') {
+            buildAddRepository(modal, overlay, payload || {});
+            return;
+        }
         if (kind === 'remove-workspace') {
             buildRemoveWorkspace(modal, overlay, payload || {});
             return;
@@ -1524,6 +1759,7 @@ window.DCodeApp = (function () {
             return;
         }
         if (kind === 'new-workspace') {
+            const wsPayload = payload || {};
             modalTitle(modal, 'Create workspace', overlay);
             const body = modalBody(modal);
             body.appendChild(field('Name', 'ws-name'));
@@ -1570,8 +1806,10 @@ window.DCodeApp = (function () {
             const hint = document.createElement('div');
             hint.className = 'muted';
             hint.textContent = 'Root folder is required. Use Browse… to choose (or create) '
-                + 'a folder on the server. Leave the repository name empty to skip adding '
-                + 'the folder as a repository.';
+                + 'a folder on the server. Enter a repository name to connect the folder '
+                + 'as a project repository immediately, or leave it empty and use '
+                + '+ Add repository later. A session needs a workspace and repository '
+                + 'to see project files.';
             body.appendChild(hint);
             const createError = document.createElement('div');
             createError.className = 'muted';
@@ -1598,31 +1836,47 @@ window.DCodeApp = (function () {
                         return;
                     }
                     try {
-                        const created = await DCodeApi.post('/api/v1/workspaces', {
+                        let workspace = await DCodeApi.post('/api/v1/workspaces', {
                             name: name,
                             rootPath: rootPath
                         });
                         const repoName = repoInput.value.trim();
+                        let addedRepo = null;
                         if (repoName && rootPath) {
                             try {
-                                await DCodeApi.post('/api/v1/workspaces/'
-                                    + created.id + '/repositories', {
+                                workspace = await DCodeApi.post('/api/v1/workspaces/'
+                                    + workspace.id + '/repositories', {
                                     name: repoName,
                                     localPath: rootPath
                                 });
+                                const repos = workspace.repositories || [];
+                                addedRepo = repos.find((repo) => repo.name === repoName
+                                    && repo.localPath === rootPath)
+                                    || repos[repos.length - 1] || null;
                             } catch (repoError) {
                                 logConsole('warning', 'workspace created but the '
                                     + 'repository could not be added: '
                                     + repoError.message);
                             }
                         }
-                        logConsole('success', 'workspace created: ' + created.id);
-                        saveWorkspaceId(created.id);
-                        state.workspace = created;
+                        logConsole('success', 'workspace created: ' + workspace.id);
+                        saveWorkspaceId(workspace.id);
+                        state.workspace = workspace;
                         overlay.remove();
-                        refreshTopbarControls();
-                        renderView('workspace');
-                        openWorkspace(created);
+                        refreshWorkspaces(workspace.id, addedRepo ? addedRepo.id : '')
+                            .then(() => {
+                                renderView('workspace');
+                                if (wsPayload.openTab !== false) {
+                                    openWorkspace(workspace);
+                                } else {
+                                    notifyWorkspaceContext();
+                                }
+                                if (typeof wsPayload.onCreated === 'function') {
+                                    try {
+                                        wsPayload.onCreated(workspace, addedRepo);
+                                    } catch (e) { /* non-fatal */ }
+                                }
+                            }).catch((e) => reportError('refresh workspaces', e));
                     } catch (e) {
                         createError.textContent = e.message || String(e);
                         reportError('create workspace', e);
@@ -1635,27 +1889,89 @@ window.DCodeApp = (function () {
             modalTitle(modal, 'New session', overlay);
             const body = modalBody(modal);
             body.appendChild(field('Title', 'sess-title'));
-            const wsSelect = field('Workspace', 'sess-workspace');
-            body.appendChild(wsSelect);
+            const makeSelectField = (labelText) => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'field';
+                const label = document.createElement('label');
+                label.textContent = labelText;
+                wrapper.appendChild(label);
+                return wrapper;
+            };
+            const wsField = makeSelectField('Workspace');
+            body.appendChild(wsField);
             const select = document.createElement('select');
             select.id = 'sess-workspace-select';
-            wsSelect.appendChild(select);
-            DCodeApi.get('/api/v1/workspaces').then((workspaces) => {
-                for (const workspace of workspaces) {
-                    const option = document.createElement('option');
-                    option.value = workspace.id;
-                    option.textContent = workspace.name;
-                    select.appendChild(option);
+            wsField.appendChild(select);
+            const repoField = makeSelectField('Repository');
+            body.appendChild(repoField);
+            const repoSelect = document.createElement('select');
+            repoSelect.id = 'sess-repository-select';
+            repoField.appendChild(repoSelect);
+            const setupHint = document.createElement('div');
+            setupHint.className = 'muted';
+            setupHint.id = 'sess-setup-hint';
+            body.appendChild(setupHint);
+            let workspaceList = [];
+            const fillRepositories = () => {
+                const ws = workspaceList.find((w) => w.id === select.value);
+                const repos = (ws && ws.repositories) || [];
+                repoSelect.innerHTML = '';
+                repoSelect.appendChild(new Option('(no repository selected)', ''));
+                repos.forEach((repo) => repoSelect.appendChild(
+                    new Option(repo.name || repo.id, repo.id)));
+                if (!repos.length) {
+                    setupHint.textContent = ws
+                        ? 'Workspace "' + ws.name + '" has no repositories. Add one to '
+                            + 'connect the project folder this session should work in.'
+                        : 'Choose a workspace with a repository. You can add a repository '
+                            + 'from the Workspace Explorer, top bar, or Session setup bar.';
+                } else {
+                    setupHint.textContent = 'Select the workspace and repository this session '
+                        + 'should work in. Workspace and repository are persisted in the '
+                        + 'session metadata and used as chat project context.';
                 }
+            };
+            DCodeApi.get('/api/v1/workspaces').then((workspaces) => {
+                workspaceList = workspaces || [];
+                state.workspaces = workspaceList;
+                select.innerHTML = '';
+                workspaceList.forEach((workspace) =>
+                    select.appendChild(new Option(workspace.name, workspace.id)));
+                if (state.workspace && workspaceList.some((w) => w.id === state.workspace.id)) {
+                    select.value = state.workspace.id;
+                }
+                fillRepositories();
+                if (state.repository) { repoSelect.value = state.repository.id; }
+            }).catch((e) => {
+                setupHint.textContent = 'Workspaces could not be loaded: ' + (e.message || e);
             });
+            select.onchange = fillRepositories;
+            const addRepoButton = document.createElement('button');
+            addRepoButton.className = 'btn btn-small';
+            addRepoButton.type = 'button';
+            addRepoButton.textContent = '+ Add repository…';
+            addRepoButton.title = 'Add a repository project folder to the selected workspace';
+            addRepoButton.onclick = () => {
+                openModal('add-repository', {
+                    workspaceId: select.value,
+                    onAdded: (updatedWorkspace, addedRepo) => {
+                        const idx = workspaceList.findIndex((w) => w.id === updatedWorkspace.id);
+                        if (idx >= 0) { workspaceList[idx] = updatedWorkspace; }
+                        else { workspaceList.push(updatedWorkspace); }
+                        fillRepositories();
+                        if (addedRepo) { repoSelect.value = addedRepo.id; }
+                    }
+                });
+            };
+            repoField.appendChild(addRepoButton);
             // per-session runtime/model selection (same shared backend as the RCP IDE)
-            const runtimeField = field('Runtime', 'sess-runtime');
+            const runtimeField = makeSelectField('Runtime');
             body.appendChild(runtimeField);
             const runtimeSelect = document.createElement('select');
             runtimeSelect.id = 'sess-runtime-select';
             runtimeField.appendChild(runtimeSelect);
             DCodeRuntimes.populateRuntimeSelect(runtimeSelect, true);
-            const modelField = field('Model', 'sess-model');
+            const modelField = makeSelectField('Model');
             body.appendChild(modelField);
             const modelSelect = document.createElement('select');
             modelSelect.id = 'sess-model-select';
@@ -1667,11 +1983,19 @@ window.DCodeApp = (function () {
                 label: 'Create', primary: true,
                 action: async () => {
                     try {
+                        const chosenWs = workspaceList.find((w) => w.id === select.value);
+                        const chosenRepo = ((chosenWs && chosenWs.repositories) || [])
+                            .find((r) => r.id === repoSelect.value) || null;
                         const created = await DCodeApi.post('/api/v1/sessions', {
                             title: document.getElementById('sess-title').value,
                             workspaceId: select.value,
                             providerId: runtimeSelect.value || null,
-                            modelId: modelSelect.value || null
+                            modelId: modelSelect.value || null,
+                            metadata: chosenRepo ? {
+                                repositoryId: chosenRepo.id || '',
+                                repositoryName: chosenRepo.name || '',
+                                repositoryPath: chosenRepo.localPath || ''
+                            } : undefined
                         });
                         logConsole('success', 'session created: ' + created.id);
                         overlay.remove();
@@ -2079,6 +2403,223 @@ window.DCodeApp = (function () {
         }]);
     }
 
+    /** Adds a repository folder to a workspace and refreshes workspace/repository setup. */
+    function buildAddRepository(modal, overlay, payload) {
+        payload = payload || {};
+        modalTitle(modal, 'Add repository', overlay);
+        const body = modalBody(modal);
+
+        const wsField = document.createElement('div');
+        wsField.className = 'field';
+        const wsLabel = document.createElement('label');
+        wsLabel.textContent = 'Workspace';
+        wsField.appendChild(wsLabel);
+        const wsSelect = document.createElement('select');
+        wsSelect.id = 'add-repo-workspace-select';
+        wsField.appendChild(wsSelect);
+        body.appendChild(wsField);
+
+        body.appendChild(field('Name', 'add-repo-name'));
+
+        const pathField = document.createElement('div');
+        pathField.className = 'field';
+        pathField.innerHTML = '<label>Local path (server folder)</label>';
+        const pathRow = document.createElement('div');
+        pathRow.className = 'field-row';
+        const pathInput = document.createElement('input');
+        pathInput.type = 'text';
+        pathInput.id = 'add-repo-path';
+        pathInput.placeholder = '/path/to/project';
+        const browse = document.createElement('button');
+        browse.className = 'btn btn-small';
+        browse.textContent = 'Browse…';
+        browse.type = 'button';
+        browse.title = 'Choose the project folder on the machine running EVO-Code';
+        browse.onclick = () => {
+            const nav = window.DCodeNav;
+            if (nav && nav.hasFolderBridge()) {
+                const selected = nav.pickFolder(pathInput.value.trim());
+                if (selected) { setRepoPath(selected); }
+                return;
+            }
+            openModal('folder-browser', {
+                initialPath: pathInput.value.trim(),
+                onSelect: (selected) => setRepoPath(selected)
+            });
+        };
+        const useRoot = document.createElement('button');
+        useRoot.className = 'btn btn-small';
+        useRoot.type = 'button';
+        useRoot.textContent = 'Use workspace root';
+        useRoot.title = 'Use the active workspace root folder as the repository path';
+        useRoot.onclick = () => {
+            const ws = selectedWorkspace();
+            if (ws && ws.rootPath) {
+                setRepoPath(ws.rootPath);
+                const nameInput = document.getElementById('add-repo-name');
+                if (nameInput && !nameInput.value.trim()) {
+                    nameInput.value = folderName(ws.rootPath);
+                }
+            }
+        };
+        pathRow.appendChild(pathInput);
+        pathRow.appendChild(browse);
+        pathRow.appendChild(useRoot);
+        pathField.appendChild(pathRow);
+        body.appendChild(pathField);
+
+        function setRepoPath(selected) {
+            pathInput.value = selected;
+            const nameInput = document.getElementById('add-repo-name');
+            if (nameInput && !nameInput.value.trim()) {
+                nameInput.value = folderName(selected);
+            }
+        }
+
+        body.appendChild(field('Remote URL (optional)', 'add-repo-remote'));
+
+        const readOnlyRow = document.createElement('label');
+        readOnlyRow.className = 'field';
+        readOnlyRow.style.display = 'flex';
+        readOnlyRow.style.alignItems = 'center';
+        readOnlyRow.style.gap = '6px';
+        const readOnly = document.createElement('input');
+        readOnly.type = 'checkbox';
+        readOnly.id = 'add-repo-readonly';
+        const readOnlyText = document.createElement('span');
+        readOnlyText.textContent = 'Read-only repository (rejects mutations)';
+        readOnlyRow.appendChild(readOnly);
+        readOnlyRow.appendChild(readOnlyText);
+        body.appendChild(readOnlyRow);
+
+        const hint = document.createElement('div');
+        hint.className = 'muted';
+        hint.textContent = 'A repository connects a project folder to this workspace. '
+            + 'After adding it, choose it in the top bar or the Session setup bar so '
+            + 'chats and sessions work in that project.';
+        body.appendChild(hint);
+
+        const error = document.createElement('div');
+        error.className = 'muted';
+        error.style.color = 'var(--err)';
+        body.appendChild(error);
+
+        function selectedWorkspace() {
+            const wsId = wsSelect.value;
+            return (state.workspaces || []).find((w) => w.id === wsId)
+                || (state.workspace && state.workspace.id === wsId ? state.workspace : null);
+        }
+
+        function populateWorkspaces(list) {
+            wsSelect.innerHTML = '';
+            if (!list || !list.length) {
+                wsSelect.appendChild(new Option('(no workspaces — create one first)', ''));
+                return;
+            }
+            list.forEach((w) => wsSelect.appendChild(new Option(w.name, w.id)));
+            const wanted = payload.workspaceId
+                || (state.workspace ? state.workspace.id : '') || list[0].id;
+            if (list.some((w) => w.id === wanted)) { wsSelect.value = wanted; }
+        }
+
+        const applyPrefill = () => {
+            if (payload.prefillPath) {
+                pathInput.value = payload.prefillPath;
+            }
+            if (payload.prefillName) {
+                const nameInput = document.getElementById('add-repo-name');
+                if (nameInput) { nameInput.value = payload.prefillName; }
+            }
+            if (payload.focusSubmit) {
+                const nameInput = document.getElementById('add-repo-name');
+                if (nameInput) { nameInput.focus(); nameInput.select(); }
+            }
+        };
+
+        if (state.workspaces && state.workspaces.length) {
+            populateWorkspaces(state.workspaces);
+            applyPrefill();
+        } else {
+            DCodeApi.get('/api/v1/workspaces').then((list) => {
+                state.workspaces = list || [];
+                populateWorkspaces(state.workspaces);
+                applyPrefill();
+            }).catch((e) => {
+                error.textContent = 'Workspaces could not be loaded: ' + (e.message || e);
+            });
+        }
+
+        wsSelect.onchange = () => {
+            if (!pathInput.value.trim()) {
+                const ws = selectedWorkspace();
+                if (ws && ws.rootPath) {
+                    setRepoPath(ws.rootPath);
+                }
+            }
+        };
+
+        modalActions(modal, [{
+            label: 'Cancel',
+            action: () => overlay.remove()
+        }, {
+            label: 'Add repository', primary: true,
+            action: async () => {
+                const wsId = wsSelect.value;
+                const name = document.getElementById('add-repo-name').value.trim();
+                const localPath = pathInput.value.trim();
+                const remoteUrl = document.getElementById('add-repo-remote').value.trim();
+                if (!wsId) {
+                    error.textContent = 'Choose or create a workspace first.';
+                    wsSelect.focus();
+                    return;
+                }
+                if (!name) {
+                    error.textContent = 'Repository name is required.';
+                    document.getElementById('add-repo-name').focus();
+                    return;
+                }
+                if (!localPath) {
+                    error.textContent = 'Local path is required. Use Browse… or Use workspace root.';
+                    pathInput.focus();
+                    return;
+                }
+                try {
+                    const updated = await DCodeApi.post('/api/v1/workspaces/'
+                        + encodeURIComponent(wsId) + '/repositories', {
+                        name: name,
+                        localPath: localPath,
+                        remoteUrl: remoteUrl || undefined,
+                        branch: '',
+                        accessPolicy: readOnly.checked ? 'READ_ONLY' : 'READ_WRITE'
+                    });
+                    const repos = updated.repositories || [];
+                    const added = repos.find((r) => r.name === name
+                        && r.localPath === localPath) || repos[repos.length - 1] || null;
+                    const index = (state.workspaces || []).findIndex(
+                        (candidate) => candidate.id === updated.id);
+                    if (index >= 0) { state.workspaces[index] = updated; }
+                    else { state.workspaces = (state.workspaces || []).concat([updated]); }
+                    state.workspace = updated;
+                    saveWorkspaceId(updated.id);
+                    overlay.remove();
+                    logConsole('success', 'Repository "' + name + '" added to workspace '
+                        + (updated.name || updated.id));
+                    refreshWorkspaces(updated.id, added ? added.id : '').then(() => {
+                        if (added) { selectRepositoryById(added.id); }
+                        updateInspector();
+                        if (state.view === 'workspace') { renderView('workspace'); }
+                        if (typeof payload.onAdded === 'function') {
+                            try { payload.onAdded(updated, added); } catch (e) { /* non-fatal */ }
+                        }
+                    }).catch((e) => reportError('refresh workspaces', e));
+                } catch (e) {
+                    error.textContent = e.message || String(e);
+                    reportError('add repository', e);
+                }
+            }
+        }]);
+    }
+
     /** Renames a workspace and/or changes its server-side root folder. */
     function buildEditWorkspace(modal, overlay, payload) {
         const workspace = payload.workspace;
@@ -2272,8 +2813,17 @@ window.DCodeApp = (function () {
     return {
         init,
         openTab,
+        openChat,
+        newChat: openChat,
+        setTabTitle,
         openWorkspace,
         selectWorkspaceById,
+        selectRepositoryById,
+        openAddRepositoryModal,
+        browseAndAddRepository,
+        refreshWorkspaces,
+        getWorkspaceContext,
+        onWorkspaceContext,
         openSession,
         openModal,
         showContextMenu,
@@ -2309,4 +2859,22 @@ window.DCodeApp = (function () {
     };
 })();
 
-document.addEventListener('DOMContentLoaded', () => DCodeApp.init());
+document.addEventListener('DOMContentLoaded', () => {
+    DCodeApp.init();
+    const cleanButton = document.getElementById('btn-clean');
+    if (cleanButton) {
+        cleanButton.onclick = (event) => {
+            event.preventDefault();
+            window.DCodeClean.open('GLOBAL', () => Ui_refreshAll());
+        };
+    }
+});
+
+function Ui_refreshAll() {
+    if (window.DCodeApp && typeof DCodeApp.refreshWorkspaces === 'function') {
+        DCodeApp.refreshWorkspaces();
+    }
+    if (window.location && window.location.hash) {
+        window.dispatchEvent(new Event('hashchange'));
+    }
+}

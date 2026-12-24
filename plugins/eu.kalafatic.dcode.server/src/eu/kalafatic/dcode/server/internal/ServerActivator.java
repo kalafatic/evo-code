@@ -122,6 +122,18 @@ public final class ServerActivator implements BundleActivator {
                 eu.kalafatic.dcode.core.service.AttachmentService.class));
         api.setSystemConfigSupplier(() -> services.get(
                 eu.kalafatic.dcode.config.system.EvoCodeConfigurationService.class));
+        eu.kalafatic.dcode.server.DCodeCleanupService cleanupService =
+                new eu.kalafatic.dcode.server.DCodeCleanupService(
+                configuration.getConfiguration().dataDir(), configuration,
+                sessionSupplier,
+                () -> services.get(RuntimeRegistry.class),
+                () -> services.get(eu.kalafatic.dcode.config.agent.AgentRegistry.class),
+                () -> services.get(eu.kalafatic.dcode.config.profile.ProfileRegistry.class),
+                () -> services.get(eu.kalafatic.dcode.harness.registry.HarnessRegistry.class),
+                () -> services.get(eu.kalafatic.dcode.config.system.EvoCodeConfigurationService.class),
+                () -> executor);
+        api.setCleanupSupplier(() -> cleanupService);
+        api.setEtoSupplier(() -> services.get(eu.kalafatic.dcode.harness.eto.EtoOrchestrator.class));
         eu.kalafatic.dcode.server.ControlRoomService controlRoom =
                 new eu.kalafatic.dcode.server.ControlRoomService(sessionSupplier,
                         workspaceSupplier,

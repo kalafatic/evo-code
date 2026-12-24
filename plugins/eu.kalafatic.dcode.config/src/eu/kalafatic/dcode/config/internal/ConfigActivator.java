@@ -22,9 +22,10 @@ import org.osgi.framework.ServiceRegistration;
  *
  * <p>The authoritative {@link RuntimeManager} is registered under both the
  * {@link RuntimeRegistry} (management) and {@link ProviderRegistry} (harness) contracts:
- * one registry, two views. ENR (family default inference engine) and the local Ollama
- * instance are seeded as the default runtime registrations when no persisted
- * registrations exist; users can add, edit, disable and remove runtimes at will.
+ * one registry, two views. ENR through its Ollama-compatible API is the seeded default
+ * inference runtime, alongside native ENR and the local Ollama instance, when no
+ * persisted registrations exist; users can add, edit, disable and remove runtimes at
+ * will.
  * Startup retries through a service-availability gate so bundle start order is
  * irrelevant.</p>
  */

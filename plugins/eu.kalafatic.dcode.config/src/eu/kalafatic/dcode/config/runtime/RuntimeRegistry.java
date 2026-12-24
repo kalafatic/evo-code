@@ -83,4 +83,8 @@ public interface RuntimeRegistry {
 
     /** Stored credentials state of a runtime (names only, never values). */
     Map<String, String> credentialState(String id);
+
+    /** Reloads runtime registrations from the backing store (used after CLEAN rewrites). */
+    default void reload() {
+    }
 }

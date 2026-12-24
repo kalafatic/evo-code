@@ -196,6 +196,16 @@ window.DCodeModelManager = (function () {
                     }
                 };
                 item.appendChild(remove);
+                item.oncontextmenu = (event) => {
+                    if (window.DCodeApp && DCodeApp.showContextMenu) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        DCodeApp.showContextMenu(event, [
+                            { label: 'CLEAN…', action: () => window.DCodeClean.open('EVO_MODELS', () => refreshInstalled()) },
+                            { label: 'Remove', danger: true, action: () => remove.click() }
+                        ]);
+                    }
+                };
                 list.appendChild(item);
             }
             box.appendChild(list);

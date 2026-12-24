@@ -303,6 +303,21 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 }
 .tab .tab-close { color: var(--fg-2); padding: 0 2px; }
 .tab .tab-close:hover { color: var(--red); }
+.tab-new {
+    flex: none;
+    height: var(--tab-h);
+    min-width: 30px;
+    padding: 0 9px;
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--border);
+    color: var(--fg-2);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+}
+.tab-new:hover { color: var(--accent); background: var(--accent-dim); }
+.tab-new:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #tab-content { flex: 1; overflow: auto; min-height: 0; position: relative; }
 .pane { display: none; height: 100%; }
 .pane.active { display: flex; flex-direction: column; }
@@ -930,6 +945,83 @@ td.sev-warning { color: var(--yellow); }
     height: 100%;
     min-height: 0;
     background: var(--bg);
+}
+
+/* ---- session setup bar (workspace / repository) ---- */
+.chat-session-setup {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+.chat-session-setup--needs-setup {
+    border-color: var(--warn);
+    background: var(--warn-soft);
+}
+.chat-session-setup-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 10px;
+}
+.chat-session-setup-title {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--fg-1);
+}
+.chat-session-setup-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0;
+    min-width: 0;
+}
+.chat-session-setup-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .35px;
+}
+.chat-session-setup-select {
+    height: var(--evo-ctl-h-sm);
+    min-width: 120px;
+    max-width: 210px;
+    padding: 0 5px;
+    background: var(--bg-1);
+    color: var(--fg-0);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: var(--evo-ctl-fs-sm);
+    text-overflow: ellipsis;
+}
+.chat-session-setup-select:focus { outline: 1px solid var(--accent); outline-offset: 1px; }
+.chat-session-setup-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+.chat-session-setup-hint {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.35;
+}
+.chat-session-setup--needs-setup .chat-session-setup-hint {
+    color: var(--warn);
+    font-weight: 600;
+}
+@media (max-width: 1100px) {
+    .chat-session-setup { padding: 5px 7px; }
+    .chat-session-setup-select { max-width: 150px; min-width: 90px; }
 }
 
 .chat-transcript {
@@ -1681,3 +1773,23 @@ html[data-density="compact"] .chat-msg { padding-bottom: 9px; }
     .chat-view { padding: 6px 7px 8px; }
     .chat-input-dock { height: 104px; }
 }
+
+/* ETO workbench */
+.eto-view { padding: 10px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.eto-create { display: flex; flex-direction: column; gap: 6px; }
+.eto-create textarea, .eto-create input[type=text], .eto-create select { width: 100%; }
+.eto-label { font-size: 11px; color: var(--fg-2); text-transform: uppercase; letter-spacing: .4px; }
+.eto-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.eto-inline select { max-width: 240px; }
+.eto-list { overflow-x: auto; }
+.eto-row { cursor: pointer; }
+.eto-detail-card { display: flex; flex-direction: column; gap: 8px; }
+.eto-detail-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+.eto-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.eto-overview { font-size: 12px; line-height: 1.5; }
+.eto-warn { color: var(--warn); font-weight: 600; }
+.eto-block { margin-top: 8px; overflow-x: auto; }
+.eto-clarification { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; border: 1px solid var(--border); border-radius: 4px; margin: 4px 0; background: var(--panel2); }
+.eto-clarification input { flex: 1 1 280px; }
+.eto-report { white-space: pre-wrap; max-height: 360px; overflow: auto; border: 1px solid var(--border); padding: 8px; font-size: 11px; background: var(--panel2); }
+.eto-raw pre { max-height: 240px; }

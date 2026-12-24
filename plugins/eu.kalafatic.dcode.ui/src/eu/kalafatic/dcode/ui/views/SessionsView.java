@@ -89,6 +89,14 @@ public final class SessionsView extends ViewPart implements Ui.Refreshable {
                     }
                 });
             }
+            menu.add(new org.eclipse.jface.action.Separator());
+            menu.add(new Action("CLEAN…") {
+                @Override
+                public void run() {
+                    eu.kalafatic.dcode.ui.clean.CleanSupport.run(tree.getShell(),
+                            "SESSIONS_CHATS");
+                }
+            });
         });
         tree.setMenu(manager.createContextMenu(tree));
     }

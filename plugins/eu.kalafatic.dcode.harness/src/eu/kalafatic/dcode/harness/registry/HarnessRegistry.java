@@ -27,4 +27,8 @@ public interface HarnessRegistry {
 
     /** Whether the harness is enabled (harnesses are enabled by default). */
     boolean isEnabled(String harnessId);
+
+    /** Reloads persisted harness settings from the backing store. */
+    default void reload() {
+    }
 }

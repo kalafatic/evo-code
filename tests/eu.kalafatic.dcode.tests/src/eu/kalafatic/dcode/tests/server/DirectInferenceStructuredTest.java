@@ -29,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -51,6 +52,7 @@ class DirectInferenceStructuredTest {
     private InMemoryWorkspaceService workspaces;
     private DCodeApi api;
     private CapturingRuntime runtime;
+    private String workspaceId;
     private String sessionId;
 
     @BeforeEach
@@ -78,6 +80,7 @@ class DirectInferenceStructuredTest {
                 runtimes, runtimes, new DefaultToolRegistry(), null,
                 new DefaultDCodeLifecycle(),
                 new InMemoryConfigurationService(configuration), bus);
+        workspaceId = workspace.id();
         sessionId = sessions.createSession(new SessionService.CreateSessionRequest(
                 "chat", workspace.id(), "fake", "fake-model", null, null)).getId();
     }
@@ -139,6 +142,31 @@ class DirectInferenceStructuredTest {
         assertFalse(user.hasMetadata());
         assertTrue(runtime.lastRequest.messages().stream()
                 .anyMatch(message -> message.content().contains("hello")));
+    }
+
+    @Test
+    void selectedWorkspaceAndRepositoryAreSentAsProjectContext() throws Exception {
+        Files.createDirectories(temp.resolve("ws"));
+        Files.writeString(temp.resolve("ws").resolve("README.md"),
+                "# Demo Project\nThis project explains scheduling.\n");
+        String body = """
+                {"runtimeId":"fake","model":"fake-model","sessionId":"%s",
+                 "workspaceId":"%s","repositoryId":"r1",
+                 "messages":[],"text":"Explain what this project does"}
+                """.formatted(sessionId, workspaceId);
+        readStream(api.openInferenceStream(body));
+
+        String modelFacing = runtime.lastRequest.messages().stream()
+                .map(message -> message.content())
+                .reduce("", (a, b) -> a + "\n" + b);
+        assertTrue(modelFacing.contains("[EVO-CODE PROJECT CONTEXT]"), modelFacing);
+        assertTrue(modelFacing.contains("Workspace: chat"), modelFacing);
+        assertTrue(modelFacing.contains("Selected repository: repo"), modelFacing);
+        assertTrue(modelFacing.contains("README.md"), modelFacing);
+        assertTrue(modelFacing.contains("# Demo Project"), modelFacing);
+        assertFalse(modelFacing.contains(temp.toString()),
+                "absolute server paths must not be sent to the model");
+        assertTrue(modelFacing.contains("Explain what this project does"), modelFacing);
     }
 
     @Test

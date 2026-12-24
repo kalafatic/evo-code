@@ -58,6 +58,10 @@
       <div class="kv"><span class="k">UI layout</span><span class="v">Eclipse workspace</span></div>
       <div class="kv"><span class="k">Credentials</span><span class="v">Eclipse secure storage</span></div>
       <div class="muted" style="margin-top:6px">Workspaces, sessions, reviews, providers, runtimes, models, agents and profiles are owned and persisted by the EVO-Code backend; this page is the same frontend an external browser sees.</div>
+      <div class="row" style="margin-top:8px;margin-bottom:0">
+        <button class="primary" id="btnClean" title="Preview and execute unified CLEAN">CLEAN</button>
+        <span class="muted">Keeps the 10 newest settings; removes obsolete sessions, chats, registrations and caches.</span>
+      </div>
     </div>
 
     <div class="card">
@@ -130,6 +134,7 @@
 </main>
 <div id="toast"></div>
 <script src="js/api.js"></script>
+<script src="js/clean.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -550,6 +555,10 @@ $("wsCreateBtn").onclick = async () => {
 };
 applyTheme();
 boot();
+const cleanBtn = $("btnClean");
+if (cleanBtn) {
+  cleanBtn.onclick = () => DCodeClean.open("GLOBAL", () => boot());
+}
 </script>
 <script src="shared/nav.js"></script>
 </body>

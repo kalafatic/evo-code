@@ -11,6 +11,7 @@ import eu.kalafatic.dcode.core.service.CandidateService;
 import eu.kalafatic.dcode.core.service.ChangeSetService;
 import eu.kalafatic.dcode.core.service.DelegationService;
 import eu.kalafatic.dcode.core.service.ExecutionAuditService;
+import eu.kalafatic.dcode.core.service.EtoWorkflowService;
 import eu.kalafatic.dcode.core.service.ExperienceService;
 import eu.kalafatic.dcode.core.service.HandoffService;
 import eu.kalafatic.dcode.core.service.InterventionService;
@@ -26,12 +27,14 @@ import eu.kalafatic.dcode.persistence.config.DurableConfigurationService;
 import eu.kalafatic.dcode.persistence.db.SchemaMigrationService;
 import eu.kalafatic.dcode.persistence.db.SqliteDatabaseManager;
 import eu.kalafatic.dcode.persistence.events.EventLog;
+import eu.kalafatic.dcode.persistence.recovery.EtoRecoveryService;
 import eu.kalafatic.dcode.persistence.recovery.SessionRecoveryService;
 import eu.kalafatic.dcode.persistence.service.SqliteAttachmentService;
 import eu.kalafatic.dcode.persistence.service.SqliteBuildResultService;
 import eu.kalafatic.dcode.persistence.service.SqliteCandidateService;
 import eu.kalafatic.dcode.persistence.service.SqliteChangeSetService;
 import eu.kalafatic.dcode.persistence.service.SqliteDelegationService;
+import eu.kalafatic.dcode.persistence.service.SqliteEtoWorkflowService;
 import eu.kalafatic.dcode.persistence.service.SqliteExecutionAuditService;
 import eu.kalafatic.dcode.persistence.service.SqliteExperienceService;
 import eu.kalafatic.dcode.persistence.service.SqliteHandoffService;
@@ -76,6 +79,7 @@ public final class PersistenceActivator implements BundleActivator {
     private ServiceRegistration<CandidateService> candidateRegistration;
     private ServiceRegistration<InterventionService> interventionRegistration;
     private ServiceRegistration<AttachmentService> attachmentRegistration;
+    private ServiceRegistration<EtoWorkflowService> etoRegistration;
     private EventLog eventLog;
     private DurableConfigurationService durableConfig;
     private ServiceRegistration<ConfigurationService> configRegistration;
@@ -132,6 +136,8 @@ public final class PersistenceActivator implements BundleActivator {
                     new SqliteInterventionService(database);
             SqliteAttachmentService attachmentService =
                     new SqliteAttachmentService(database, configuration.dataDir());
+            SqliteEtoWorkflowService etoWorkflowService =
+                    new SqliteEtoWorkflowService(database);
             SqliteSessionService sessionService =
                     new SqliteSessionService(database, eventBus, workspaceService,
                             changeSetService, verificationService, reviewService,
@@ -176,6 +182,8 @@ public final class PersistenceActivator implements BundleActivator {
                     interventionService, highRanking);
             attachmentRegistration = context.registerService(AttachmentService.class,
                     attachmentService, highRanking);
+            etoRegistration = context.registerService(EtoWorkflowService.class,
+                    etoWorkflowService, highRanking);
 
             // Restart recovery runs only for the primary server. A transient/secondary
             // process (a CLI command, or a second DCode instance) that finds the
@@ -192,6 +200,7 @@ public final class PersistenceActivator implements BundleActivator {
                         .recover();
                 new eu.kalafatic.dcode.persistence.recovery.CandidateRecoveryService(
                         sessionService, workspaceService, candidateService).recover();
+                new EtoRecoveryService(etoWorkflowService).recover();
             } else {
                 DCodeLog.info("recovery", "Configured HTTP port " + httpPort
                         + " already in use — skipping restart recovery "
@@ -273,6 +282,9 @@ public final class PersistenceActivator implements BundleActivator {
         if (attachmentRegistration != null) {
             attachmentRegistration.unregister();
         }
+        if (etoRegistration != null) {
+            etoRegistration.unregister();
+        }
         if (database != null) {
             database.close();
         }
@@ -296,6 +308,7 @@ public final class PersistenceActivator implements BundleActivator {
         candidateRegistration = null;
         interventionRegistration = null;
         attachmentRegistration = null;
+        etoRegistration = null;
         eventLog = null;
         durableConfig = null;
         database = null;

@@ -49,6 +49,12 @@ public final class RuntimeManager implements RuntimeRegistry, ProviderRegistry {
         load();
     }
 
+    @Override
+    public synchronized void reload() {
+        registry.clear();
+        load();
+    }
+
     private void load() {
         RuntimeStoreData data = store.load();
         if (data.registrations().isEmpty()) {
@@ -131,11 +137,16 @@ public final class RuntimeManager implements RuntimeRegistry, ProviderRegistry {
         RuntimeRegistration enr = new RuntimeRegistration(EnrProvider.DEFAULT_PROVIDER_ID,
                 "ENR - EVO Native Runtime", RuntimeType.ENR, enrEndpoint, true, false,
                 Map.of());
+        // Family default inference path: consume ENR through its Ollama-compatible
+        // surface rather than fetching models/chat directly from the Ollama daemon.
+        RuntimeRegistration enrOllama = new RuntimeRegistration("enr-ollama",
+                "ENR Ollama-compatible API", RuntimeType.OLLAMA, enrEndpoint, true, true,
+                Map.of());
         RuntimeRegistration ollama = new RuntimeRegistration("ollama", "Ollama",
                 RuntimeType.OLLAMA, OllamaProvider.DEFAULT_BASE_URL, true, false,
                 Map.of());
-        return new RuntimeStoreData(enr.id(), null,
-                List.of(enr, ollama));
+        return new RuntimeStoreData(enrOllama.id(), null,
+                List.of(enr, enrOllama, ollama));
     }
 
     /**

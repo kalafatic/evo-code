@@ -74,9 +74,140 @@ window.DCodeChat = (function () {
         try { localStorage.removeItem(CHAT_SESSION_KEY); } catch (e) { /* ignore */ }
     }
 
-    /** Builds the chat view; returns the root Node (the tab renders this). */
-    function render() {
+    /** Builds one independent chat tab; returns the root Node (the tab renders this). */
+    function render(options) {
+        options = options || {};
+        const tabId = options.tabId || null;
         const root = el('div', 'chat-view');
+
+        // ---- session setup: workspace + repository ----
+        const setup = el('div', 'chat-session-setup');
+        const setupHead = el('div', 'chat-session-setup-head');
+        setupHead.appendChild(el('span', 'chat-session-setup-title', 'Session setup'));
+        const setupWorkspaceField = el('label', 'chat-session-setup-field');
+        setupWorkspaceField.appendChild(el('span', 'chat-session-setup-label', 'Workspace'));
+        const setupWorkspace = el('select', 'chat-session-setup-select');
+        setupWorkspaceField.appendChild(setupWorkspace);
+        const setupRepositoryField = el('label', 'chat-session-setup-field');
+        setupRepositoryField.appendChild(el('span', 'chat-session-setup-label', 'Repository'));
+        const setupRepository = el('select', 'chat-session-setup-select');
+        setupRepositoryField.appendChild(setupRepository);
+        setupHead.appendChild(setupWorkspaceField);
+        setupHead.appendChild(setupRepositoryField);
+        const setupActions = el('div', 'chat-session-setup-actions');
+        const setupNewWorkspace = el('button', 'btn btn-small', '+ Workspace');
+        setupNewWorkspace.type = 'button';
+        setupNewWorkspace.title = 'Create a new workspace';
+        const setupAddRepo = el('button', 'btn btn-small', '+ Repository');
+        setupAddRepo.type = 'button';
+        setupAddRepo.title = 'Add a project folder as a repository to the selected workspace';
+        setupActions.appendChild(setupNewWorkspace);
+        setupActions.appendChild(setupAddRepo);
+        setupHead.appendChild(setupActions);
+        const setupHint = el('div', 'chat-session-setup-hint', '');
+        setup.appendChild(setupHead);
+        setup.appendChild(setupHint);
+        root.appendChild(setup);
+        let lastSetup = {};
+
+        function renderSetup() {
+            const appApi = window.DCodeApp;
+            const ctx = appApi && typeof appApi.getWorkspaceContext === 'function'
+                ? appApi.getWorkspaceContext() : null;
+            if (!ctx) {
+                setup.hidden = true;
+                return;
+            }
+            setup.hidden = false;
+            const workspaces = ctx.workspaces || [];
+            setupWorkspace.innerHTML = '';
+            if (!workspaces.length) {
+                setupWorkspace.appendChild(new Option('(no workspaces)', ''));
+            } else {
+                workspaces.forEach((ws) =>
+                    setupWorkspace.appendChild(new Option(ws.name || ws.id, ws.id)));
+                if (ctx.workspaceId) { setupWorkspace.value = ctx.workspaceId; }
+            }
+            const repos = ctx.repositories || [];
+            setupRepository.innerHTML = '';
+            if (!repos.length) {
+                setupRepository.appendChild(new Option('＋ Browse & add repository…',
+                    '__add_repository__'));
+                setupRepository.value = '__add_repository__';
+            } else {
+                repos.forEach((repo) => {
+                    const option = new Option(repo.name || repo.id, repo.id);
+                    option.title = repo.localPath || '';
+                    setupRepository.appendChild(option);
+                });
+                if (ctx.repositoryId) { setupRepository.value = ctx.repositoryId; }
+                setupRepository.appendChild(new Option('＋ Browse & add repository…',
+                    '__add_repository__'));
+            }
+            setupAddRepo.disabled = !ctx.workspaceId;
+            const needsSetup = !ctx.workspaceId || !repos.length || !ctx.repositoryId;
+            setup.classList.toggle('chat-session-setup--needs-setup', needsSetup);
+            if (!ctx.workspaceId) {
+                setupHint.textContent = 'No workspace selected. Create or choose a '
+                    + 'workspace, then add the project folder as a repository.';
+            } else if (!repos.length) {
+                setupHint.textContent = 'Workspace "' + ctx.workspaceName
+                    + '" has no repositories. Add a repository folder so this chat '
+                    + 'works in the project and knows its context.';
+            } else if (!ctx.repositoryId) {
+                setupHint.textContent = 'Choose a repository to bind this chat to a project.';
+            } else {
+                const sessionText = chatSessionId
+                    ? 'Session ' + truncate(chatSessionId, 12)
+                    : 'Session created on first message';
+                setupHint.textContent = 'Working in ' + ctx.repositoryName
+                    + ' · workspace ' + ctx.workspaceName + ' · ' + sessionText;
+            }
+            lastSetup = ctx;
+        }
+
+        setupWorkspace.onchange = () => {
+            if (!setupWorkspace.value || !window.DCodeApp
+                    || typeof DCodeApp.selectWorkspaceById !== 'function') {
+                return;
+            }
+            DCodeApp.selectWorkspaceById(setupWorkspace.value, { openTab: false });
+            renderSetup();
+        };
+        setupRepository.onchange = () => {
+            if (setupRepository.value === '__add_repository__') {
+                if (window.DCodeApp && typeof DCodeApp.browseAndAddRepository === 'function') {
+                    if (lastSetup.workspaceId) {
+                        DCodeApp.browseAndAddRepository(lastSetup.workspaceId);
+                    } else {
+                        DCodeApp.openModal('new-workspace', { openTab: false });
+                    }
+                }
+                renderSetup();
+                return;
+            }
+            if (window.DCodeApp && typeof DCodeApp.selectRepositoryById === 'function') {
+                DCodeApp.selectRepositoryById(setupRepository.value);
+            }
+            renderSetup();
+        };
+        setupNewWorkspace.onclick = () => {
+            if (window.DCodeApp && typeof DCodeApp.openModal === 'function') {
+                DCodeApp.openModal('new-workspace', { openTab: false });
+            }
+        };
+        setupAddRepo.onclick = () => {
+            if (!window.DCodeApp) { return; }
+            if (!lastSetup.workspaceId) {
+                if (typeof DCodeApp.openModal === 'function') {
+                    DCodeApp.openModal('new-workspace', { openTab: false });
+                }
+                return;
+            }
+            if (typeof DCodeApp.openAddRepositoryModal === 'function') {
+                DCodeApp.openAddRepositoryModal({ workspaceId: lastSetup.workspaceId });
+            }
+        };
 
         // The top bar owns navigation and runtime/model selection; the chat view starts
         // directly with the transcript (no redundant header row).
@@ -91,8 +222,8 @@ window.DCodeChat = (function () {
         welcome.appendChild(welcomeIcon);
         welcome.appendChild(el('div', 'chat-welcome-title', 'What would you like to build?'));
         welcome.appendChild(el('div', 'chat-welcome-sub',
-            'Select any text in a response to quote or comment on it. Attach files and '
-            + 'submit one structured prompt.'));
+            'Choose a workspace and repository in Session setup above, then ask about '
+            + 'the project. Select any text in a response to quote or comment on it.'));
         const examples = el('div', 'chat-examples');
         ['Explain what this project does',
             'Write a Java method that reverses a string',
@@ -149,7 +280,7 @@ window.DCodeChat = (function () {
         fileInput.hidden = true;
         const clearBtn = el('button', 'btn btn-small btn-ghost composer-tool');
         clearBtn.type = 'button';
-        clearBtn.title = 'Start a new conversation';
+        clearBtn.title = 'Open a new chat in a new tab (the current chat stays open)';
         clearBtn.innerHTML = '<svg class="evo-icon evo-icon-sm" viewBox="0 0 24 24" '
             + 'aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>'
             + '<span>New chat</span>';
@@ -198,6 +329,7 @@ window.DCodeChat = (function () {
         // ---- state ----
         let history = [];
         let chatSessionId = null;
+        let unsubscribeSetup = () => {};
         let sessionPromise = null;
         let historyPromise = Promise.resolve();
         let abort = null;
@@ -547,20 +679,22 @@ window.DCodeChat = (function () {
             }
         });
         transcript.addEventListener('scroll', hideSelectionMenu);
-        document.addEventListener('mousedown', (event) => {
+        const onDocumentMouseDown = (event) => {
             if (selectionMenu && !selectionMenu.contains(event.target)) {
                 hideSelectionMenu();
             }
             if (commentEditor && !commentEditor.contains(event.target)) {
                 hideCommentEditor();
             }
-        }, true);
-        document.addEventListener('keydown', (event) => {
+        };
+        const onDocumentKeyDown = (event) => {
             if (event.key === 'Escape') {
                 hideSelectionMenu();
                 hideCommentEditor();
             }
-        });
+        };
+        document.addEventListener('mousedown', onDocumentMouseDown, true);
+        document.addEventListener('keydown', onDocumentKeyDown);
 
         // ============================================================ pending context
 
@@ -1007,6 +1141,9 @@ window.DCodeChat = (function () {
             const quotes = pendingQuotes.slice();
             const comments = pendingComments.slice();
             const attachments = readyAttachments.slice();
+            const setupCtx = (window.DCodeApp
+                && typeof DCodeApp.getWorkspaceContext === 'function')
+                ? DCodeApp.getWorkspaceContext() : null;
             let sessionId = null;
             try {
                 sessionId = await ensureChatSession();
@@ -1017,6 +1154,10 @@ window.DCodeChat = (function () {
             if (sessionId) {
                 await historyPromise;
             }
+            if (tabId && window.DCodeApp && typeof DCodeApp.setTabTitle === 'function'
+                    && prompt) {
+                DCodeApp.setTabTitle(tabId, truncate(prompt.replace(/\s+/g, ' '), 36));
+            }
             const payload = {
                 runtimeId: selection.runtimeId,
                 model: selection.modelId,
@@ -1024,7 +1165,11 @@ window.DCodeChat = (function () {
                 text: prompt,
                 quotes: quotes.map(quotePayload),
                 comments: comments.map(commentPayload),
-                attachments: attachments.map((item) => ({ id: item.id }))
+                attachments: attachments.map((item) => ({ id: item.id })),
+                workspaceId: setupCtx && setupCtx.workspaceId
+                    ? setupCtx.workspaceId : undefined,
+                repositoryId: setupCtx && setupCtx.repositoryId
+                    ? setupCtx.repositoryId : undefined
             };
             if (sessionId) { payload.sessionId = sessionId; }
 
@@ -1245,9 +1390,11 @@ window.DCodeChat = (function () {
             if (chatSessionId) { return chatSessionId; }
             if (sessionPromise) { return sessionPromise; }
             sessionPromise = (async () => {
-                let workspaceId = '';
+                const ctx = (window.DCodeApp && typeof DCodeApp.getWorkspaceContext === 'function')
+                    ? DCodeApp.getWorkspaceContext() : null;
+                let workspaceId = ctx && ctx.workspaceId ? ctx.workspaceId : '';
                 const workspaceSelect = document.getElementById('top-workspace');
-                if (workspaceSelect && workspaceSelect.value) {
+                if (!workspaceId && workspaceSelect && workspaceSelect.value) {
                     workspaceId = workspaceSelect.value;
                 }
                 if (!workspaceId) {
@@ -1259,14 +1406,25 @@ window.DCodeChat = (function () {
                 }
                 const selection = (window.DCodeApp && window.DCodeApp.getSelection)
                     ? window.DCodeApp.getSelection() : { runtimeId: null, modelId: null };
+                const metadata = {};
+                if (ctx && ctx.repositoryId) {
+                    metadata.repositoryId = ctx.repositoryId;
+                    metadata.repositoryName = ctx.repositoryName || '';
+                    metadata.repositoryPath = ctx.repositoryPath || '';
+                }
+                if (ctx && ctx.workspaceName) {
+                    metadata.workspaceName = ctx.workspaceName;
+                }
                 const created = await DCodeApi.post('/api/v1/sessions', {
                     title: 'Chat ' + new Date().toLocaleString(),
                     workspaceId: workspaceId,
                     providerId: selection.runtimeId || undefined,
-                    modelId: selection.modelId || undefined
+                    modelId: selection.modelId || undefined,
+                    metadata: Object.keys(metadata).length ? metadata : undefined
                 });
                 chatSessionId = created.id;
                 saveChatSession(chatSessionId, workspaceId);
+                renderSetup();
                 return chatSessionId;
             })();
             try {
@@ -1294,6 +1452,7 @@ window.DCodeChat = (function () {
         }
 
         async function restoreSession() {
+            if (!options.restoreSession) { return; }
             const saved = readChatSession();
             if (!saved || !saved.sessionId) { return; }
             if (chatSessionId) { return; }
@@ -1364,14 +1523,11 @@ window.DCodeChat = (function () {
             setStreaming(false);
         };
         clearBtn.onclick = () => {
-            history = [];
-            chatSessionId = null;
-            clearChatSession();
-            clearPending();
-            transcript.innerHTML = '';
-            transcript.appendChild(welcome);
-            composer.value = '';
-            composer.focus();
+            if (window.DCodeApp && typeof DCodeApp.openChat === 'function') {
+                DCodeApp.openChat();
+            } else if (window.DCodeApp && typeof DCodeApp.newChat === 'function') {
+                DCodeApp.newChat();
+            }
         };
         sendBtn.onclick = send;
         composer.onkeydown = (event) => {
@@ -1381,10 +1537,27 @@ window.DCodeChat = (function () {
             }
         };
 
-        // ---- runtime/model selection: owned exclusively by the top bar ----
+        // ---- setup / runtime-model selection ----
+        if (window.DCodeApp && typeof DCodeApp.onWorkspaceContext === 'function') {
+            unsubscribeSetup = DCodeApp.onWorkspaceContext(() => renderSetup());
+        } else {
+            renderSetup();
+        }
         renderPendingContext();
+        if (options.initialSessionId) {
+            chatSessionId = options.initialSessionId;
+        }
         restoreSession();
         setTimeout(() => composer.focus(), 50);
+        root._destroy = () => {
+            try { if (abort) { abort.abort(); } } catch (e) { /* ignore */ }
+            try { unsubscribeSetup(); } catch (e) { /* ignore */ }
+            try {
+                document.removeEventListener('mousedown', onDocumentMouseDown, true);
+                document.removeEventListener('keydown', onDocumentKeyDown);
+            } catch (e) { /* ignore */ }
+            try { hideSelectionMenu(); hideCommentEditor(); } catch (e) { /* ignore */ }
+        };
         return root;
     }
 

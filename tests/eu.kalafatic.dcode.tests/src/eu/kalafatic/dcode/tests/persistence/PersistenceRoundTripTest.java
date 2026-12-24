@@ -51,7 +51,7 @@ class PersistenceRoundTripTest {
     void migrationIsIdempotentAndVersioned() {
         new SchemaMigrationService(database).migrate();
         new SchemaMigrationService(database).migrate();
-        assertEquals(16, new SchemaMigrationService(database).currentVersion());
+        assertEquals(17, new SchemaMigrationService(database).currentVersion());
     }
 
     @Test

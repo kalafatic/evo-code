@@ -92,6 +92,13 @@ public final class DefaultRuntimeRegistry implements RuntimeRegistry, ProviderRe
         }
     }
 
+    /** Clears all in-memory runtime entries and defaults (CLEAN reload seam). */
+    public void clear() {
+        entries.clear();
+        defaultRuntimeId.set(null);
+        defaultModelId.set(null);
+    }
+
     @Override
     public void unregister(String id) {
         Entry removed = entries.remove(id);

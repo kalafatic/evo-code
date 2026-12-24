@@ -36,7 +36,7 @@ class FrontendDeliveryTest {
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js",
             "web/shared/nav.js");
 
-    private static final String BUILD = "web-20261216-r1";
+    private static final String BUILD = "web-20261223-r1";
 
     @Test
     void firstRowSelectorsAndProviderPopupAreDelivered() throws Exception {
@@ -117,6 +117,70 @@ class FrontendDeliveryTest {
                 "the top bar must never force a single clipped row");
         assertTrue(css.contains("@media (max-width: 1360px)"),
                 "the top bar must degrade controls on narrower widths");
+    }
+
+    @Test
+    void workspaceRepositorySetupAndMultiChatTabsAreDelivered() throws Exception {
+        var bundle = FrameworkUtil.getBundle(DCodeApi.class);
+        assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
+        String index = readBundle(bundle, "web/index.html");
+        assertTrue(index.contains("id=\"btn-repository-add\""),
+                "index must expose adding a repository to the active workspace");
+        String app = readBundle(bundle, "web/js/app.js");
+        assertTrue(app.contains("add-repository"),
+                "app must deliver the add-repository modal");
+        assertTrue(app.contains("openAddRepositoryModal"),
+                "app must expose repository setup to chats and explorers");
+        assertTrue(app.contains("browseAndAddRepository"),
+                "repository combo must support browse-and-add flow");
+        assertTrue(app.contains("tab-new"),
+                "tab bar must expose a new chat tab button");
+        assertTrue(app.contains("onWorkspaceContext"),
+                "app must share workspace/repository setup changes with chat tabs");
+        assertTrue(app.contains("getWorkspaceContext"),
+                "app must expose the active workspace/repository snapshot");
+        assertTrue(app.contains("keepAlive"),
+                "chat tabs must preserve their live DOM/state when switching tabs");
+        assertTrue(app.contains("setTabTitle"),
+                "chat tabs must update their title without re-rendering");
+        String chat = readBundle(bundle, "web/js/chat.js");
+        assertTrue(chat.contains("chat-session-setup"),
+                "chat must include an explicit workspace/repository session setup bar");
+        assertTrue(chat.contains("__add_repository__"),
+                "chat setup must offer adding a repository when none exists");
+        assertTrue(chat.contains("browseAndAddRepository"),
+                "chat repository combo must browse for a repository folder");
+        assertTrue(chat.contains("openAddRepositoryModal"),
+                "chat setup must open the repository setup dialog");
+        assertTrue(chat.contains("openChat"),
+                "New chat must open a new chat tab instead of resetting the current chat");
+        assertTrue(chat.contains("workspaceId") && chat.contains("repositoryId"),
+                "chat must send the selected workspace/repository context");
+        String css = readBundle(bundle, "web/css/app.css");
+        assertTrue(css.contains(".chat-session-setup"),
+                "the chat session setup bar must be styled");
+        String explorer = readBundle(bundle, "web/js/explorer.js");
+        assertTrue(explorer.contains("Add repository"),
+                "the workspace explorer must expose repository setup");
+    }
+
+    @Test
+    void engineeringTaskOrchestrationUiIsDelivered() throws Exception {
+        var bundle = FrameworkUtil.getBundle(DCodeApi.class);
+        assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
+        String index = readBundle(bundle, "web/index.html");
+        assertTrue(index.contains("data-view=\"eto\""),
+                "navigator must expose the Engineering Task Orchestration view");
+        assertTrue(index.contains("js/eto.js"), "index must load the ETO workbench script");
+        String eto = readBundle(bundle, "web/js/eto.js");
+        assertTrue(eto.contains("Engineering Task Orchestration"), "ETO view title must be present");
+        assertTrue(eto.contains("/api/v1/eto/workflows"), "ETO view must use the shared ETO API");
+        assertTrue(eto.contains("Clarification required"), "ETO UI must expose clarification controls");
+        assertTrue(eto.contains("Resource leases"), "ETO UI must expose resource allocations");
+        assertTrue(eto.contains("Acceptance criteria"), "ETO UI must expose acceptance evidence");
+        assertTrue(eto.contains("Delivery report"), "ETO UI must expose the final evidence report");
+        String app = readBundle(bundle, "web/js/app.js");
+        assertTrue(app.contains("DCodeEto.render"), "navigation must render the ETO view");
     }
 
     @Test

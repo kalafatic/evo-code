@@ -97,6 +97,21 @@ window.DCodeExplorer = (function () {
         });
         const create = iconButton('+', 'New workspace', () => DCodeApp.openModal('new-workspace'));
         bar.appendChild(create);
+        const addRepo = document.createElement('button');
+        addRepo.className = 'nav-icon-btn';
+        addRepo.textContent = 'Add repo';
+        addRepo.title = 'Add a project folder as a repository to the active workspace';
+        addRepo.onclick = () => {
+            const ws = allWorkspaces.find((w) => w.id === (DCodeApp.getWorkspaceContext
+                && DCodeApp.getWorkspaceContext().workspaceId))
+                || allWorkspaces[0];
+            if (ws) {
+                DCodeApp.openAddRepositoryModal({ workspaceId: ws.id });
+            } else {
+                DCodeApp.openModal('new-workspace');
+            }
+        };
+        bar.appendChild(addRepo);
         bar.appendChild(expand);
         bar.appendChild(collapse);
         bar.appendChild(refresh);
@@ -226,8 +241,10 @@ window.DCodeExplorer = (function () {
         item.oncontextmenu = (event) => {
             DCodeApp.showContextMenu(event, [
                 { label: 'New workspace…', action: () => DCodeApp.openModal('new-workspace') },
+                { label: 'Add repository…', action: () => DCodeApp.openAddRepositoryModal({ workspaceId: workspace.id }) },
                 { label: 'Edit workspace…', action: () => DCodeApp.openModal('edit-workspace', { workspace: workspace }) },
                 { label: 'Remove workspace…', danger: true, action: () => DCodeApp.openModal('remove-workspace', { workspace: workspace }) },
+                { label: 'CLEAN…', action: () => window.DCodeClean.open('PROJECTS', () => render(root)) },
                 '-',
                 { label: 'Refresh', action: () => render(root) },
                 { label: 'Use as active workspace', action: () => DCodeApp.openWorkspace(workspace) },
@@ -261,6 +278,7 @@ window.DCodeExplorer = (function () {
         item.oncontextmenu = (event) => {
             DCodeApp.showContextMenu(event, [
                 { label: 'Refresh', action: () => render(root) },
+                { label: 'CLEAN…', action: () => window.DCodeClean.open('REPOSITORIES', () => render(root)) },
                 {
                     label: 'Open in editor tree', action: () => {
                         DCodeApp.openTab('files:' + workspace.id, 'Files — ' + repository.name,
@@ -368,10 +386,29 @@ window.DCodeExplorer = (function () {
         use.textContent = 'Use as active workspace';
         use.onclick = () => DCodeApp.openWorkspace(workspace);
         toolbarEl.appendChild(use);
+        const addRepo = document.createElement('button');
+        addRepo.className = 'btn btn-small';
+        addRepo.textContent = '+ Add repository';
+        addRepo.title = 'Connect a project folder to this workspace for sessions and chats';
+        addRepo.onclick = () => DCodeApp.openAddRepositoryModal({ workspaceId: workspace.id });
+        toolbarEl.appendChild(addRepo);
         container.appendChild(toolbarEl);
         if (!workspace.repositories || !workspace.repositories.length) {
             // A workspace may be created from a folder without repository metadata;
             // the tree endpoint is workspace-rooted, so render the root directly.
+            const notice = document.createElement('div');
+            notice.className = 'warning-box';
+            notice.style.margin = '8px 10px';
+            notice.textContent = 'No repositories are registered in this workspace yet. '
+                + 'Add the project folder as a repository so sessions and chats can '
+                + 'select it as their working project.';
+            const setup = document.createElement('button');
+            setup.className = 'btn btn-primary btn-small';
+            setup.style.margin = '0 10px 8px';
+            setup.textContent = '+ Add repository to ' + workspace.name;
+            setup.onclick = () => DCodeApp.openAddRepositoryModal({ workspaceId: workspace.id });
+            container.appendChild(notice);
+            container.appendChild(setup);
             const section = document.createElement('div');
             section.className = 'section-title';
             section.textContent = workspace.name + ' (workspace root)';

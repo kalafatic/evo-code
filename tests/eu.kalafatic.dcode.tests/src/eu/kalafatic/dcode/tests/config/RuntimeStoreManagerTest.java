@@ -58,17 +58,19 @@ class RuntimeStoreManagerTest {
                 new ConfigurationCredentialVault(configuration),
                 new DefaultModelRouter());
 
-        assertEquals(2, manager.runtimes().size());
+        assertEquals(3, manager.runtimes().size());
         assertTrue(manager.isRegistered("enr"));
+        assertTrue(manager.isRegistered("enr-ollama"));
         assertTrue(manager.isRegistered("ollama"));
-        assertEquals("enr", manager.defaultRuntime().orElseThrow().id());
+        assertEquals("enr-ollama", manager.defaultRuntime().orElseThrow().id());
 
         // a fresh manager on the same data dir restores the persisted registrations
         RuntimeManager reloaded = RuntimeManager.create(configuration,
                 new ConfigurationCredentialVault(configuration),
                 new DefaultModelRouter());
-        assertEquals(2, reloaded.runtimes().size());
+        assertEquals(3, reloaded.runtimes().size());
         assertTrue(reloaded.isRegistered("enr"));
+        assertTrue(reloaded.isRegistered("enr-ollama"));
     }
 
     @Test
@@ -96,7 +98,7 @@ class RuntimeStoreManagerTest {
         manager.unregister("deepseek");
         assertFalse(manager.isRegistered("deepseek"));
         assertTrue(vault.get("runtime.deepseek.apiKey").isEmpty());
-        assertEquals(2, manager.runtimes().size());
+        assertEquals(3, manager.runtimes().size());
     }
 
     @Test

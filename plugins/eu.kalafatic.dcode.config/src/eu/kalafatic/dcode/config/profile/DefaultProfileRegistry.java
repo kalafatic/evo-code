@@ -35,12 +35,24 @@ public final class DefaultProfileRegistry implements ProfileRegistry {
 
     public DefaultProfileRegistry(JsonFileProfileStore store) {
         this.store = store;
+        loadFromStore();
+    }
+
+    private void loadFromStore() {
+        customProfiles.clear();
         JsonFileProfileStore.ProfileStoreData data = store.load();
         for (ConversationProfile profile : data.customProfiles()) {
             customProfiles.put(profile.id(), profile);
         }
-        defaultProfileId.set(data.defaultProfileId() != null ? data.defaultProfileId()
-                : BUILT_INS.get(0).id());
+        defaultProfileId.set(data.defaultProfileId() != null
+                && (BUILT_INS.stream().anyMatch(p -> p.id().equals(data.defaultProfileId()))
+                || customProfiles.containsKey(data.defaultProfileId()))
+                ? data.defaultProfileId() : BUILT_INS.get(0).id());
+    }
+
+    @Override
+    public synchronized void reload() {
+        loadFromStore();
     }
 
     @Override

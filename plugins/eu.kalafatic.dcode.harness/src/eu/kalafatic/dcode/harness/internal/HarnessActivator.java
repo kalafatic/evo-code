@@ -9,6 +9,7 @@ import eu.kalafatic.dcode.core.lifecycle.DCodeLifecycle;
 import eu.kalafatic.dcode.core.lifecycle.LifecycleStage;
 import eu.kalafatic.dcode.core.log.DCodeLog;
 import eu.kalafatic.dcode.core.service.DynamicServiceLookup;
+import eu.kalafatic.dcode.core.service.EtoWorkflowService;
 import eu.kalafatic.dcode.core.service.ReviewService;
 import eu.kalafatic.dcode.core.service.ServiceAvailabilityGate;
 import eu.kalafatic.dcode.core.service.SessionService;
@@ -65,6 +66,9 @@ public final class HarnessActivator implements BundleActivator {
             harnessRegistryRegistration;
     private ServiceRegistration<eu.kalafatic.dcode.harness.evolution.EvolutionEngine>
             evolutionEngineRegistration;
+    private ServiceRegistration<eu.kalafatic.dcode.harness.eto.EtoOrchestrator>
+            etoOrchestratorRegistration;
+    private Thread etoStarter;
     private DynamicServiceLookup services;
     private ServiceAvailabilityGate gate;
     private InMemorySessionService fallbackSessionService;
@@ -238,6 +242,8 @@ public final class HarnessActivator implements BundleActivator {
                 eu.kalafatic.dcode.harness.registry.HarnessRegistry.class,
                 new eu.kalafatic.dcode.harness.registry.DefaultHarnessRegistry(
                         configurationService.getConfiguration().dataDir()), null);
+        startEtoRuntime(configurationService, eventBus, sessionSupplier, sessionExecutor,
+                executionService, toolRegistry);
 
         lifecycle.registerAction(LifecycleStage.HARNESS, "harness-services",
                 new DCodeLifecycle.LifecycleAction() {
@@ -257,6 +263,58 @@ public final class HarnessActivator implements BundleActivator {
         } catch (Exception e) {
             DCodeLog.error("harness", "Failed to advance lifecycle to HARNESS", e);
         }
+    }
+
+    /**
+     * Registers the ETO orchestrator once the durable ETO store (persistence bundle) is
+     * available. It reuses the existing SessionExecutor, ExecutionService, ToolRegistry,
+     * EventBus and SQLite persistence; no second runtime is created.
+     */
+    private void startEtoRuntime(ConfigurationService configurationService, EventBus eventBus,
+                                 Supplier<SessionService> sessionSupplier,
+                                 SessionExecutor sessionExecutor,
+                                 ExecutionService executionService, ToolRegistry toolRegistry) {
+        etoStarter = new Thread(() -> {
+            try {
+                while (!Thread.currentThread().isInterrupted()) {
+                    EtoWorkflowService etoStore = services.get(EtoWorkflowService.class);
+                    if (etoStore != null) {
+                        eu.kalafatic.dcode.harness.eto.EtoResourceManager resources =
+                                new eu.kalafatic.dcode.harness.eto.EtoResourceManager(
+                                        etoStore, () -> toolRegistry, () -> executionService,
+                                        configurationService.getConfiguration().dataDir(),
+                                        Long.getLong("dcode.eto.leaseSeconds", 900L));
+                        eu.kalafatic.dcode.harness.eto.EtoOrchestrator orchestrator =
+                                new eu.kalafatic.dcode.harness.eto.EtoOrchestrator(
+                                        etoStore, () -> services.get(WorkspaceService.class),
+                                        sessionSupplier, () -> sessionExecutor, eventBus,
+                                        resources,
+                                        new eu.kalafatic.dcode.harness.eto.SessionEtoTaskExecutor(
+                                                sessionSupplier, () -> sessionExecutor,
+                                                Long.getLong("dcode.eto.taskTimeoutSeconds", 600L)),
+                                        new eu.kalafatic.dcode.harness.eto.ProcessEtoVerificationRunner(
+                                                () -> executionService,
+                                                Long.getLong("dcode.eto.verifyTimeoutSeconds", 300L)));
+                        etoOrchestratorRegistration = context.registerService(
+                                eu.kalafatic.dcode.harness.eto.EtoOrchestrator.class,
+                                orchestrator, null);
+                        DCodeLog.info("eto", "Engineering Task Orchestration service registered");
+                        try {
+                            orchestrator.resumeInterruptedWorkflows();
+                        } catch (RuntimeException e) {
+                            DCodeLog.warn("eto", "ETO resume at startup failed: "
+                                    + e.getMessage());
+                        }
+                        return;
+                    }
+                    Thread.sleep(500L);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "dcode-eto-startup");
+        etoStarter.setDaemon(true);
+        etoStarter.start();
     }
 
     @Override
@@ -285,6 +343,13 @@ public final class HarnessActivator implements BundleActivator {
         if (evolutionEngineRegistration != null) {
             evolutionEngineRegistration.unregister();
         }
+        if (etoStarter != null) {
+            etoStarter.interrupt();
+            etoStarter = null;
+        }
+        if (etoOrchestratorRegistration != null) {
+            etoOrchestratorRegistration.unregister();
+        }
         if (services != null) {
             services.close();
         }
@@ -299,6 +364,7 @@ public final class HarnessActivator implements BundleActivator {
         executionServiceRegistration = null;
         harnessRegistryRegistration = null;
         evolutionEngineRegistration = null;
+        etoOrchestratorRegistration = null;
         fallbackSessionService = null;
     }
 }
