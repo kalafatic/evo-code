@@ -130,6 +130,13 @@ class DCodeApiClientTest {
 
         var sessions = client.listSessions(workspaceId).get(10, TimeUnit.SECONDS);
         assertEquals(1, sessions.size());
+
+        var updated = client.removeRepository(workspaceId, "r1")
+                .get(10, TimeUnit.SECONDS);
+        assertEquals(0, updated.repositories().size(),
+                "repository registration must be removable through the client");
+        assertTrue(Files.isRegularFile(temp.resolve("repo/README.md")),
+                "removing a repository registration must not delete files on disk");
     }
 
     @Test

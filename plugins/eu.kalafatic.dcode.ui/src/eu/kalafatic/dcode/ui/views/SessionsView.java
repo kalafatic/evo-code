@@ -2,6 +2,7 @@ package eu.kalafatic.dcode.ui.views;
 
 import eu.kalafatic.dcode.core.model.Session;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.action.Action;
 import org.eclipse.swt.SWT;
@@ -9,6 +10,8 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeItem;
 import org.eclipse.ui.part.ViewPart;
+
+import java.util.List;
 
 /**
  * Sessions view: the same persisted sessions as Web/Headless. Opening a session makes
@@ -20,7 +23,7 @@ public final class SessionsView extends ViewPart implements Ui.Refreshable {
 
     @Override
     public void createPartControl(Composite parent) {
-        tree = new Tree(parent, SWT.BORDER | SWT.V_SCROLL);
+        tree = new Tree(parent, SWT.BORDER | SWT.V_SCROLL | SWT.MULTI);
         getViewSite().getActionBars().getToolBarManager().add(new Action("Refresh") {
             @Override
             public void run() {
@@ -40,6 +43,7 @@ public final class SessionsView extends ViewPart implements Ui.Refreshable {
             }
         });
         hookContextMenu();
+        SelectionSupport.installRightClickSelection(tree);
         refreshContent();
     }
 
@@ -47,50 +51,59 @@ public final class SessionsView extends ViewPart implements Ui.Refreshable {
         SessionActions.open(session);
     }
 
-    /** Context menu for session items: open, rename, delete, cancel execution. */
+    /** Context menu for session items: open/rename single; delete/cancel selection. */
     private void hookContextMenu() {
         org.eclipse.jface.action.MenuManager manager =
                 new org.eclipse.jface.action.MenuManager();
         manager.setRemoveAllWhenShown(true);
         manager.addMenuListener(menu -> {
-            TreeItem[] selection = tree.getSelection();
-            if (selection.length == 0 || !(selection[0].getData() instanceof Session session)) {
+            List<Session> selected = SelectionSupport.selectedTreeData(tree, Session.class);
+            if (selected.isEmpty()) {
+                menu.add(new Action("Refresh") {
+                    @Override
+                    public void run() {
+                        refreshContent();
+                    }
+                });
                 return;
             }
-            menu.add(new Action("Open") {
+            Session session = selected.size() == 1 ? selected.get(0) : null;
+            if (session != null) {
+                menu.add(new Action("Open") {
+                    @Override
+                    public void run() {
+                        openSession(session);
+                    }
+                });
+                menu.add(new Action("Rename\u2026") {
+                    @Override
+                    public void run() {
+                        SessionActions.rename(tree.getShell(), session,
+                                SessionsView.this::refreshContent);
+                    }
+                });
+            }
+            menu.add(new Action(selected.size() == 1 ? "Delete"
+                    : "Delete " + selected.size() + " Sessions\u2026") {
                 @Override
                 public void run() {
-                    openSession(session);
-                }
-            });
-            menu.add(new Action("Rename\u2026") {
-                @Override
-                public void run() {
-                    SessionActions.rename(tree.getShell(), session,
+                    SessionActions.deleteMany(tree.getShell(), selected,
                             SessionsView.this::refreshContent);
                 }
             });
-            menu.add(new Action("Delete") {
-                @Override
-                public void run() {
-                    SessionActions.delete(tree.getShell(), session,
-                            SessionsView.this::refreshContent);
-                }
-            });
-            if (session.getState() == eu.kalafatic.dcode.core.model.SessionState.RUNNING) {
+            boolean running = selected.stream().anyMatch(s -> s.getState()
+                    == eu.kalafatic.dcode.core.model.SessionState.RUNNING);
+            if (running) {
                 menu.add(new Action("Cancel execution") {
                     @Override
                     public void run() {
-                        Ui.run(RuntimeConnection.instance().api().cancelSession(
-                                        session.getId()),
-                                json -> Ui.log("info", "Cancellation requested for "
-                                        + session.getId()),
-                                "cancel session");
+                        SessionActions.cancelMany(selected,
+                                SessionsView.this::refreshContent);
                     }
                 });
             }
             menu.add(new org.eclipse.jface.action.Separator());
-            menu.add(new Action("CLEAN…") {
+            menu.add(new Action("CLEAN\u2026") {
                 @Override
                 public void run() {
                     eu.kalafatic.dcode.ui.clean.CleanSupport.run(tree.getShell(),

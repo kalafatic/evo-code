@@ -2,6 +2,7 @@ package eu.kalafatic.dcode.ui.views;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.action.Action;
 import org.eclipse.swt.SWT;
@@ -54,9 +55,10 @@ public final class ModelsView extends ViewPart implements Ui.Refreshable {
         search.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
         search.addModifyListener((ModifyListener) event -> render());
 
-        tree = new Tree(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.SINGLE);
+        tree = new Tree(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI);
         tree.setLayoutData(new GridData(GridData.FILL_BOTH));
         tree.addListener(SWT.Selection, event -> showDetails());
+        SelectionSupport.installRightClickSelection(tree);
 
         details = new StyledText(root, SWT.MULTI | SWT.V_SCROLL | SWT.READ_ONLY);
         GridData detailsData = new GridData(GridData.FILL_HORIZONTAL);
@@ -74,30 +76,45 @@ public final class ModelsView extends ViewPart implements Ui.Refreshable {
                 new org.eclipse.jface.action.MenuManager();
         manager.setRemoveAllWhenShown(true);
         manager.addMenuListener(menu -> {
-            menu.add(new Action("Load") {
+            List<ModelEntry> selected = selectedModels();
+            if (selected.isEmpty()) {
+                menu.add(new Action("Refresh") {
+                    @Override
+                    public void run() {
+                        refreshContent();
+                    }
+                });
+                return;
+            }
+            menu.add(new Action(selected.size() == 1 ? "Load"
+                    : "Load " + selected.size() + " Models") {
                 @Override
                 public void run() {
                     modelAction("load");
                 }
             });
-            menu.add(new Action("Unload") {
+            menu.add(new Action(selected.size() == 1 ? "Unload"
+                    : "Unload " + selected.size() + " Models") {
                 @Override
                 public void run() {
                     modelAction("unload");
                 }
             });
-            menu.add(new Action("Pull") {
+            menu.add(new Action(selected.size() == 1 ? "Pull"
+                    : "Pull " + selected.size() + " Models") {
                 @Override
                 public void run() {
                     modelAction("pull");
                 }
             });
-            menu.add(new Action("Set as default") {
-                @Override
-                public void run() {
-                    setDefaultModel();
-                }
-            });
+            if (selected.size() == 1) {
+                menu.add(new Action("Set as default") {
+                    @Override
+                    public void run() {
+                        setDefaultModel();
+                    }
+                });
+            }
             menu.add(new Action("Refresh") {
                 @Override
                 public void run() {
@@ -116,10 +133,23 @@ public final class ModelsView extends ViewPart implements Ui.Refreshable {
         tree.setMenu(manager.createContextMenu(tree));
     }
 
+    private List<ModelEntry> selectedModels() {
+        return SelectionSupport.selectedTreeData(tree, ModelEntry.class);
+    }
+
+    private ModelEntry selectedModel() {
+        List<ModelEntry> selected = selectedModels();
+        if (selected.size() != 1) {
+            Ui.log("error", selected.isEmpty()
+                    ? "Select a model first" : "Select exactly one model for this action");
+            return null;
+        }
+        return selected.get(0);
+    }
+
     private void setDefaultModel() {
         ModelEntry entry = selectedModel();
         if (entry == null) {
-            Ui.log("error", "Select a model first");
             return;
         }
         Ui.run(RuntimeConnection.instance().api().setDefaultRuntime(entry.runtimeId,
@@ -167,36 +197,41 @@ public final class ModelsView extends ViewPart implements Ui.Refreshable {
         });
     }
 
-    private ModelEntry selectedModel() {
-        TreeItem[] items = tree.getSelection();
-        if (items.length == 0 || !(items[0].getData() instanceof ModelEntry entry)) {
-            return null;
-        }
-        return entry;
-    }
-
     private void modelAction(String action) {
-        ModelEntry entry = selectedModel();
-        if (entry == null) {
-            Ui.log("error", "Select a model first");
+        List<ModelEntry> selected = selectedModels();
+        if (selected.isEmpty()) {
+            Ui.log("error", "Select one or more models first");
             return;
         }
-        Ui.log(action + " " + entry.model.path("id").asText("")
-                + " on runtime " + entry.runtimeId + "\u2026");
-        Ui.run(RuntimeConnection.instance().api().modelAction(
-                        entry.runtimeId, entry.model.path("id").asText(""), action),
-                json -> {
-                    Ui.log("Model " + action + " done: " + json);
-                    refreshContent();
-                }, "model " + action);
+        for (ModelEntry entry : selected) {
+            String modelId = entry.model.path("id").asText("");
+            Ui.log(action + " " + modelId + " on runtime " + entry.runtimeId + "…");
+            Ui.run(RuntimeConnection.instance().api().modelAction(
+                            entry.runtimeId, modelId, action),
+                    json -> {
+                        Ui.log("Model " + action + " done: " + json);
+                        refreshContent();
+                    }, "model " + action + " " + modelId);
+        }
     }
 
     private void showDetails() {
-        ModelEntry entry = selectedModel();
-        if (entry == null) {
+        List<ModelEntry> selected = selectedModels();
+        if (selected.isEmpty()) {
             details.setText("");
             return;
         }
+        if (selected.size() > 1) {
+            StringBuilder summary = new StringBuilder();
+            summary.append(selected.size()).append(" models selected\n");
+            for (ModelEntry entry : selected) {
+                summary.append("  · ").append(entry.runtimeId).append(" / ")
+                        .append(entry.model.path("id").asText("")).append('\n');
+            }
+            details.setText(summary.toString());
+            return;
+        }
+        ModelEntry entry = selected.get(0);
         JsonNode model = entry.model;
         StringBuilder text = new StringBuilder();
         text.append("Model:    ").append(model.path("id").asText("")).append('\n');

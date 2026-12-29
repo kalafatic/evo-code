@@ -1,0 +1,202 @@
+--- a/plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java
++++ b/plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java
+@@ -131,6 +131,10 @@
+      * Falls back to the tags value when metadata is unavailable.
+      */
+     private long effectiveContextLength(String modelName, long fallback) {
++        java.util.OptionalInt configuredContext = configuredContextLength();
++        if (configuredContext.isPresent()) {
++            return configuredContext.getAsInt();
++        }
+         try {
+             JsonNode show = http.postJson(baseUrl + "/api/show",
+                     http.write(java.util.Map.of("name", modelName)),
+@@ -257,12 +261,7 @@
+         ObjectNode body = writeValue(request);
+         body.put("stream", false);
+         ObjectNode options = body.putObject("options");
+-        if (request.temperature() > 0) {
+-            options.put("temperature", request.temperature());
+-        }
+-        if (request.maxTokens() > 0) {
+-            options.put("num_predict", request.maxTokens());
+-        }
++        applyRequestOptions(options, request);
+         JsonNode response = http.postJson(baseUrl + "/api/chat", http.write(body), timeout);
+         JsonNode message = response.path("message");
+         String content = message.path("content").asText("");
+@@ -324,12 +323,7 @@
+         ObjectNode body = writeValue(request);
+         body.put("stream", true);
+         ObjectNode options = body.putObject("options");
+-        if (request.temperature() > 0) {
+-            options.put("temperature", request.temperature());
+-        }
+-        if (request.maxTokens() > 0) {
+-            options.put("num_predict", request.maxTokens());
+-        }
++        applyRequestOptions(options, request);
+         StringBuilder content = new StringBuilder();
+         java.util.Map<Integer, String> toolNames = new java.util.LinkedHashMap<>();
+         java.util.Map<Integer, String> toolIds = new java.util.LinkedHashMap<>();
+@@ -499,6 +493,49 @@
+         }
+     }
+ 
++    /**
++     * Explicit context window override from runtime configuration. Supports
++     * num_ctx/numCtx/contextLength/context keys (case/underscore-insensitive).
++     * Returns empty when not configured so default behavior remains unchanged.
++     */
++    private java.util.OptionalInt configuredContextLength() {
++        for (java.util.Map.Entry<String, String> entry : configuration.entrySet()) {
++            if (entry.getKey() == null || entry.getValue() == null
++                    || entry.getValue().isBlank()) {
++                continue;
++            }
++            String key = entry.getKey().strip().toLowerCase(java.util.Locale.ROOT)
++                    .replace("_", "");
++            if (!key.equals("numctx") && !key.equals("contextlength")
++                    && !key.equals("context")) {
++                continue;
++            }
++            try {
++                int parsed = Integer.parseInt(entry.getValue().strip());
++                if (parsed > 0) {
++                    return java.util.OptionalInt.of(parsed);
++                }
++            } catch (NumberFormatException ignored) {
++                // invalid configured value: ignore and fall back to model metadata
++            }
++        }
++        return java.util.OptionalInt.empty();
++    }
++
++    /** Applies common chat options, including an explicitly configured num_ctx. */
++    private void applyRequestOptions(ObjectNode options, ChatRequest request) {
++        if (request.temperature() > 0) {
++            options.put("temperature", request.temperature());
++        }
++        if (request.maxTokens() > 0) {
++            options.put("num_predict", request.maxTokens());
++        }
++        java.util.OptionalInt configuredContext = configuredContextLength();
++        if (configuredContext.isPresent()) {
++            options.put("num_ctx", configuredContext.getAsInt());
++        }
++    }
++
+     private ObjectNode writeValue(ChatRequest request) {
+         ObjectNode body = new ObjectNode(
+                 com.fasterxml.jackson.databind.node.JsonNodeFactory.instance);
+--- /dev/null
++++ b/tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/OllamaProviderContextConfigTest.java
+@@ -0,0 +1,95 @@
++package eu.kalafatic.dcode.tests.config;
++
++import eu.kalafatic.dcode.config.provider.ChatMessage;
++import eu.kalafatic.dcode.config.provider.ChatRequest;
++import eu.kalafatic.dcode.config.provider.OllamaProvider;
++import eu.kalafatic.dcode.config.runtime.StreamListener;
++import eu.kalafatic.dcode.config.runtime.StreamResult;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++
++import java.io.IOException;
++import java.time.Duration;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.TimeUnit;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++/** Regression coverage for explicit num_ctx configuration (Qwen3.8 benchmark fix). */
++class OllamaProviderContextConfigTest {
++    private MockHttpServer mock;
++    private OllamaProvider provider;
++
++    @BeforeEach
++    void setUp() throws IOException {
++        mock = MockHttpServer.start();
++        provider = new OllamaProvider("ollama", "Ollama Test", mock.baseUrl(),
++                Duration.ofSeconds(5));
++    }
++
++    @AfterEach
++    void tearDown() {
++        mock.close();
++    }
++
++    @Test
++    void configuredNumCtxDrivesEffectiveContextAndChatOptions() throws Exception {
++        mock.on("GET", "/api/tags", exchange -> mock.respond(exchange, 200,
++                "{\"models\":[{\"name\":\"qwen3.8:latest\",\"size\":1,"
++                        + "\"details\":{\"family\":\"qwen35\",\"context_length\":262144}}]}"));
++        mock.on("POST", "/api/show", exchange -> mock.respond(exchange, 200,
++                "{\"parameters\":\"\",\"model_info\":{\"qwen35.context_length\":262144}}"));
++        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
++                "{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},"
++                        + "\"done\":true,\"done_reason\":\"stop\","
++                        + "\"prompt_eval_count\":2,\"eval_count\":1}"));
++        provider.updateConfiguration(Map.of("num_ctx", "8192"));
++        var models = provider.listModels();
++        assertEquals(1, models.size());
++        assertEquals(8192, models.get(0).contextWindowTokens(),
++                "configured num_ctx must be the effective context window");
++
++        provider.complete(new ChatRequest("qwen3.8:latest",
++                List.of(ChatMessage.user("hi")), 0.2, 32));
++        boolean blockingHasCtx = mock.requests().stream().anyMatch(r ->
++                r.path().equals("/api/chat") && r.body().contains("\"stream\":false")
++                        && r.body().contains("\"num_ctx\":8192"));
++        assertTrue(blockingHasCtx, "blocking chat request must include configured num_ctx");
++
++        CountDownLatch latch = new CountDownLatch(1);
++        provider.stream(new ChatRequest("qwen3.8:latest",
++                List.of(ChatMessage.user("hi")), 0.2, 32), new StreamListener() {
++            @Override public void onToken(String token) { }
++            @Override public void onComplete(StreamResult streamResult) { latch.countDown(); }
++            @Override public void onError(eu.kalafatic.dcode.config.provider.ProviderException e) { latch.countDown(); }
++        });
++        assertTrue(latch.await(5, TimeUnit.SECONDS));
++        boolean streamingHasCtx = mock.requests().stream().anyMatch(r ->
++                r.path().equals("/api/chat") && r.body().contains("\"stream\":true")
++                        && r.body().contains("\"num_ctx\":8192"));
++        assertTrue(streamingHasCtx, "streaming request must include configured num_ctx");
++    }
++
++    @Test
++    void unconfiguredBehaviorRemainsUnchanged() throws Exception {
++        mock.on("GET", "/api/tags", exchange -> mock.respond(exchange, 200,
++                "{\"models\":[{\"name\":\"qwen3.8:latest\",\"size\":1,"
++                        + "\"details\":{\"family\":\"qwen35\",\"context_length\":262144}}]}"));
++        mock.on("POST", "/api/show", exchange -> mock.respond(exchange, 200,
++                "{\"parameters\":\"\",\"model_info\":{\"qwen35.context_length\":262144}}"));
++        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
++                "{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},"
++                        + "\"done\":true,\"done_reason\":\"stop\","
++                        + "\"prompt_eval_count\":2,\"eval_count\":1}"));
++        var models = provider.listModels();
++        assertEquals(262144, models.get(0).contextWindowTokens());
++        provider.complete(new ChatRequest("qwen3.8:latest",
++                List.of(ChatMessage.user("hi")), 0.2, 32));
++        assertFalse(mock.requests().stream().anyMatch(r -> r.body().contains("\"num_ctx\"")));
++    }
++}
+--- a/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/EvaluationEngine.java
++++ b/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/EvaluationEngine.java
+@@ -102,7 +102,9 @@
+         try {
+             content = providers.complete(selection.providerId(),
+                     new ChatRequest(selection.modelId(),
+-                            List.of(ChatMessage.system(prompt)), 0.2, 2048))
++                            List.of(ChatMessage.system(prompt),
++                                    ChatMessage.user("Produce the evaluation verdict now.")),
++                            0.2, 2048))
+                     .content().strip();
+         } catch (ProviderException e) {
+             // A failed evaluator must not corrupt the process: degrade to an

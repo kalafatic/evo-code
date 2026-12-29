@@ -2,6 +2,7 @@ package eu.kalafatic.dcode.ui.views;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.action.Action;
 import org.eclipse.swt.SWT;
@@ -20,7 +21,9 @@ import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.part.ViewPart;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Model Manager: unified provider pull/list/remove with live download
@@ -88,7 +91,7 @@ public final class ModelManagerView extends ViewPart implements Ui.Refreshable {
         Label installedLabel = new Label(root, SWT.NONE);
         installedLabel.setText("Installed models");
         installedLabel.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1));
-        installedTable = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.SINGLE);
+        installedTable = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI);
         installedTable.setHeaderVisible(true);
         installedTable.setLinesVisible(false);
         TableColumn nameColumn = new TableColumn(installedTable, SWT.NONE);
@@ -103,7 +106,12 @@ public final class ModelManagerView extends ViewPart implements Ui.Refreshable {
         GridData tableData = new GridData(GridData.FILL_BOTH);
         tableData.heightHint = 180;
         installedTable.setLayoutData(tableData);
+        SelectionSupport.installRightClickSelection(installedTable);
+        hookInstalledContextMenu();
         installedTable.addListener(SWT.MouseDown, event -> {
+            if (event.button != 1) {
+                return;
+            }
             TableItem item = installedTable.getItem(
                     installedTable.getDisplay().map(installedTable, null, event.x, event.y));
             if (item == null || !(item.getData() instanceof JsonNode model)) {
@@ -120,6 +128,81 @@ public final class ModelManagerView extends ViewPart implements Ui.Refreshable {
         refreshProviders();
         refreshDownloads();
         schedulePoll();
+    }
+
+    private void hookInstalledContextMenu() {
+        org.eclipse.jface.action.MenuManager manager =
+                new org.eclipse.jface.action.MenuManager();
+        manager.setRemoveAllWhenShown(true);
+        manager.addMenuListener(menu -> {
+            List<JsonNode> selected = SelectionSupport.selectedTableData(installedTable,
+                    JsonNode.class);
+            if (!selected.isEmpty()) {
+                menu.add(new org.eclipse.jface.action.Action(selected.size() == 1
+                        ? "Remove model" : "Remove " + selected.size() + " models…") {
+                    @Override
+                    public void run() {
+                        if (selected.size() == 1) {
+                            removeInstalled(selected.get(0));
+                        } else {
+                            removeSelectedInstalled(selected);
+                        }
+                    }
+                });
+                menu.add(new org.eclipse.jface.action.Separator());
+            }
+            menu.add(new org.eclipse.jface.action.Action("Refresh") {
+                @Override
+                public void run() {
+                    refreshProviders();
+                    refreshInstalled();
+                    refreshDownloads();
+                }
+            });
+        });
+        installedTable.setMenu(manager.createContextMenu(installedTable));
+    }
+
+    private void removeSelectedInstalled(List<JsonNode> selected) {
+        String providerId = currentProvider();
+        if (providerId.isBlank() || selected.isEmpty()) {
+            return;
+        }
+        List<String> modelIds = selected.stream().map(m -> m.path("id").asText(""))
+                .filter(id -> !id.isBlank()).toList();
+        if (modelIds.isEmpty()) {
+            return;
+        }
+        if (!org.eclipse.jface.dialogs.MessageDialog.openConfirm(getViewSite().getShell(),
+                "Remove Models", "Remove " + modelIds.size() + " models from "
+                + providerId + "?\n\n" + SelectionSupport.summarize(modelIds))) {
+            return;
+        }
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (String modelId : modelIds) {
+            operations.add(RuntimeConnection.instance().api()
+                    .modelRemove(providerId, modelId)
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(modelId + " (" + error.getMessage() + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = modelIds.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("info", ok + " model(s) removed from " + providerId);
+                    }
+                    for (String failure : failures) {
+                        statusLabel.setText("Remove failed: " + failure);
+                        Ui.log("error", "Model remove failed: " + failure);
+                    }
+                    refreshInstalled();
+                }));
     }
 
     private void contributeActions() {

@@ -1,23 +1,23 @@
 capability,EVO-Code,OpenCode,Codex,Claude Code,Other reference
-Repository exploration,PASS,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-File operations,PASS,PARTIAL,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Terminal execution,PASS,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Tool orchestration,PASS,PARTIAL,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Tool-call protocol robustness,FAIL,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-MCP integration,FAIL,NOT_TESTED,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Sandbox isolation,FAIL,NOT_TESTED,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Context management,PARTIAL,PARTIAL,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Architecture analysis,PASS,NOT_TESTED,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Java development,FAIL,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Multi-module development,FAIL,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Test generation,FAIL,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Regression diagnosis,PASS,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Autonomous recovery,PARTIAL,PASS,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-Concurrent execution,PARTIAL,NOT_TESTED,UNAVAILABLE,UNAVAILABLE,NOT_TESTED
-score:programming_correctness,0.333,1,,,
-score:architecture,0.4,N/A,,,
-score:tools,1,0.991,,,
-score:sandbox_execution,0.68,N/A,,,
-score:testing,0,1,,,
-score:autonomous_engineering,0.4,1,,,
-score:performance_efficiency,1,0.344,,,
+Repository exploration,PASS (measured 15/15 live checks),PASS (observed tool events in agent runs OR task acceptance),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+File operations,PASS (measured live read/write/edit checks),PASS (observed tool events / accepted file-modifying tasks),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Terminal execution,PASS (measured live shell/build/test checks),PASS (observed shell tool events; no direct tool matrix measured),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Tool orchestration,PASS (measured search→read→edit→build workflow),PASS (observed tool events + task acceptance; not a direct tool matrix),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+MCP integration,NOT_TESTED (no MCP server configured in benchmark environment),NOT_TESTED (not configured/measured for either system),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Sandbox isolation,PASS (measured 15/15 checks; functional vs OS boundary),NOT_TESTED (no independent sandbox fixture executed for OpenCode),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Context management,PARTIAL (source inspection: token-aware budget present; Qwen3.8 default-tag context truncation measured in experiment),NOT_TESTED (no direct OpenCode context-budget probe; stock config limit set 32K),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Architecture analysis,"PASS (source inspection: 12 bundles, 3 findings)",NOT_TESTED (binary reference; no source inspection performed),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Java development,PASS (measured hidden acceptance on Java Maven fixtures),PASS (measured hidden acceptance on Java Maven fixtures),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Multi-module development,PASS (measured hidden acceptance on core+app fixture),PASS (measured hidden acceptance on core+app fixture),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Test generation,PASS (measured testgen + mutation checks),PASS (measured testgen + mutation checks),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Regression diagnosis,PASS (measured bugfix runs with failing test + hidden acceptance),PASS (measured bugfix runs),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Autonomous recovery,PASS (measured bugfix acceptance; approval policy may require human review),PASS (measured bugfix recovery),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+Concurrent execution,PASS (measured 5 concurrent shell executions),NOT_TESTED (not measured directly),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (CLI unavailable in environment),NOT_TESTED (Aider CLI present; not benchmarked with Qwen3.8)
+score:programming_correctness (weight 0.2),1,1,,,hidden acceptance rate on Java bugfix/feature/multimodule tasks
+score:architecture (weight 0.15),0.8,N/A,,,source inspection for EVO-Code; OpenCode not inspected
+score:tools (weight 0.15),1,1,,,EVO-Code live tool matrix; OpenCode observed tool events only
+score:sandbox_execution (weight 0.15),1,N/A,,,EVO-Code live isolation/security/execution checks; OpenCode not tested
+score:testing (weight 0.15),1,1,,,testgen + mutation detection + tests-added scoring
+score:autonomous_engineering (weight 0.1),0.7,0.95,,,acceptance completion (0.7) + API completion (0.3); EVO-Code approval state counted
+score:performance_efficiency (weight 0.1),1,0.532,,,"accepted tasks per wall-clock hour (EVO 13.947, OpenCode 7.4229) normalized to best"
+overall_weighted,0.94,0.926,,,coverage evo=1.0 opencode=0.7

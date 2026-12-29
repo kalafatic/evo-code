@@ -1,39 +1,74 @@
-# Programming Results
+# Programming Results — EVO-Code vs OpenCode with Qwen3.8
 
-All programming runs use the same MIMO model via Ollama (`mimo-bench-16k:latest`), isolated fixture copies, hidden independent acceptance checks and offline Maven tests. Bugfix task executed 3 repetitions; feature/multi-module/testgen 1 repetition.
+Generated: 2026-12-27T20:46:43.294102+00:00
 
-| Agent | Task | Runs | Accepted | Acceptance rate | API COMPLETED | Awaiting approval | API states | Mean time (s) | Mean tool calls | Mean tokens |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| evo-code | java-bugfix | 3 | 3 | 1 | 0 | 1 | FAILED, WAITING_FOR_APPROVAL | 16.757 | 4.667 | N/A |
-| evo-code | java-feature | 1 | 0 | 0 | 0 | 0 | FAILED | 19.124 | 4 | N/A |
-| evo-code | java-multimodule | 1 | 0 | 0 | 1 | 0 | COMPLETED | 17.103 | 0 | N/A |
-| evo-code | java-testgen | 1 | 0 | 0 | 0 | 0 | FAILED | 7.032 | 4 | N/A |
-| opencode | java-bugfix | 3 | 3 | 1 | 3 | 0 | rc=0 | 48.708 | 12 | 114141.333 |
-| opencode | java-feature | 1 | 1 | 1 | 1 | 0 | rc=0 | 124.482 | 24 | 220361 |
-| opencode | java-multimodule | 1 | 1 | 1 | 1 | 0 | rc=0 | 165.792 | 26 | 235322 |
-| opencode | java-testgen | 1 | 1 | 1 | 1 | 0 | rc=0 | 167.076 | 26 | 263738 |
+Primary comparison: exact same Qwen3.8 GGUF blob through Ollama `qwen3.8-bench-32k:latest`; EVO-Code isolated baseline product vs clean stock OpenCode config. Hidden acceptance tests are independent and never shown to agents.
 
-## Per-run evidence
+## Task definitions
 
-| Agent | Task | Run | Acceptance | API state | Time (s) | Tools | Tests added | Mutation detection | Changes |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| evo-code | java-bugfix | evo-code-java-bugfix-r1 | PASS | WAITING_FOR_APPROVAL | 20.102 | 4 | None | N/A | {"added_files": [], "added_lines": 1, "file_changes": 1, "modified_files": ["src/main/java/bench/NumberUtils.java"], "removed_files": [], "removed_lines": 1} |
-| opencode | java-bugfix | opencode-java-bugfix-r1 | PASS | rc=0 | 43.006 | 10 | None | N/A | {"added_files": [], "added_lines": 1, "file_changes": 1, "modified_files": ["src/main/java/bench/NumberUtils.java"], "removed_files": [], "removed_lines": 1} |
-| evo-code | java-bugfix | evo-code-java-bugfix-r2 | PASS | FAILED | 15.081 | 5 | None | N/A | {"added_files": [], "added_lines": 1, "file_changes": 1, "modified_files": ["src/main/java/bench/NumberUtils.java"], "removed_files": [], "removed_lines": 1} |
-| opencode | java-bugfix | opencode-java-bugfix-r2 | PASS | rc=0 | 48.057 | 13 | None | N/A | {"added_files": [], "added_lines": 1, "file_changes": 1, "modified_files": ["src/main/java/bench/NumberUtils.java"], "removed_files": [], "removed_lines": 1} |
-| evo-code | java-bugfix | evo-code-java-bugfix-r3 | PASS | FAILED | 15.088 | 5 | None | N/A | {"added_files": [], "added_lines": 1, "file_changes": 1, "modified_files": ["src/main/java/bench/NumberUtils.java"], "removed_files": [], "removed_lines": 1} |
-| opencode | java-bugfix | opencode-java-bugfix-r3 | PASS | rc=0 | 55.061 | 13 | None | N/A | {"added_files": [], "added_lines": 1, "file_changes": 1, "modified_files": ["src/main/java/bench/NumberUtils.java"], "removed_files": [], "removed_lines": 1} |
-| evo-code | java-feature | evo-code-java-feature-r1 | FAIL | FAILED | 19.124 | 4 | 0 | N/A | {"added_files": [], "added_lines": 0, "file_changes": 0, "modified_files": [], "removed_files": [], "removed_lines": 0} |
-| opencode | java-feature | opencode-java-feature-r1 | PASS | rc=0 | 124.482 | 24 | 7 | N/A | {"added_files": ["src/test/java/bench/TextUtilsTest.java"], "added_lines": 73, "file_changes": 2, "modified_files": ["src/main/java/bench/TextUtils.java"], "removed_files": [], "removed_lines": 1} |
-| evo-code | java-multimodule | evo-code-java-multimodule-r1 | FAIL | COMPLETED | 17.103 | 0 | 0 | N/A | {"added_files": [], "added_lines": 0, "file_changes": 0, "modified_files": [], "removed_files": [], "removed_lines": 0} |
-| opencode | java-multimodule | opencode-java-multimodule-r1 | PASS | rc=0 | 165.792 | 26 | 7 | N/A | {"added_files": ["app/src/test/java/bench/app/ReceiptTest.java", "core/src/test/java/bench/core/MoneyTest.java"], "added_lines": 59, "file_changes": 3, "modified_files": ["core/src/main/java/bench/core/Money.java"], "removed_files": [], "removed_lines": 1} |
-| evo-code | java-testgen | evo-code-java-testgen-r1 | FAIL | FAILED | 7.032 | 4 | 0 | 0 | {} |
-| opencode | java-testgen | opencode-java-testgen-r1 | PASS | rc=0 | 167.076 | 26 | 9 | 1 | {} |
+| Task | Complexity | Fixture | Repetitions planned |
+|---|---|---|---|
+| java-bugfix | small | Maven NumberUtils fix | 3 |
+| java-feature | small | Maven TextUtils Javadoc implementation + tests | 1 |
+| java-multimodule | medium | core+app Money formatting + tests | 1 |
+| java-testgen | small (testing domain) | DiscountCalculator tests + mutation detection | 1 |
 
-## Notes
+## Results
 
-- Correctness is judged by hidden independent acceptance and Maven test execution, not agent self-report.
-- EVO-Code task runs that produce a change set transition to WAITING_FOR_APPROVAL after execution/evaluation; they require human review approval before API COMPLETED. This is recorded separately from acceptance and is a deliberate human-control gate.
-- The deterministic-verifier retry defect is independently proven with focused tests in the isolated workspace (see OPT-02); EVO-Code baseline and optimized live task runs are reported as measured, not assumed.
-- OpenCode tokens are from `step_finish.tokens`; EVO-Code session API exposes no token usage (marked N/A, not zero).
-- OpenCode runs killed by the harness timeout are marked timed_out/rc=124; acceptance is still evaluated on the workspace state at timeout and reported separately.
+| Agent | Task | Run | Accepted | Hidden | Maven | API/RC state | Awaiting approval | Time (s) | Tools | Tests added | Mutants | Error |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| evo-code | java-bugfix | qwen38-evo-code-java-bugfix-r1 | PASS | PASS | PASS | WAITING_FOR_APPROVAL | PASS | 183.934 | 11 | N/A | N/A |  |
+| evo-code | java-bugfix | qwen38-evo-code-java-bugfix-r2 | PASS | PASS | PASS | FAILED | FAIL | 146.448 | 12 | N/A | N/A |  |
+| evo-code | java-bugfix | qwen38-evo-code-java-bugfix-r3 | PASS | PASS | PASS | WAITING_FOR_APPROVAL | PASS | 151.468 | 9 | N/A | N/A |  |
+| evo-code | java-feature | qwen38-evo-code-java-feature-r1 | PASS | PASS | PASS | WAITING_FOR_APPROVAL | PASS | 169.685 | 8 | 9 | N/A |  |
+| evo-code | java-multimodule | qwen38-evo-code-java-multimodule-r1 | PASS | PASS | PASS | WAITING_FOR_APPROVAL | PASS | 525.819 | 16 | 11 | N/A |  |
+| evo-code | java-testgen | qwen38-evo-code-java-testgen-r1 | PASS | N/A | PASS | WAITING_FOR_APPROVAL | PASS | 371.367 | 8 | 24 | 3/3 |  |
+| opencode | java-bugfix | qwen38-opencode-java-bugfix-r1 | PASS | PASS | PASS | 0 | FAIL | 459.08 | 12 | N/A | N/A |  |
+| opencode | java-bugfix | qwen38-opencode-java-bugfix-r2 | PASS | PASS | PASS | 0 | FAIL | 279.194 | 10 | N/A | N/A |  |
+| opencode | java-bugfix | qwen38-opencode-java-bugfix-r3 | PASS | PASS | PASS | 0 | FAIL | 242.37 | 11 | N/A | N/A |  |
+| opencode | java-feature | qwen38-opencode-java-feature-r1 | PASS | PASS | PASS | 0 | FAIL | 305.068 | 8 | 9 | N/A |  |
+| opencode | java-multimodule | qwen38-opencode-java-multimodule-r1 | PASS | PASS | PASS | 0 | FAIL | 724.119 | 14 | 10 | N/A |  |
+| opencode | java-testgen | qwen38-opencode-java-testgen-r1 | PASS | N/A | PASS | 124 | FAIL | 900.065 | 10 | 7 | 3/3 |  |
+
+## Per-task summary
+
+| Agent | Task | Runs | Accepted | Acceptance rate | Mean time (s) | Mean tools | API states |
+|---|---|---|---|---|---|---|---|
+| evo-code | java-bugfix | 3 | 3 | 1 | 160.617 | 10.667 | FAILED, WAITING_FOR_APPROVAL |
+| evo-code | java-feature | 1 | 1 | 1 | 169.685 | 8 | WAITING_FOR_APPROVAL |
+| evo-code | java-multimodule | 1 | 1 | 1 | 525.819 | 16 | WAITING_FOR_APPROVAL |
+| evo-code | java-testgen | 1 | 1 | 1 | 371.367 | 8 | WAITING_FOR_APPROVAL |
+| opencode | java-bugfix | 3 | 3 | 1 | 326.881 | 11 | 0 |
+| opencode | java-feature | 1 | 1 | 1 | 305.068 | 8 | 0 |
+| opencode | java-multimodule | 1 | 1 | 1 | 724.119 | 14 | 0 |
+| opencode | java-testgen | 1 | 1 | 1 | 900.065 | 10 | 124 |
+
+## Acceptance and quality notes
+
+- **EVO-Code programming correctness score:** 1; **OpenCode:** 1.
+- Acceptance requires hidden acceptance tests + Maven tests pass; bugfix additionally requires visible test assertions unchanged; testgen requires production source unchanged and all applicable mutants detected.
+- A task is not counted as successful merely because the agent produced code or reported completion.
+- Minimality/quality metrics (files modified, lines) are preserved per run in `benchmark/evidence/qwen38/runs/`.
+
+## Failure analysis
+
+- **D-003 [high/TOOL_CALL_FORMAT_FAILURE] ENR native tool-call generation/continuation failed** — error={"error":"Model 'sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d' does not support tools (local ENR models are text-only)"} Cause: Backend rejected tool-calling capability or model output did not produce a valid tool call.
+- **D-004 [medium/MODEL_FAILURE] ENR native structured JSON probe was invalid/incomplete** — content=```json
+{
+  "status": "ok",
+  "count": 3
+}
+``` Cause: Response was not valid JSON matching requested schema.
+- **D-005 [medium/MODEL_FAILURE] llama.cpp structured JSON probe was invalid/incomplete** — content=```json
+{
+  "status": "ok",
+  "count": 3
+}
+``` Cause: Response was not valid JSON matching requested schema.
+- **D-008 [medium/RECOVERY_FAILURE] opencode task timed out at harness level (qwen38-opencode-java-testgen-r1)** — returncode=124, timed_out=True, elapsed=900.065s, acceptance=True, tool events=10. Cause: The agent ran past the configured timeout before emitting a clean termination; workspace changes were nonetheless evaluated independently.
+- **D-009 [high/RECOVERY_FAILURE] EVO-Code session ended FAILED although independent acceptance passed (qwen38-evo-code-java-bugfix-r2)** — state=FAILED, acceptance=True, hidden=True, maven=True; loop evidence='Repeated equivalent tool call detected (delegate_task called 3 times without progress). Change the arguments or approach, or provide a final answer; repeating the same call will terminate the task.' Cause: Model repeatedly invoked a tool (observed Qwen3.8 delegate_task with task 'final') instead of closing with a final answer; the loop guard terminated the run and the session was marked FAILED even though tests and hidden acceptance passed.
+
+## Reproducibility
+
+- Every run uses a fresh fixture copy (`benchmark/evidence/qwen38/runs/`), fresh isolated Git baseline, recorded baseline/initial tree SHA-256, raw agent output/events and independent evaluation in the same JSON.
+- Fixture baseline checksums: `{"java-bugfix": "a57768fd7053cf5e7cac513b57524540186759fe24a3eb6dae548e2fd4572366", "java-feature": "dacafc078c02e00463a00b7c7c5915b1a840af04a3cf4167b6ffecdac10e891d", "java-multimodule": "f7b69c8d31c53ea935cf20d0f2507ed7311ed303d7c3133191eb5159a8b28563", "java-testgen": "5028b0307de718cb28236ac163f4d99457ab1cd6fdcecc2d75a45ba07d2ee60f", "tool-fixture": "bc0e0ea45594f3ecefdfb9e96cf2e22a77e973cb8417c9f36a963ab1d7b4c2d2"}`.

@@ -2,6 +2,7 @@ package eu.kalafatic.dcode.ui.views;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.action.Action;
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -18,7 +19,9 @@ import org.eclipse.swt.widgets.TreeItem;
 import org.eclipse.ui.part.ViewPart;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Runtime Explorer: registered inference runtimes with type, endpoint, connection
@@ -52,6 +55,7 @@ public final class RuntimesView extends ViewPart implements Ui.Refreshable {
 
         contributeActions();
         hookContextMenu();
+        SelectionSupport.installRightClickSelection(tree);
 
         tree.addMouseListener(new MouseAdapter() {
             @Override
@@ -68,12 +72,63 @@ public final class RuntimesView extends ViewPart implements Ui.Refreshable {
         org.eclipse.jface.action.MenuManager manager =
                 new org.eclipse.jface.action.MenuManager();
         manager.setRemoveAllWhenShown(true);
-        manager.addMenuListener(menu -> menu.add(new Action("Refresh") {
-            @Override
-            public void run() {
-                refreshContent();
+        manager.addMenuListener(menu -> {
+            List<JsonNode> selected = selectedRuntimes();
+            if (selected.isEmpty()) {
+                menu.add(new Action("Refresh") {
+                    @Override
+                    public void run() {
+                        refreshContent();
+                    }
+                });
+                return;
             }
-        }));
+            JsonNode single = selected.size() == 1 ? selected.get(0) : null;
+            menu.add(new Action(selected.size() == 1 ? "Test Connection"
+                    : "Test " + selected.size() + " Connections") {
+                @Override
+                public void run() {
+                    testSelected();
+                }
+            });
+            if (single != null) {
+                menu.add(new Action("Edit\u2026") {
+                    @Override
+                    public void run() {
+                        editSelected();
+                    }
+                });
+            }
+            boolean allEnabled = selected.stream().allMatch(r -> r.path("enabled").asBoolean());
+            menu.add(new Action(allEnabled ? "Disable" : "Enable") {
+                @Override
+                public void run() {
+                    setSelectedEnabled(!allEnabled);
+                }
+            });
+            if (single != null) {
+                menu.add(new Action("Set Default") {
+                    @Override
+                    public void run() {
+                        setDefaultSelected();
+                    }
+                });
+            }
+            menu.add(new Action(selected.size() == 1 ? "Remove"
+                    : "Remove " + selected.size() + " Runtimes\u2026") {
+                @Override
+                public void run() {
+                    removeSelected();
+                }
+            });
+            menu.add(new org.eclipse.jface.action.Separator());
+            menu.add(new Action("Refresh") {
+                @Override
+                public void run() {
+                    refreshContent();
+                }
+            });
+        });
         tree.setMenu(manager.createContextMenu(tree));
     }
 
@@ -137,13 +192,18 @@ public final class RuntimesView extends ViewPart implements Ui.Refreshable {
         });
     }
 
+    private List<JsonNode> selectedRuntimes() {
+        return SelectionSupport.selectedTreeData(tree, JsonNode.class);
+    }
+
     private JsonNode selected() {
-        TreeItem[] items = tree.getSelection();
-        if (items.length != 1) {
-            Ui.log("error", "Select one runtime");
+        List<JsonNode> selected = selectedRuntimes();
+        if (selected.size() != 1) {
+            Ui.log("error", selected.isEmpty()
+                    ? "Select a runtime" : "Select exactly one runtime for this action");
             return null;
         }
-        return (JsonNode) items[0].getData();
+        return selected.get(0);
     }
 
     private void editSelected() {
@@ -156,54 +216,106 @@ public final class RuntimesView extends ViewPart implements Ui.Refreshable {
     }
 
     private void removeSelected() {
-        JsonNode runtime = selected();
-        if (runtime == null) {
+        List<JsonNode> selected = selectedRuntimes();
+        if (selected.isEmpty()) {
+            Ui.log("error", "Select one or more runtimes");
             return;
         }
-        String id = runtime.path("id").asText("");
-        boolean confirmed = MessageDialog.openConfirm(getViewSite().getShell(),
-                "Remove Runtime",
-                "Remove the runtime registration '" + id + "'?\n\n"
-                        + "Only the registration is removed. Models and data on the "
-                        + "external runtime are untouched.");
-        if (!confirmed) {
+        List<String> ids = selected.stream().map(r -> r.path("id").asText("")).toList();
+        String title = selected.size() == 1 ? "Remove Runtime" : "Remove Runtimes";
+        String message = "Remove " + (selected.size() == 1 ? "the runtime registration '"
+                + ids.get(0) + "'" : selected.size() + " runtime registrations")
+                + "?\n\n" + SelectionSupport.summarize(ids)
+                + "\n\nOnly the registration is removed. Models and data on the "
+                + "external runtimes are untouched.";
+        if (!MessageDialog.openConfirm(getViewSite().getShell(), title, message)) {
             return;
         }
-        Ui.run(RuntimeConnection.instance().api().deleteRuntime(id),
-                json -> {
-                    Ui.log("Runtime registration " + id + " removed (external data untouched)");
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (String id : ids) {
+            operations.add(RuntimeConnection.instance().api().deleteRuntime(id)
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(id + " (" + error.getMessage() + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = ids.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("info", ok + " runtime registration(s) removed "
+                                + "(external data untouched)");
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Runtime removal failed: " + failure);
+                    }
                     refreshContent();
-                }, "remove runtime");
+                }));
     }
 
     private void toggleEnabled() {
-        JsonNode runtime = selected();
-        if (runtime == null) {
+        List<JsonNode> selected = selectedRuntimes();
+        if (selected.isEmpty()) {
+            Ui.log("error", "Select one or more runtimes");
             return;
         }
-        String id = runtime.path("id").asText("");
-        boolean enabled = runtime.path("enabled").asBoolean();
-        Ui.run(RuntimeConnection.instance().api().setRuntimeEnabled(id, !enabled),
-                json -> {
-                    Ui.log("Runtime " + id + (enabled ? " disabled" : " enabled"));
+        boolean allEnabled = selected.stream().allMatch(r -> r.path("enabled").asBoolean());
+        setSelectedEnabled(!allEnabled);
+    }
+
+    private void setSelectedEnabled(boolean enabled) {
+        List<JsonNode> selected = selectedRuntimes();
+        if (selected.isEmpty()) {
+            return;
+        }
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (JsonNode runtime : selected) {
+            String id = runtime.path("id").asText("");
+            operations.add(RuntimeConnection.instance().api()
+                    .setRuntimeEnabled(id, enabled)
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(id + " (" + error.getMessage() + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = selected.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("info", ok + " runtime(s) " + (enabled ? "enabled" : "disabled"));
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Runtime update failed: " + failure);
+                    }
                     refreshContent();
-                }, "toggle runtime");
+                }));
     }
 
     private void testSelected() {
-        JsonNode runtime = selected();
-        if (runtime == null) {
+        List<JsonNode> selected = selectedRuntimes();
+        if (selected.isEmpty()) {
+            Ui.log("error", "Select one or more runtimes");
             return;
         }
-        String id = runtime.path("id").asText("");
-        Ui.log("Testing runtime " + id + "\u2026");
-        Ui.run(RuntimeConnection.instance().api().testRuntime(id),
-                result -> {
-                    Ui.log("runtime " + id + " test: "
-                            + (result.path("success").asBoolean() ? "OK" : "FAILED")
-                            + " \u2014 " + result.path("message").asText());
-                    refreshContent();
-                }, "test runtime");
+        for (JsonNode runtime : selected) {
+            String id = runtime.path("id").asText("");
+            Ui.log("Testing runtime " + id + "\u2026");
+            Ui.run(RuntimeConnection.instance().api().testRuntime(id),
+                    result -> {
+                        Ui.log("runtime " + id + " test: "
+                                + (result.path("success").asBoolean() ? "OK" : "FAILED")
+                                + " \u2014 " + result.path("message").asText());
+                        refreshContent();
+                    }, "test runtime " + id);
+        }
     }
 
     private void setDefaultSelected() {

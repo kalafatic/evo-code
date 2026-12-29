@@ -12,7 +12,10 @@ import eu.kalafatic.dcode.config.routing.ModelSelection;
 import eu.kalafatic.dcode.core.model.AgentRole;
 import eu.kalafatic.dcode.harness.context.ContextEngine;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Independent evaluation: an evidence-based verdict produced by a separate model
@@ -36,7 +39,72 @@ public final class EvaluationEngine {
         INCONCLUSIVE
     }
 
-    /** One evaluation result with its provenance. */
+    /**
+     * Machine-readable evaluation details. Fields that a caller does not supply are
+     * explicitly "NOT_PROVIDED"/empty rather than fabricated.
+     */
+    public record StructuredEvaluation(
+            String taskId,
+            String workspaceId,
+            String verdict,
+            boolean accepted,
+            String buildResult,
+            String testResult,
+            String hiddenTestResult,
+            List<String> securityChecks,
+            List<String> changedFiles,
+            List<String> unexpectedFiles,
+            List<String> architecturalViolations,
+            String acceptanceDecision,
+            List<String> evidenceReferences,
+            List<String> failureReasons,
+            String findings,
+            String confidence,
+            String recommendedAction
+    ) {
+        public StructuredEvaluation {
+            securityChecks = securityChecks == null ? List.of() : List.copyOf(securityChecks);
+            changedFiles = changedFiles == null ? List.of() : List.copyOf(changedFiles);
+            unexpectedFiles = unexpectedFiles == null ? List.of() : List.copyOf(unexpectedFiles);
+            architecturalViolations = architecturalViolations == null
+                    ? List.of() : List.copyOf(architecturalViolations);
+            evidenceReferences = evidenceReferences == null ? List.of() : List.copyOf(evidenceReferences);
+            failureReasons = failureReasons == null ? List.of() : List.copyOf(failureReasons);
+            taskId = taskId == null ? "" : taskId;
+            workspaceId = workspaceId == null ? "" : workspaceId;
+            buildResult = buildResult == null ? "NOT_PROVIDED" : buildResult;
+            testResult = testResult == null ? "NOT_PROVIDED" : testResult;
+            hiddenTestResult = hiddenTestResult == null ? "NOT_PROVIDED" : hiddenTestResult;
+        }
+
+        public String toJson() {
+            try {
+                Map<String, Object> map = new LinkedHashMap<>();
+                map.put("taskId", taskId);
+                map.put("workspaceId", workspaceId);
+                map.put("verdict", verdict);
+                map.put("accepted", accepted);
+                map.put("buildResult", buildResult);
+                map.put("testResult", testResult);
+                map.put("hiddenTestResult", hiddenTestResult);
+                map.put("securityChecks", securityChecks);
+                map.put("changedFiles", changedFiles);
+                map.put("unexpectedFiles", unexpectedFiles);
+                map.put("architecturalViolations", architecturalViolations);
+                map.put("acceptanceDecision", acceptanceDecision);
+                map.put("evidenceReferences", evidenceReferences);
+                map.put("failureReasons", failureReasons);
+                map.put("findings", findings);
+                map.put("confidence", confidence);
+                map.put("recommendedAction", recommendedAction);
+                return new ObjectMapper().writeValueAsString(map);
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+    }
+
+    /** One evaluation result with its provenance and optional structured details. */
     public record Evaluation(
             Verdict verdict,
             String findings,
@@ -44,8 +112,17 @@ public final class EvaluationEngine {
             String recommendedAction,
             String providerId,
             String modelId,
-            String summary
+            String summary,
+            StructuredEvaluation structured
     ) {
+        /** Backward-compatible constructor for callers that only need the core fields. */
+        public Evaluation(Verdict verdict, String findings, String confidence,
+                          String recommendedAction, String providerId, String modelId,
+                          String summary) {
+            this(verdict, findings, confidence, recommendedAction, providerId, modelId,
+                    summary, null);
+        }
+
         public boolean accepted() {
             return verdict == Verdict.PASS || verdict == Verdict.PASS_WITH_LIMITATIONS;
         }
@@ -55,13 +132,52 @@ public final class EvaluationEngine {
         }
     }
 
-    /** The evidence package the evaluator reasons over. */
+    /**
+     * The evidence package the evaluator reasons over. The original four fields remain
+     * supported; optional structured fields carry task/workspace identity and explicit
+     * verification/security/architecture evidence so the result is machine-readable.
+     */
     public record Evidence(
             String goal,
             String implementerSummary,
             String changeSummary,
-            String buildTestEvidence
+            String buildTestEvidence,
+            String taskId,
+            String workspaceId,
+            String buildResult,
+            String testResult,
+            String hiddenTestResult,
+            List<String> securityChecks,
+            List<String> changedFiles,
+            List<String> unexpectedFiles,
+            List<String> architecturalViolations,
+            List<String> evidenceReferences
     ) {
+        public Evidence {
+            goal = goal == null ? "" : goal;
+            implementerSummary = implementerSummary == null ? "" : implementerSummary;
+            changeSummary = changeSummary == null ? "" : changeSummary;
+            buildTestEvidence = buildTestEvidence == null ? "" : buildTestEvidence;
+            taskId = taskId == null ? "" : taskId;
+            workspaceId = workspaceId == null ? "" : workspaceId;
+            buildResult = buildResult == null ? "NOT_PROVIDED" : buildResult;
+            testResult = testResult == null ? "NOT_PROVIDED" : testResult;
+            hiddenTestResult = hiddenTestResult == null ? "NOT_PROVIDED" : hiddenTestResult;
+            securityChecks = securityChecks == null ? List.of() : List.copyOf(securityChecks);
+            changedFiles = changedFiles == null ? List.of() : List.copyOf(changedFiles);
+            unexpectedFiles = unexpectedFiles == null ? List.of() : List.copyOf(unexpectedFiles);
+            architecturalViolations = architecturalViolations == null
+                    ? List.of() : List.copyOf(architecturalViolations);
+            evidenceReferences = evidenceReferences == null ? List.of() : List.copyOf(evidenceReferences);
+        }
+
+        /** Original four-field evidence constructor (backward compatible). */
+        public Evidence(String goal, String implementerSummary, String changeSummary,
+                        String buildTestEvidence) {
+            this(goal, implementerSummary, changeSummary, buildTestEvidence,
+                    "", "", "NOT_PROVIDED", "NOT_PROVIDED", "NOT_PROVIDED",
+                    List.of(), List.of(), List.of(), List.of(), List.of());
+        }
     }
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -89,31 +205,55 @@ public final class EvaluationEngine {
      * INCONCLUSIVE verdict instead of a silent substitution.
      */
     public Evaluation evaluateWith(Evidence evidence, ModelSelection selection) {
+        Evidence safeEvidence = evidence == null
+                ? new Evidence("", "", "", "") : evidence;
         String unavailable = incompatibility(selection);
         if (unavailable != null) {
-            return new Evaluation(Verdict.INCONCLUSIVE,
+            return inconclusive(safeEvidence, selection,
                     "Independent evaluation could not run: " + unavailable,
                     "unknown", "Configure a compatible evaluator provider/model",
-                    selection == null ? "" : selection.providerId(),
-                    selection == null ? "" : selection.modelId(), "");
+                    List.of(unavailable));
         }
-        String prompt = buildBoundedPrompt(evidence, selection);
+        String prompt = buildBoundedPrompt(safeEvidence, selection);
         String content;
         try {
             content = providers.complete(selection.providerId(),
                     new ChatRequest(selection.modelId(),
-                            List.of(ChatMessage.system(prompt)), 0.2, 2048))
+                            List.of(ChatMessage.system(prompt),
+                                    ChatMessage.user(EVALUATION_USER_TURN)),
+                            0.2, 2048))
                     .content().strip();
         } catch (ProviderException e) {
             // A failed evaluator must not corrupt the process: degrade to an
             // inconclusive verdict that keeps the task answerable rather than claiming
             // success or silently failing the implementation.
-            return new Evaluation(Verdict.INCONCLUSIVE,
+            return inconclusive(safeEvidence, selection,
                     "Independent evaluation could not run: " + e.getMessage(),
                     "unknown", "Re-run evaluation after restoring the evaluator model",
-                    selection.providerId(), selection.modelId(), "");
+                    List.of("provider_error: " + e.getMessage()));
         }
-        return parse(content, selection);
+        return parse(content, selection, safeEvidence);
+    }
+
+    /** Bounded user turn required by chat templates (e.g. Qwen3.8) that reject system-only requests. */
+    public static final String EVALUATION_USER_TURN =
+            "Evaluate the provided evidence now. Return the JSON verdict object only.";
+
+    private Evaluation inconclusive(Evidence evidence, ModelSelection selection,
+                                    String findings, String confidence,
+                                    String recommendedAction, List<String> reasons) {
+        String providerId = selection == null ? "" : selection.providerId();
+        String modelId = selection == null ? "" : selection.modelId();
+        StructuredEvaluation structured = new StructuredEvaluation(
+                evidence.taskId(), evidence.workspaceId(), Verdict.INCONCLUSIVE.name(),
+                false, evidence.buildResult(), evidence.testResult(),
+                evidence.hiddenTestResult(), evidence.securityChecks(),
+                evidence.changedFiles(), evidence.unexpectedFiles(),
+                evidence.architecturalViolations(), "INCONCLUSIVE",
+                evidence.evidenceReferences(), reasons, findings, confidence,
+                recommendedAction);
+        return new Evaluation(Verdict.INCONCLUSIVE, findings, confidence,
+                recommendedAction, providerId, modelId, "", structured);
     }
 
     /**
@@ -169,14 +309,15 @@ public final class EvaluationEngine {
      * overflow a small context window or push the output contract out of the prompt.
      */
     private String buildBoundedPrompt(Evidence evidence, ModelSelection selection) {
-        int maxPromptTokens = promptBudget(selection);
+        int maxPromptTokens = promptBudget(selection)
+                - ContextEngine.estimateTokens(EVALUATION_USER_TURN) - 8;
         String prompt = buildPrompt(evidence);
         if (ContextEngine.estimateTokens(prompt) <= maxPromptTokens) {
             return prompt;
         }
         ContextEngine context = new ContextEngine(null);
         String emptyTemplate = buildPrompt(new Evidence("", "", "", ""));
-        int available = Math.max(512, maxPromptTokens
+        int available = Math.max(384, maxPromptTokens
                 - ContextEngine.estimateTokens(emptyTemplate));
         int goalBudget = Math.max(64, available / 10);
         int summaryBudget = Math.max(96, available * 2 / 10);
@@ -187,7 +328,12 @@ public final class EvaluationEngine {
                 context.truncateToTokens(evidence.goal(), goalBudget),
                 context.truncateToTokens(evidence.implementerSummary(), summaryBudget),
                 context.truncateToTokens(evidence.changeSummary(), changesBudget),
-                context.truncateToTokens(evidence.buildTestEvidence(), buildBudget));
+                context.truncateToTokens(evidence.buildTestEvidence(), buildBudget),
+                evidence.taskId(), evidence.workspaceId(), evidence.buildResult(),
+                evidence.testResult(), evidence.hiddenTestResult(),
+                evidence.securityChecks(), evidence.changedFiles(),
+                evidence.unexpectedFiles(), evidence.architecturalViolations(),
+                evidence.evidenceReferences());
         String boundedPrompt = buildPrompt(bounded);
         if (ContextEngine.estimateTokens(boundedPrompt) <= maxPromptTokens) {
             return boundedPrompt;
@@ -198,7 +344,12 @@ public final class EvaluationEngine {
         int targetBuild = Math.max(64, buildBudget - excess);
         bounded = new Evidence(bounded.goal(), bounded.implementerSummary(),
                 bounded.changeSummary(),
-                context.truncateToTokens(bounded.buildTestEvidence(), targetBuild));
+                context.truncateToTokens(bounded.buildTestEvidence(), targetBuild),
+                evidence.taskId(), evidence.workspaceId(), evidence.buildResult(),
+                evidence.testResult(), evidence.hiddenTestResult(),
+                evidence.securityChecks(), evidence.changedFiles(),
+                evidence.unexpectedFiles(), evidence.architecturalViolations(),
+                evidence.evidenceReferences());
         return buildPrompt(bounded);
     }
 
@@ -231,6 +382,19 @@ public final class EvaluationEngine {
         prompt.append("## Actual changes\n").append(evidence.changeSummary()).append("\n\n");
         prompt.append("## Build and test evidence\n")
                 .append(evidence.buildTestEvidence()).append("\n\n");
+        prompt.append("## Structured evidence\n");
+        prompt.append("- taskId: ").append(evidence.taskId()).append('\n');
+        prompt.append("- workspaceId: ").append(evidence.workspaceId()).append('\n');
+        prompt.append("- buildResult: ").append(evidence.buildResult()).append('\n');
+        prompt.append("- testResult: ").append(evidence.testResult()).append('\n');
+        prompt.append("- hiddenTestResult: ").append(evidence.hiddenTestResult()).append('\n');
+        prompt.append("- securityChecks: ").append(evidence.securityChecks()).append('\n');
+        prompt.append("- changedFiles: ").append(evidence.changedFiles()).append('\n');
+        prompt.append("- unexpectedFiles: ").append(evidence.unexpectedFiles()).append('\n');
+        prompt.append("- architecturalViolations: ")
+                .append(evidence.architecturalViolations()).append('\n');
+        prompt.append("- evidenceReferences: ").append(evidence.evidenceReferences())
+                .append("\n\n");
         prompt.append("## Evaluation criteria\n");
         prompt.append("- Is the goal actually achieved, or only claimed?\n");
         prompt.append("- Are requirements met, and are any gaps explicit?\n");
@@ -250,20 +414,38 @@ public final class EvaluationEngine {
         return prompt.toString();
     }
 
-    private Evaluation parse(String content, ModelSelection selection) {
+    private Evaluation parse(String content, ModelSelection selection, Evidence evidence) {
         JsonNode node = extractJson(content);
         Verdict verdict = Verdict.INCONCLUSIVE;
         String findings = content;
         String confidence = "unknown";
         String recommendedAction = "";
+        List<String> failureReasons = new ArrayList<>();
         if (node != null && node.isObject()) {
             verdict = parseVerdict(node.path("verdict").asText(""));
             findings = node.path("findings").asText(content);
             confidence = node.path("confidence").asText("unknown");
             recommendedAction = node.path("recommendedAction").asText("");
+            if (verdict == Verdict.INCONCLUSIVE) {
+                failureReasons.add("evaluator returned INCONCLUSIVE or unparseable verdict");
+            } else if (verdict == Verdict.FAIL || verdict == Verdict.BLOCKED
+                    || verdict == Verdict.NEEDS_REWORK) {
+                failureReasons.add(findings);
+            }
+        } else {
+            failureReasons.add("malformed evaluation response (no JSON object)");
         }
+        StructuredEvaluation structured = new StructuredEvaluation(
+                evidence.taskId(), evidence.workspaceId(), verdict.name(),
+                verdict == Verdict.PASS || verdict == Verdict.PASS_WITH_LIMITATIONS,
+                evidence.buildResult(), evidence.testResult(),
+                evidence.hiddenTestResult(), evidence.securityChecks(),
+                evidence.changedFiles(), evidence.unexpectedFiles(),
+                evidence.architecturalViolations(), verdict.name(),
+                evidence.evidenceReferences(), failureReasons, findings, confidence,
+                recommendedAction);
         return new Evaluation(verdict, findings, confidence, recommendedAction,
-                selection.providerId(), selection.modelId(), content);
+                selection.providerId(), selection.modelId(), content, structured);
     }
 
     /** Extracts the first JSON object from the response (tolerates surrounding text). */

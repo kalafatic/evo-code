@@ -122,6 +122,8 @@ public final class ServerActivator implements BundleActivator {
                 eu.kalafatic.dcode.core.service.AttachmentService.class));
         api.setSystemConfigSupplier(() -> services.get(
                 eu.kalafatic.dcode.config.system.EvoCodeConfigurationService.class));
+        api.setDesktopSupplier(() -> services.get(
+                eu.kalafatic.dcode.harness.desktop.DesktopAutomationService.class));
         eu.kalafatic.dcode.server.DCodeCleanupService cleanupService =
                 new eu.kalafatic.dcode.server.DCodeCleanupService(
                 configuration.getConfiguration().dataDir(), configuration,
@@ -272,7 +274,7 @@ public final class ServerActivator implements BundleActivator {
                 server.start(fi.iki.elonen.NanoHTTPD.SOCKET_READ_TIMEOUT, false);
             } catch (java.io.IOException bindFailure) {
                 // Configured port occupied: deterministic fallback inside the DCode
-                // 58xxx block (never a silent jump to an unrelated port). The fallback
+                // 48xxx block (never a silent jump to an unrelated port). The fallback
                 // is deliberately NOT persisted: a transient process (e.g. a CLI
                 // command such as `status`) must not overwrite the configured port,
                 // and a primary server should return to its configured port once it
@@ -290,7 +292,7 @@ public final class ServerActivator implements BundleActivator {
                 conflictFallback = true;
                 DCodeLog.warn("server", "Configured port " + configuredPort
                         + " is occupied — bound fallback port " + fallback
-                        + " (58xxx block)");
+                        + " (48xxx block)");
             }
             if (configuredPort <= 0) {
                 try {

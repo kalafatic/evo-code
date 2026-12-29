@@ -131,6 +131,10 @@ public final class OllamaProvider implements RuntimeAdapter {
      * Falls back to the tags value when metadata is unavailable.
      */
     private long effectiveContextLength(String modelName, long fallback) {
+        java.util.OptionalInt configuredContext = configuredContextLength();
+        if (configuredContext.isPresent()) {
+            return configuredContext.getAsInt();
+        }
         try {
             JsonNode show = http.postJson(baseUrl + "/api/show",
                     http.write(java.util.Map.of("name", modelName)),
@@ -257,12 +261,7 @@ public final class OllamaProvider implements RuntimeAdapter {
         ObjectNode body = writeValue(request);
         body.put("stream", false);
         ObjectNode options = body.putObject("options");
-        if (request.temperature() > 0) {
-            options.put("temperature", request.temperature());
-        }
-        if (request.maxTokens() > 0) {
-            options.put("num_predict", request.maxTokens());
-        }
+        applyRequestOptions(options, request);
         JsonNode response = http.postJson(baseUrl + "/api/chat", http.write(body), timeout);
         JsonNode message = response.path("message");
         String content = message.path("content").asText("");
@@ -324,12 +323,7 @@ public final class OllamaProvider implements RuntimeAdapter {
         ObjectNode body = writeValue(request);
         body.put("stream", true);
         ObjectNode options = body.putObject("options");
-        if (request.temperature() > 0) {
-            options.put("temperature", request.temperature());
-        }
-        if (request.maxTokens() > 0) {
-            options.put("num_predict", request.maxTokens());
-        }
+        applyRequestOptions(options, request);
         StringBuilder content = new StringBuilder();
         java.util.Map<Integer, String> toolNames = new java.util.LinkedHashMap<>();
         java.util.Map<Integer, String> toolIds = new java.util.LinkedHashMap<>();
@@ -499,6 +493,49 @@ public final class OllamaProvider implements RuntimeAdapter {
         }
     }
 
+    /**
+     * Explicit context window override from runtime configuration. Supports
+     * num_ctx/numCtx/contextLength/context keys (case/underscore-insensitive).
+     * Empty when unconfigured so existing model-metadata behavior is unchanged.
+     */
+    private java.util.OptionalInt configuredContextLength() {
+        for (java.util.Map.Entry<String, String> entry : configuration.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue().isBlank()) {
+                continue;
+            }
+            String key = entry.getKey().strip().toLowerCase(java.util.Locale.ROOT)
+                    .replace("_", "");
+            if (!key.equals("numctx") && !key.equals("contextlength")
+                    && !key.equals("context")) {
+                continue;
+            }
+            try {
+                int parsed = Integer.parseInt(entry.getValue().strip());
+                if (parsed > 0) {
+                    return java.util.OptionalInt.of(parsed);
+                }
+            } catch (NumberFormatException ignored) {
+                // invalid configured value: fall back to model metadata
+            }
+        }
+        return java.util.OptionalInt.empty();
+    }
+
+    /** Applies common chat options, including an explicitly configured num_ctx. */
+    private void applyRequestOptions(ObjectNode options, ChatRequest request) {
+        if (request.temperature() > 0) {
+            options.put("temperature", request.temperature());
+        }
+        if (request.maxTokens() > 0) {
+            options.put("num_predict", request.maxTokens());
+        }
+        java.util.OptionalInt configuredContext = configuredContextLength();
+        if (configuredContext.isPresent()) {
+            options.put("num_ctx", configuredContext.getAsInt());
+        }
+    }
+
     private ObjectNode writeValue(ChatRequest request) {
         ObjectNode body = new ObjectNode(
                 com.fasterxml.jackson.databind.node.JsonNodeFactory.instance);
@@ -531,7 +568,9 @@ public final class OllamaProvider implements RuntimeAdapter {
             }
             if (message.hasImages()) {
                 ArrayNode images = entry.putArray("images");
-                message.images().forEach(images::add);
+                for (String image : message.images()) {
+                    images.add(ollamaImagePayload(image));
+                }
             }
         }
         if (request.hasTools()) {
@@ -552,6 +591,26 @@ public final class OllamaProvider implements RuntimeAdapter {
         }
         ReasoningConfig.applyOllama(body, configuration);
         return body;
+    }
+
+    /**
+     * Ollama's /api/chat images array takes raw base64 image data, while the
+     * provider-neutral ChatMessage contract (and OpenAI-compatible providers) use
+     * data URLs. Strip the data-URL prefix here so both contracts stay intact.
+     */
+    private static String ollamaImagePayload(String image) {
+        if (image == null) {
+            return "";
+        }
+        String value = image.strip();
+        if (value.regionMatches(true, 0, "data:", 0, 5)) {
+            int comma = value.indexOf(',');
+            if (comma > 0 && value.substring(0, comma).toLowerCase(java.util.Locale.ROOT)
+                    .endsWith(";base64")) {
+                return value.substring(comma + 1).replaceAll("\\s+", "");
+            }
+        }
+        return value;
     }
 
     @Override

@@ -15,8 +15,10 @@ import eu.kalafatic.dcode.core.event.StandardEvent;
 import eu.kalafatic.dcode.core.log.DCodeLog;
 import java.util.ArrayList;
 import eu.kalafatic.dcode.core.model.AgentRole;
+import eu.kalafatic.dcode.core.model.AgentRun;
 import eu.kalafatic.dcode.core.model.BuildResult;
 import eu.kalafatic.dcode.core.model.ChangeSet;
+import eu.kalafatic.dcode.core.model.EngineeringOutcome;
 import eu.kalafatic.dcode.core.model.ExecutionState;
 import eu.kalafatic.dcode.core.model.Handoff;
 import eu.kalafatic.dcode.core.model.MessageRole;
@@ -98,6 +100,7 @@ public final class SessionExecutor {
     private final ConcurrentHashMap<String, ModelSelection> taskOverrides = new ConcurrentHashMap<>();
     /** Structured metadata of the current structured turn, per session (agent context). */
     private final ConcurrentHashMap<String, String> structuredMetadata = new ConcurrentHashMap<>();
+    private static final String FINALIZATION_KEY = "finalization.status";
     private Supplier<VerificationService> verificationSupplier = () -> null;
     private Supplier<eu.kalafatic.dcode.core.service.ProcessService> processSupplier =
             () -> null;
@@ -124,6 +127,8 @@ public final class SessionExecutor {
     private final ConcurrentHashMap<String, List<String>> retrievedExperienceIds =
             new ConcurrentHashMap<>();
     private Supplier<ModelPerformanceService> modelPerformanceSupplier = () -> null;
+    private Supplier<eu.kalafatic.dcode.core.service.AttachmentService> attachmentSupplier =
+            () -> null;
     private AdaptiveModelSelector adaptiveModelSelector;
 
     /** Injects the durable verification store (optional; resolved lazily). */
@@ -159,6 +164,12 @@ public final class SessionExecutor {
     /** Injects the adaptive model selector for quality-aware automatic routing. */
     public void setAdaptiveModelSelector(AdaptiveModelSelector selector) {
         this.adaptiveModelSelector = selector;
+    }
+
+    /** Injects the durable attachment authority (used for desktop screenshot delivery). */
+    public void setAttachmentSupplier(
+            Supplier<eu.kalafatic.dcode.core.service.AttachmentService> supplier) {
+        this.attachmentSupplier = supplier == null ? () -> null : supplier;
     }
 
     /**
@@ -339,6 +350,11 @@ public final class SessionExecutor {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown session: "
                         + sessionId));
         SessionState state = current.getState();
+        if (state == SessionState.ARCHIVED) {
+            throw new IllegalStateException("Session " + sessionId
+                    + " is ARCHIVED; continuation is not permitted");
+        }
+        clearFinalizationMarker(sessionService, sessionId);
         switch (state) {
             case CREATED, SUSPENDED, WAITING_FOR_APPROVAL ->
                     { return sessionService.transition(sessionId, SessionState.RUNNING); }
@@ -361,6 +377,22 @@ public final class SessionExecutor {
                     + " is ARCHIVED; continuation is not permitted");
             default -> throw new IllegalStateException("Session " + sessionId + " is in "
                     + "unsupported state " + state + " for continuation");
+        }
+    }
+
+    /** Clears a prior terminal finalization marker when a new explicit run starts. */
+    private void clearFinalizationMarker(SessionService sessionService, String sessionId) {
+        try {
+            Session current = sessionService.getSession(sessionId).orElse(null);
+            if (current == null || !current.getMetadata().containsKey(FINALIZATION_KEY)) {
+                return;
+            }
+            java.util.Map<String, String> remove = new java.util.LinkedHashMap<>();
+            remove.put(FINALIZATION_KEY, null);
+            sessionService.updateMetadata(sessionId, remove);
+        } catch (RuntimeException e) {
+            DCodeLog.warn("execution", "Could not clear finalization marker for "
+                    + sessionId + ": " + e.getMessage());
         }
     }
 
@@ -436,18 +468,23 @@ public final class SessionExecutor {
         WorkspaceService workspaceService = workspaceSupplier.get();
         ReviewService reviewService = reviewSupplier.get();
         DCodeLog.info("execution", "Session " + sessionId + " execution started");
+        Workspace workspace = null;
+        ModelSelection selection = null;
+        Process process = null;
+        Strategy strategy = null;
+        ProcessService processService = null;
+        AgentRole role = null;
+        AgentRun run = null;
         try {
-            Workspace workspace = workspaceService.getWorkspace(session.getWorkspaceId())
+            workspace = workspaceService.getWorkspace(session.getWorkspaceId())
                     .orElseThrow(() -> new IllegalStateException("Workspace disappeared: "
                             + session.getWorkspaceId()));
 
-            ModelSelection selection = resolveModel(session);
+            selection = resolveModel(session);
 
             // Persistent process intelligence: the process is the authoritative
             // (non-conversation) representation of the engineering effort.
-            Process process = null;
-            Strategy strategy = null;
-            ProcessService processService = processSupplier.get();
+            processService = processSupplier.get();
             List<ExperienceRetriever.Ranked> retrieved = experienceMemory().retrieve(task, 5);
             if (!retrieved.isEmpty()) {
                 retrievedExperienceIds.put(sessionId, retrieved.stream()
@@ -503,9 +540,10 @@ public final class SessionExecutor {
             selection = ensureUsable(selection, session);
             validateRuntime(selection, sessionId);
 
-            AgentRole role = session.getAgentRole() != null ? session.getAgentRole()
+            role = session.getAgentRole() != null ? session.getAgentRole()
                     : AgentRole.MAIN;
-            var run = agentEngine.startRun(sessionId, role, selection.providerId(),
+            recordEngineeringOutcome(sessionService, sessionId, EngineeringOutcome.IN_PROGRESS);
+            run = agentEngine.startRun(sessionId, role, selection.providerId(),
                     selection.modelId());
             Map<String, Object> services = buildServices(run.id(), sessionId);
             long startMs = System.currentTimeMillis();
@@ -524,10 +562,27 @@ public final class SessionExecutor {
                         : ExecutionState.CANCELLED;
                 SessionState sessionTerminal = timeout ? SessionState.FAILED
                         : SessionState.CANCELLED;
+                List<ChangeSet> interruptedChanges = safeCollectChanges(workspace, sessionId,
+                        run.id());
+                boolean preserved = !interruptedChanges.isEmpty();
                 agentEngine.finishRun(run.id(), terminal, reason);
                 recordProcessOutcome(sessionId, processService, strategy,
                         timeout ? Process.FAILED : Process.CANCELLED, Strategy.FAILED,
                         reason, outcome.summary());
+                if (preserved) {
+                    recordEngineeringOutcome(sessionService, sessionId,
+                            EngineeringOutcome.IMPLEMENTATION_COMPLETED);
+                    recordHandoff(sessionId, process != null ? process.id() : null, run.id(),
+                            task, outcome.summary(), interruptedChanges, "resume/verify");
+                    sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                            "[PRESERVED WORK] " + interruptedChanges.size()
+                                    + " change set(s) produced before interruption remain in "
+                                    + "the workspace and durable change/handoff evidence; "
+                                    + "implementation was not discarded.");
+                } else {
+                    recordEngineeringOutcome(sessionService, sessionId,
+                            EngineeringOutcome.IMPLEMENTATION_FAILED);
+                }
                 sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                         (timeout ? "[TIMEOUT] " : "[CANCELLED] ") + reason);
                 sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
@@ -540,24 +595,51 @@ public final class SessionExecutor {
                                 + "\",\"message\":\"" + escape(reason) + "\"}"));
                 return;
             }
+            List<ChangeSet> changeSets = safeCollectChanges(workspace, sessionId, run.id());
             if (!outcome.success()) {
                 agentEngine.finishRun(run.id(), ExecutionState.FAILED, outcome.summary());
+                if (!changeSets.isEmpty()) {
+                    // Recovery: a model/provider/tool-loop finalization failure must not
+                    // erase an implementation that already changed the workspace. Verify
+                    // the existing changes independently and preserve truthful state.
+                    recordEngineeringOutcome(sessionService, sessionId,
+                            EngineeringOutcome.IMPLEMENTATION_COMPLETED);
+                    sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                            "[RECOVERY] Agent orchestration did not finish cleanly ("
+                                    + outcome.summary() + "). " + changeSets.size()
+                                    + " existing change set(s) were preserved; running "
+                                    + "independent verification before deciding acceptance.");
+                    for (var changeSet : changeSets) {
+                        try {
+                            reviewService.createReview(sessionId, changeSet.id());
+                        } catch (RuntimeException ignored) {
+                            // review persistence is best-effort; evaluation still runs
+                        }
+                    }
+                    recordHandoff(sessionId, process != null ? process.id() : null,
+                            run.id(), task, outcome.summary(), changeSets, "recover/verify");
+                    completeWithEvaluation(session, workspace, task, selection, role,
+                            changeSets, cancelled, processService, strategy,
+                            outcome.summary(), "orchestration failure: " + outcome.summary());
+                    return;
+                }
+                recordEngineeringOutcome(sessionService, sessionId,
+                        EngineeringOutcome.IMPLEMENTATION_FAILED);
                 recordProcessOutcome(sessionId, processService, strategy, Process.FAILED,
                         Strategy.FAILED, "Execution failed", outcome.summary());
                 sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                         "[FAILED] " + outcome.summary());
-                sessionService.transition(sessionId, SessionState.FAILED);
+                safeTransition(sessionService, sessionId, SessionState.FAILED);
                 experienceMemory().recordFailure(task, outcome.summary(),
                         "execution failed", sessionId);
                 eventBus.publish(StandardEvent.of(DCodeEventType.SYSTEM_ERROR, sessionId,
                         "{\"message\":\"Execution failed (runtime="
-                                + escape(selection.providerId()) + ", model="
+                                + escape(selection.providerId()) + "), model="
                                 + escape(selection.modelId()) + "): "
                                 + escape(outcome.summary()) + "\"}"));
                 return;
             }
 
-            var changeSets = changeManager.collectChanges(workspace, sessionId, run.id());
             if (outcome.mutatingToolFailed() && changeSets.isEmpty()) {
                 // The agent attempted a state-changing operation, it failed, and no change
                 // exists. A final message alone cannot certify this task as complete.
@@ -567,9 +649,11 @@ public final class SessionExecutor {
                 agentEngine.finishRun(run.id(), ExecutionState.FAILED, failure);
                 recordProcessOutcome(sessionId, processService, strategy, Process.FAILED,
                         Strategy.FAILED, "mutation failed with no change", failure);
+                recordEngineeringOutcome(sessionService, sessionId,
+                        EngineeringOutcome.IMPLEMENTATION_FAILED);
                 sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                         "[FAILED] " + failure);
-                sessionService.transition(sessionId, SessionState.FAILED);
+                safeTransition(sessionService, sessionId, SessionState.FAILED);
                 eventBus.publish(StandardEvent.of(DCodeEventType.SYSTEM_ERROR, sessionId,
                         "{\"message\":\"" + escape(failure) + "\"}"));
                 return;
@@ -577,22 +661,65 @@ public final class SessionExecutor {
             for (var changeSet : changeSets) {
                 reviewService.createReview(sessionId, changeSet.id());
             }
+            if (!changeSets.isEmpty()) {
+                recordEngineeringOutcome(sessionService, sessionId,
+                        EngineeringOutcome.IMPLEMENTATION_COMPLETED);
+            }
             agentEngine.finishRun(run.id(), ExecutionState.COMPLETED, outcome.summary());
             recordHandoff(sessionId, process != null ? process.id() : null, run.id(), task,
                     outcome.summary(), changeSets, "evaluate");
             completeWithEvaluation(session, workspace, task, selection, role, changeSets,
-                    cancelled, processService, strategy, outcome.summary());
+                    cancelled, processService, strategy, outcome.summary(), null);
             DCodeLog.info("execution", "Session " + sessionId + " execution phase complete ("
                     + outcome.toolCalls() + " tool calls, " + outcome.iterations()
                     + " iterations)");
         } catch (Exception e) {
             DCodeLog.error("execution", "Session " + sessionId + " execution error", e);
             try {
-                agentEngine.runsOf(sessionId).stream()
-                        .filter(r -> r.state() == ExecutionState.RUNNING)
-                        .forEach(r -> agentEngine.finishRun(r.id(), ExecutionState.FAILED,
-                                e.getMessage()));
-                sessionService.transition(sessionId, SessionState.FAILED);
+                AgentRun activeRun = run;
+                if (activeRun == null) {
+                    List<AgentRun> runs = agentEngine.runsOf(sessionId);
+                    if (!runs.isEmpty()) {
+                        activeRun = runs.get(runs.size() - 1);
+                    }
+                }
+                if (activeRun != null && activeRun.state() == ExecutionState.RUNNING) {
+                    agentEngine.finishRun(activeRun.id(), ExecutionState.FAILED,
+                            e.getMessage());
+                }
+                final String failure = "Execution exception: "
+                        + (e.getMessage() == null ? e.getClass().getSimpleName()
+                                : e.getMessage());
+                if (workspace != null && selection != null && role != null) {
+                    List<ChangeSet> changes = activeRun != null
+                            ? safeCollectChanges(workspace, sessionId, activeRun.id())
+                            : changesFromWorkspace(workspace, sessionId);
+                    if (!changes.isEmpty()) {
+                        recordEngineeringOutcome(sessionService, sessionId,
+                                EngineeringOutcome.IMPLEMENTATION_COMPLETED);
+                        sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                                "[RECOVERY] " + failure + " after workspace changes were "
+                                        + "produced; changes were preserved and independent "
+                                        + "verification is running.");
+                        for (var changeSet : changes) {
+                            try {
+                                reviewService.createReview(sessionId, changeSet.id());
+                            } catch (RuntimeException ignored) {
+                                // review persistence best effort
+                            }
+                        }
+                        recordHandoff(sessionId, process != null ? process.id() : null,
+                                activeRun != null ? activeRun.id() : null, task,
+                                failure, changes, "recover/verify");
+                        completeWithEvaluation(session, workspace, task, selection, role,
+                                changes, new AtomicBoolean(false), processService,
+                                strategy, failure, "provider/execution exception");
+                        return;
+                    }
+                }
+                recordEngineeringOutcome(sessionService, sessionId,
+                        EngineeringOutcome.IMPLEMENTATION_FAILED);
+                safeTransition(sessionService, sessionId, SessionState.FAILED);
                 eventBus.publish(StandardEvent.of(DCodeEventType.SYSTEM_ERROR, sessionId,
                         "{\"message\":\"Execution failed: " + escape(e.getMessage())
                                 + "\"}"));
@@ -840,6 +967,7 @@ public final class SessionExecutor {
         SessionService sessionService = sessionSupplier.get();
         services.put("sessionService", sessionService);
         services.put("eventBus", eventBus);
+        services.put("attachmentService", attachmentSupplier);
         services.put("agentRunId", agentRunId);
         if (sessionService != null) {
             try {
@@ -888,6 +1016,75 @@ public final class SessionExecutor {
         return null;
     }
 
+    /** Records a validated engineering outcome in existing session metadata. */
+    private void recordEngineeringOutcome(SessionService sessionService, String sessionId,
+                                          EngineeringOutcome target) {
+        try {
+            Session current = sessionService.getSession(sessionId).orElse(null);
+            if (current == null) {
+                return;
+            }
+            EngineeringOutcome from = current.getEngineeringOutcome();
+            if (from == target) {
+                return;
+            }
+            if (!EngineeringOutcome.isValidTransition(from, target)) {
+                DCodeLog.warn("execution", "Ignoring invalid engineering outcome transition "
+                        + from + " -> " + target + " for session " + sessionId);
+                return;
+            }
+            sessionService.updateMetadata(sessionId,
+                    java.util.Map.of(EngineeringOutcome.KEY, target.name()));
+        } catch (RuntimeException e) {
+            DCodeLog.warn("execution", "Failed to record engineering outcome " + target
+                    + ": " + e.getMessage());
+        }
+    }
+
+    /** Records a sequence of validated engineering outcomes (best-effort). */
+    private void recordEngineeringOutcomes(SessionService sessionService, String sessionId,
+                                           EngineeringOutcome... targets) {
+        for (EngineeringOutcome target : targets) {
+            recordEngineeringOutcome(sessionService, sessionId, target);
+        }
+    }
+
+    /** Safe state transition for recovery/idempotent paths (never throws). */
+    private void safeTransition(SessionService sessionService, String sessionId,
+                                SessionState target) {
+        try {
+            sessionService.withSessionLock(sessionId, () -> {
+                Session current = sessionService.getSession(sessionId).orElse(null);
+                if (current == null || current.getState() == target) {
+                    return null;
+                }
+                if (SessionState.isValidTransition(current.getState(), target)) {
+                    sessionService.transition(sessionId, target);
+                }
+                return null;
+            });
+        } catch (RuntimeException e) {
+            DCodeLog.warn("execution", "Safe transition " + target + " skipped for "
+                    + sessionId + ": " + e.getMessage());
+        }
+    }
+
+    /** Collects workspace change sets without failing an execution/recovery path. */
+    private List<ChangeSet> safeCollectChanges(Workspace workspace, String sessionId,
+                                               String runId) {
+        try {
+            return changeManager.collectChanges(workspace, sessionId, runId);
+        } catch (RuntimeException e) {
+            DCodeLog.warn("execution", "Failed to collect changes for " + sessionId + ": "
+                    + e.getMessage());
+            return List.of();
+        }
+    }
+
+    private List<ChangeSet> changesFromWorkspace(Workspace workspace, String sessionId) {
+        return safeCollectChanges(workspace, sessionId, null);
+    }
+
     /**
      * Independent evaluation + bounded evolutionary rework. With an evaluator wired, a
      * completed implementation is assessed by a separate model; {@code NEEDS_REWORK}
@@ -899,7 +1096,8 @@ public final class SessionExecutor {
             ModelSelection selection, AgentRole role, List<ChangeSet> initialChanges,
             AtomicBoolean cancelled,
             eu.kalafatic.dcode.core.service.ProcessService processService,
-            eu.kalafatic.dcode.core.model.Strategy initialStrategy, String initialSummary) {
+            eu.kalafatic.dcode.core.model.Strategy initialStrategy, String initialSummary,
+            String orchestrationFailure) {
         String sessionId = session.getId();
         SessionService sessionService = sessionSupplier.get();
         ReviewService reviewService = reviewSupplier.get();
@@ -917,14 +1115,18 @@ public final class SessionExecutor {
                                     + "process executions");
                 }
             }
-            sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
-                    "Completed: " + summary);
-            SessionState next = changes.isEmpty() ? SessionState.COMPLETED
-                    : SessionState.WAITING_FOR_APPROVAL;
+            if (changes.isEmpty()) {
+                recordEngineeringOutcomes(sessionService, sessionId,
+                        EngineeringOutcome.VERIFICATION_PASSED, EngineeringOutcome.ACCEPTED);
+            } else {
+                recordEngineeringOutcome(sessionService, sessionId,
+                        EngineeringOutcome.IMPLEMENTATION_COMPLETED);
+            }
             recordProcessOutcome(sessionId, processService, strategy,
                     changes.isEmpty() ? Process.COMPLETED : Process.EVALUATING,
                     Strategy.COMPLETED, "Execution completed", summary);
-            sessionService.transition(sessionId, next);
+            completeAndTransition(sessionId, sessionService, changes, summary,
+                    processService, strategy);
             return;
         }
 
@@ -941,6 +1143,8 @@ public final class SessionExecutor {
                 experienceMemory().recordSuccess(task, summary, evaluation.findings(),
                         sessionId);
                 recordExperienceOutcomes(sessionId, true);
+                recordEngineeringOutcomes(sessionService, sessionId,
+                        EngineeringOutcome.VERIFICATION_PASSED, EngineeringOutcome.ACCEPTED);
                 completeAndTransition(sessionId, sessionService, changes, summary,
                         processService, strategy);
                 return;
@@ -964,6 +1168,9 @@ public final class SessionExecutor {
                             "[DETERMINISTIC VERIFICATION] " + deterministic.summary()
                                     + ". LLM evaluation unavailable: "
                                     + evaluation.findings());
+                    recordEngineeringOutcomes(sessionService, sessionId,
+                            EngineeringOutcome.VERIFICATION_PASSED,
+                            EngineeringOutcome.ACCEPTED);
                     completeAndTransition(sessionId, sessionService, changes, summary,
                             processService, strategy);
                     return;
@@ -979,7 +1186,10 @@ public final class SessionExecutor {
                             "[DETERMINISTIC VERIFICATION FAILED] " + deterministic.summary()
                                     + ". LLM evaluation unavailable: "
                                     + evaluation.findings());
-                    sessionService.transition(sessionId, SessionState.FAILED);
+                    recordEngineeringOutcomes(sessionService, sessionId,
+                            EngineeringOutcome.VERIFICATION_FAILED,
+                            EngineeringOutcome.REJECTED);
+                    safeTransition(sessionService, sessionId, SessionState.FAILED);
                     experienceMemory().recordFailure(task, deterministic.summary(),
                             "deterministic verification failed", sessionId);
                     return;
@@ -989,7 +1199,10 @@ public final class SessionExecutor {
                             "[EVALUATION INCONCLUSIVE] " + evaluation.findings()
                                     + " (no changes to review; "
                                     + deterministic.summary() + ")");
-                    sessionService.transition(sessionId, SessionState.FAILED);
+                    recordEngineeringOutcomes(sessionService, sessionId,
+                            EngineeringOutcome.VERIFICATION_FAILED,
+                            EngineeringOutcome.REJECTED);
+                    safeTransition(sessionService, sessionId, SessionState.FAILED);
                     experienceMemory().recordFailure(task, evaluation.findings(),
                             "inconclusive with no changes", sessionId);
                 } else {
@@ -1089,7 +1302,10 @@ public final class SessionExecutor {
             recordExperienceOutcomes(sessionId, false);
             sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                     "[EVALUATION " + evaluation.verdict() + "] " + evaluation.findings());
-            sessionService.transition(sessionId, SessionState.FAILED);
+            recordEngineeringOutcomes(sessionService, sessionId,
+                    EngineeringOutcome.VERIFICATION_FAILED,
+                    EngineeringOutcome.REJECTED);
+            safeTransition(sessionService, sessionId, SessionState.FAILED);
             eventBus.publish(StandardEvent.of(DCodeEventType.SYSTEM_ERROR, sessionId,
                     "{\"message\":\"Independent evaluation rejected the result ("
                             + evaluation.verdict() + "): " + escape(evaluation.findings())
@@ -1191,29 +1407,56 @@ public final class SessionExecutor {
         }
     }
 
-    /** Terminal transition shared by the evaluated acceptance path. */
+    /**
+     * Terminal transition shared by the evaluated acceptance path. Idempotent: under the
+     * per-session lock, repeated finalization calls are no-ops once the session has left
+     * RUNNING or carries a finalization marker; duplicate Completed messages/transitions
+     * cannot be produced.
+     */
     private void completeAndTransition(String sessionId, SessionService sessionService,
                                        List<ChangeSet> changes, String summary,
                                        eu.kalafatic.dcode.core.service.ProcessService processService,
                                        eu.kalafatic.dcode.core.model.Strategy strategy) {
-        sessionService.appendMessage(sessionId, MessageRole.ASSISTANT, "Completed: " + summary);
-        SessionState next = changes.isEmpty() ? SessionState.COMPLETED
-                : SessionState.WAITING_FOR_APPROVAL;
-        if (processService != null) {
-            try {
-                processService.updateProcess(sessionId,
-                        changes.isEmpty() ? Process.COMPLETED : Process.EVALUATING, summary,
-                        strategy != null ? strategy.id() : null);
-            } catch (RuntimeException e) {
-                DCodeLog.warn("execution", "Failed to update process: " + e.getMessage());
+        sessionService.withSessionLock(sessionId, () -> {
+            Session current = sessionService.getSession(sessionId).orElse(null);
+            if (current == null) {
+                return null;
             }
-        }
-        // Publish the process update before the session transition so durable observers
-        // (event log) capture it ahead of the terminal state change.
-        eventBus.publish(StandardEvent.of(DCodeEventType.PROCESS_UPDATED, sessionId,
-                "{\"state\":\"" + next + "\"}"));
-        sessionService.transition(sessionId, next);
-        DCodeLog.info("execution", "Session " + sessionId + " finished -> " + next);
+            String finalizationMarker = current.getMetadata().get(FINALIZATION_KEY);
+            if (current.getState() != SessionState.RUNNING
+                    || (finalizationMarker != null && !finalizationMarker.isBlank())) {
+                DCodeLog.info("execution", "Finalization skipped (already finalized) for "
+                        + sessionId + " state=" + current.getState());
+                return null;
+            }
+            SessionState next = changes.isEmpty() ? SessionState.COMPLETED
+                    : SessionState.WAITING_FOR_APPROVAL;
+            sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
+                    "Completed: " + summary);
+            if (processService != null) {
+                try {
+                    processService.updateProcess(sessionId,
+                            changes.isEmpty() ? Process.COMPLETED : Process.EVALUATING,
+                            summary, strategy != null ? strategy.id() : null);
+                } catch (RuntimeException e) {
+                    DCodeLog.warn("execution", "Failed to update process: " + e.getMessage());
+                }
+            }
+            eventBus.publish(StandardEvent.of(DCodeEventType.PROCESS_UPDATED, sessionId,
+                    "{\"state\":\"" + next + "\"}"));
+            if (SessionState.isValidTransition(current.getState(), next)) {
+                sessionService.transition(sessionId, next);
+            }
+            try {
+                sessionService.updateMetadata(sessionId,
+                        java.util.Map.of(FINALIZATION_KEY, next.name()));
+            } catch (RuntimeException e) {
+                DCodeLog.warn("execution", "Finalization marker update failed: "
+                        + e.getMessage());
+            }
+            DCodeLog.info("execution", "Session " + sessionId + " finished -> " + next);
+            return null;
+        });
     }
 
     private void updateStrategy(eu.kalafatic.dcode.core.service.ProcessService service,

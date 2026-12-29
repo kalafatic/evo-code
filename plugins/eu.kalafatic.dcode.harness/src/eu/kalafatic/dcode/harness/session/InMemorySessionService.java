@@ -14,6 +14,7 @@ import eu.kalafatic.dcode.core.service.WorkspaceService;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -171,6 +172,60 @@ public final class InMemorySessionService implements SessionService {
                 "{\"title\":\"" + newTitle.replace("\\", "\\\\").replace("\"", "\\\"")
                 + "\"}"));
         return updated;
+    }
+
+    @Override
+    public Session updateMetadata(String sessionId, Map<String, String> updates) {
+        Objects.requireNonNull(updates, "updates");
+        Object lock = sessionLocks.computeIfAbsent(sessionId, k -> new Object());
+        synchronized (lock) {
+            Session current = sessions.get(sessionId);
+            if (current == null) {
+                throw new IllegalArgumentException("Unknown session: " + sessionId);
+            }
+            Map<String, String> merged = new java.util.LinkedHashMap<>(current.getMetadata());
+            String oldOutcome = merged.get(
+                    eu.kalafatic.dcode.core.model.EngineeringOutcome.KEY);
+            for (Map.Entry<String, String> entry : updates.entrySet()) {
+                if (entry.getKey() == null) {
+                    continue;
+                }
+                if (entry.getValue() == null) {
+                    merged.remove(entry.getKey());
+                } else {
+                    merged.put(entry.getKey(), entry.getValue());
+                }
+            }
+            String newOutcome = merged.get(
+                    eu.kalafatic.dcode.core.model.EngineeringOutcome.KEY);
+            boolean engineeringChanged = !Objects.equals(oldOutcome, newOutcome);
+            Session updated = current.withMetadata(merged);
+            sessions.put(sessionId, updated);
+            eventBus.publish(StandardEvent.of(DCodeEventType.SESSION_METADATA_UPDATED,
+                    sessionId, "{\"keys\":" + jsonArray(updates.keySet()) + "}"));
+            if (engineeringChanged) {
+                eventBus.publish(StandardEvent.of(
+                        DCodeEventType.ENGINEERING_OUTCOME_RECORDED, sessionId,
+                        "{\"outcome\":\"" + (newOutcome == null ? "" : newOutcome)
+                                + "\",\"orchestration\":\""
+                                + updated.getOrchestrationOutcome() + "\"}"));
+            }
+            return updated;
+        }
+    }
+
+    private static String jsonArray(java.util.Collection<String> values) {
+        StringBuilder out = new StringBuilder("[");
+        boolean first = true;
+        for (String value : values) {
+            if (!first) {
+                out.append(',');
+            }
+            first = false;
+            out.append('"').append(value == null ? "" : value.replace("\\", "\\\\")
+                    .replace("\"", "\\\"")).append('"');
+        }
+        return out.append(']').toString();
     }
 
     @Override

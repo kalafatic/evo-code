@@ -8,6 +8,9 @@ public enum DCodeEventType {
     SESSION_STATE_CHANGED,
     SESSION_RENAMED,
     SESSION_DELETED,
+    ENGINEERING_OUTCOME_RECORDED,
+    ENGINEERING_WORKFLOW_COMPLETED,
+    SESSION_METADATA_UPDATED,
     MESSAGE_APPENDED,
 
     /** Incremental streaming tokens of an in-progress assistant message (dataJson:

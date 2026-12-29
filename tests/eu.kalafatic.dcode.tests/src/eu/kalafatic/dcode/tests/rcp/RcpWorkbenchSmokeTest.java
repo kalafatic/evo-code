@@ -87,7 +87,8 @@ class RcpWorkbenchSmokeTest {
                     "eu.kalafatic.dcode.ui.views.changes",
                     "eu.kalafatic.dcode.ui.views.providers",
                     "eu.kalafatic.dcode.ui.views.connection",
-                    "eu.kalafatic.dcode.ui.views.inference"}) {
+                    "eu.kalafatic.dcode.ui.views.inference",
+                    "eu.kalafatic.dcode.ui.views.desktop"}) {
                 assertNotNull(registryWorkbench.getViewRegistry().find(viewId),
                         "view must be registered: " + viewId);
             }
@@ -127,6 +128,24 @@ class RcpWorkbenchSmokeTest {
             assertNotNull(reference, "inference workspace view reference must exist");
             assertNotNull(reference.getView(false),
                     "inference workspace view must instantiate");
+        });
+        // The Desktop Automation WYSIWYG view must also instantiate in the real
+        // workbench (it only observes the read-only desktop HTTP endpoints and never
+        // executes desktop actions itself).
+        workbench.getDisplay().syncExec(() -> {
+            try {
+                page.showView("eu.kalafatic.dcode.ui.views.desktop");
+            } catch (org.eclipse.ui.PartInitException e) {
+                throw new RuntimeException("Desktop Automation view failed to open: "
+                        + e.getMessage(), e);
+            }
+        });
+        workbench.getDisplay().syncExec(() -> {
+            org.eclipse.ui.IViewReference reference = finalWindow.getActivePage()
+                    .findViewReference("eu.kalafatic.dcode.ui.views.desktop");
+            assertNotNull(reference, "Desktop Automation view reference must exist");
+            assertNotNull(reference.getView(false),
+                    "Desktop Automation view must instantiate");
         });
 
         // Web server runtime: the product auto-starts the server bundle. Other

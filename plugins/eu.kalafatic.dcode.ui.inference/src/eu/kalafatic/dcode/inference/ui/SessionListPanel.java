@@ -1,6 +1,9 @@
 package eu.kalafatic.dcode.inference.ui;
 
 import eu.kalafatic.dcode.inference.ui.model.SessionInfo;
+import org.eclipse.jface.action.Action;
+import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.action.Separator;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -32,6 +35,14 @@ public final class SessionListPanel {
         void onRename(String sessionId, String newTitle);
 
         void onDelete(String sessionId);
+
+        default void onDeleteMany(List<String> sessionIds) {
+            if (sessionIds != null) {
+                for (String id : sessionIds) {
+                    onDelete(id);
+                }
+            }
+        }
 
         void onRefresh();
     }
@@ -83,7 +94,7 @@ public final class SessionListPanel {
         filter.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, false));
         filter.addModifyListener(event -> applyFilter());
 
-        table = new Table(parent, SWT.SINGLE | SWT.FULL_SELECTION | SWT.BORDER);
+        table = new Table(parent, SWT.MULTI | SWT.FULL_SELECTION | SWT.BORDER);
         table.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
         table.setHeaderVisible(true);
         table.setLinesVisible(false);
@@ -97,6 +108,49 @@ public final class SessionListPanel {
         table.addListener(SWT.Selection, event -> {
             // single click: keep selection only; open on double-click
         });
+        SwtSelectionSupport.installRightClickSelection(table);
+        hookContextMenu();
+    }
+
+    private void hookContextMenu() {
+        MenuManager manager = new MenuManager();
+        manager.setRemoveAllWhenShown(true);
+        manager.addMenuListener(menu -> {
+            List<String> ids = selectedSessionIds();
+            if (ids.isEmpty()) {
+                return;
+            }
+            String id = ids.size() == 1 ? ids.get(0) : null;
+            if (id != null) {
+                menu.add(new Action("Open") {
+                    @Override
+                    public void run() {
+                        listener.onOpen(id);
+                    }
+                });
+                menu.add(new Action("Rename\u2026") {
+                    @Override
+                    public void run() {
+                        renameSelected();
+                    }
+                });
+            }
+            menu.add(new Action(ids.size() == 1 ? "Delete"
+                    : "Delete " + ids.size() + " Sessions\u2026") {
+                @Override
+                public void run() {
+                    deleteSelected();
+                }
+            });
+            menu.add(new Separator());
+            menu.add(new Action("Refresh") {
+                @Override
+                public void run() {
+                    listener.onRefresh();
+                }
+            });
+        });
+        table.setMenu(manager.createContextMenu(table));
     }
 
     private void applyFilter() {
@@ -134,11 +188,12 @@ public final class SessionListPanel {
     }
 
     public String selectedSessionId() {
-        int index = table.getSelectionIndex();
-        if (index < 0) {
-            return null;
-        }
-        return (String) table.getItem(index).getData();
+        List<String> ids = selectedSessionIds();
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
+    public List<String> selectedSessionIds() {
+        return SwtSelectionSupport.selectedTableStringData(table);
     }
 
     private void openSelected() {
@@ -149,10 +204,11 @@ public final class SessionListPanel {
     }
 
     private void renameSelected() {
-        String id = selectedSessionId();
-        if (id == null) {
+        List<String> selected = selectedSessionIds();
+        if (selected.size() != 1) {
             return;
         }
+        String id = selected.get(0);
         SessionInfo current = sessions.stream().filter(s -> s.id().equals(id)).findFirst()
                 .orElse(null);
         if (current == null) {
@@ -172,18 +228,32 @@ public final class SessionListPanel {
     }
 
     private void deleteSelected() {
-        String id = selectedSessionId();
-        if (id == null) {
+        List<String> ids = selectedSessionIds();
+        if (ids.isEmpty()) {
             return;
         }
-        SessionInfo current = sessions.stream().filter(s -> s.id().equals(id)).findFirst()
-                .orElse(null);
+        String message;
+        if (ids.size() == 1) {
+            String id = ids.get(0);
+            SessionInfo current = sessions.stream().filter(s -> s.id().equals(id)).findFirst()
+                    .orElse(null);
+            message = "Delete session '" + (current == null ? id : current.title())
+                    + "' and its full history?";
+        } else {
+            List<String> titles = sessions.stream()
+                    .filter(s -> ids.contains(s.id()))
+                    .map(SessionInfo::title)
+                    .toList();
+            message = "Delete " + ids.size() + " sessions?\n\n"
+                    + String.join(", ", titles.size() > 6 ? titles.subList(0, 6) : titles)
+                    + (titles.size() > 6 ? ", … (+" + (titles.size() - 6) + " more)" : "")
+                    + "\n\nTheir full histories are removed as well.";
+        }
         boolean confirmed = org.eclipse.jface.dialogs.MessageDialog.openConfirm(
-                table.getShell(), "Delete session",
-                "Delete session '" + (current == null ? id : current.title())
-                        + "' and its full history?");
+                table.getShell(), ids.size() == 1 ? "Delete session" : "Delete sessions",
+                message);
         if (confirmed) {
-            listener.onDelete(id);
+            listener.onDeleteMany(ids);
         }
     }
 

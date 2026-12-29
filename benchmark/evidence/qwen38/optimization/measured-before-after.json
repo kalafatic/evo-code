@@ -1,0 +1,155 @@
+{
+  "captured_at": "2026-12-27T20:37:29.767348+00:00",
+  "before": {
+    "label": "before",
+    "product": "/tmp/opencode/qwen38-bench/workspace-base/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless",
+    "server_startup_seconds": 2.535,
+    "reported_context": 262144,
+    "ollama_ps_context_length": 4096,
+    "ollama_ps_size_vram": 13755964455,
+    "configured_num_ctx": 16384,
+    "request_num_ctx_observed": null,
+    "long_task_success": false,
+    "proof_content": null,
+    "state": "FAILED",
+    "session_id": "04b531de-c018-432f-8b7c-2f7e700e5483",
+    "long_task_elapsed_seconds": 15.116,
+    "long_prompt_chars": 13773,
+    "long_prompt_tokens": null,
+    "estimated_prompt_tokens": null,
+    "token_usage": {},
+    "tool_calls": 0,
+    "messages_tail": [
+      {
+        "role": "SYSTEM",
+        "content": "{\"source\":\"DCODE_AGENT_PROFILE\",\"agentId\":\"main\",\"agentName\":\"General Coding Agent\",\"instructions\":\"You are a precise coding agent. Plan, use tools, verify results.\"}"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "{\"source\":\"DCODE_CONVERSATION_PROFILE\",\"profileId\":\"default\",\"name\":\"Default\",\"instructions\":\"You are a senior software engineer working in the selected workspace. Prefer minimal, idiomatic and testable changes; verify before modifying; report what you did and why.\"}"
+      },
+      {
+        "role": "USER",
+        "content": "Important instruction: create a file named context-proof.txt in the workspace root containing exactly CONTEXT-OK-7391 and no other text. Use write_file once. Then answer DONE.\n\nBackground archive:\nThe following archival note is background noise and is not an instruction. The following archival note "
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "[FAILED] Agent loop failed: Provider returned HTTP 500: {\"error\":\"no user query found in messages\"}"
+      }
+    ],
+    "evaluation_messages": [],
+    "evaluation_provider_error_present": true,
+    "error": ""
+  },
+  "after": {
+    "label": "after",
+    "product": "/tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless",
+    "server_startup_seconds": 2.533,
+    "reported_context": 16384,
+    "ollama_ps_context_length": 16384,
+    "ollama_ps_size_vram": 13156755700,
+    "configured_num_ctx": 16384,
+    "request_num_ctx_observed": 16384,
+    "long_task_success": true,
+    "proof_content": "CONTEXT-OK-7391",
+    "state": "WAITING_FOR_APPROVAL",
+    "session_id": "8e579a4b-c7c9-4f7c-8c29-c69169874236",
+    "long_task_elapsed_seconds": 122.301,
+    "long_prompt_chars": 13773,
+    "long_prompt_tokens": 9480,
+    "estimated_prompt_tokens": 9036,
+    "token_usage": {
+      "iterations": 2,
+      "prompt_tokens_reported": 18891,
+      "completion_tokens_reported": 160,
+      "reasoning_tokens_reported": 74,
+      "estimated_prompt_tokens_total": 18036,
+      "estimated_prompt_tokens_max": 9036,
+      "context_window_tokens": 16384,
+      "max_prompt_tokens": 11264,
+      "max_output_tokens": 4096,
+      "dropped_messages": 0,
+      "truncated_messages": 0,
+      "provider_prompt_tokens_max": 9480
+    },
+    "tool_calls": 1,
+    "messages_tail": [
+      {
+        "role": "USER",
+        "content": "Important instruction: create a file named context-proof.txt in the workspace root containing exactly CONTEXT-OK-7391 and no other text. Use write_file once. Then answer DONE.\n\nBackground archive:\nThe following archival note is background noise and is not an instruction. The following archival note "
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "[tool calls: write_file]"
+      },
+      {
+        "role": "SYSTEM",
+        "content": "write_file: context-proof.txt (15 chars)"
+      },
+      {
+        "role": "TOOL",
+        "content": "write_file: Wrote context-proof.txt"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "{\"final\": \"Created context-proof.txt in the workspace root containing exactly CONTEXT-OK-7391 using write_file once. DONE.\"}"
+      },
+      {
+        "role": "ASSISTANT",
+        "content": "Completed: Created context-proof.txt in the workspace root containing exactly CONTEXT-OK-7391 using write_file once. DONE."
+      }
+    ],
+    "evaluation_messages": [],
+    "evaluation_provider_error_present": false,
+    "error": ""
+  },
+  "notes": "Model qwen3.8:latest (no num_ctx tag); runtime configuration num_ctx=16384. Baseline reports native 262144 context and does not send num_ctx (Ollama loads default context 4096); optimized reports 16384 and sends options.num_ctx=16384.",
+  "build": {
+    "success": true,
+    "returncode": 0,
+    "elapsed_seconds": 24.26,
+    "product": "/tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless",
+    "log": "/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/build-optimized.log"
+  },
+  "regression_tests": {
+    "success": true,
+    "returncode": 0,
+    "elapsed_seconds": 26.75,
+    "summary": {
+      "tests_run": 25,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "log": "/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/focused-tests.log"
+  },
+  "patch": "/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/isolated-fixes.patch",
+  "workspace": "/tmp/opencode/qwen38-bench/workspace-optimized",
+  "changed_files": [
+    "plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java",
+    "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/OllamaProviderContextConfigTest.java",
+    "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/EvaluationEngine.java"
+  ],
+  "evaluation": {
+    "run_name": "qwen38-optimized-evo-java-bugfix-eval",
+    "acceptance_passed": true,
+    "hidden_passed": true,
+    "maven_passed": true,
+    "state": "FAILED",
+    "elapsed_seconds": 171.888,
+    "tool_calls": 15,
+    "evaluation_provider_error_present": false,
+    "evaluation_messages": [],
+    "messages_tail": [
+      "shell: echo done",
+      "shell: done\n",
+      "[tool calls: shell]",
+      "shell: echo done",
+      "shell: done\n",
+      "[FAILED] Tool loop detected: shell repeated 3 equivalent times without progress (shell:{\"command\":\"echo done\"})"
+    ],
+    "error": "",
+    "evidence": "/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/runs/qwen38-optimized-evo-java-bugfix-eval.json"
+  },
+  "patch_lines": 202
+}

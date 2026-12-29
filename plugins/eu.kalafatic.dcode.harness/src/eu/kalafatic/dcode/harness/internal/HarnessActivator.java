@@ -68,6 +68,8 @@ public final class HarnessActivator implements BundleActivator {
             evolutionEngineRegistration;
     private ServiceRegistration<eu.kalafatic.dcode.harness.eto.EtoOrchestrator>
             etoOrchestratorRegistration;
+    private ServiceRegistration<eu.kalafatic.dcode.harness.desktop.DesktopAutomationService>
+            desktopServiceRegistration;
     private Thread etoStarter;
     private DynamicServiceLookup services;
     private ServiceAvailabilityGate gate;
@@ -169,9 +171,31 @@ public final class HarnessActivator implements BundleActivator {
                         () -> services.get(
                                 eu.kalafatic.dcode.core.service.DelegationService.class),
                         () -> toolEngine);
-        toolRegistry.register(new DelegateTaskTool(multiAgentRuntime,
+        eu.kalafatic.dcode.harness.agent.SubagentResultIntegrator subagentIntegrator =
                 new eu.kalafatic.dcode.harness.agent.SubagentResultIntegrator(
-                        () -> toolEngine, eventBus)));
+                        () -> toolEngine, eventBus);
+        toolRegistry.register(new DelegateTaskTool(multiAgentRuntime, subagentIntegrator));
+        toolRegistry.register(new eu.kalafatic.dcode.harness.tools.RunEngineeringWorkflowTool(
+                new eu.kalafatic.dcode.harness.agent.EngineeringWorkflow(
+                        multiAgentRuntime, subagentIntegrator, eventBus, () -> toolEngine)));
+        java.util.function.Supplier<eu.kalafatic.dcode.core.service.AttachmentService>
+                attachmentSupplier = () -> services.get(
+                        eu.kalafatic.dcode.core.service.AttachmentService.class);
+        multiAgentRuntime.setAttachmentSupplier(attachmentSupplier);
+        eu.kalafatic.dcode.harness.desktop.DesktopAutomationService desktopService =
+                new eu.kalafatic.dcode.harness.desktop.DesktopAutomationService(
+                        attachmentSupplier,
+                        () -> services.get(eu.kalafatic.dcode.config.system
+                                .EvoCodeConfigurationService.class));
+        desktopServiceRegistration = context.registerService(
+                eu.kalafatic.dcode.harness.desktop.DesktopAutomationService.class,
+                desktopService, null);
+        toolRegistry.register(new eu.kalafatic.dcode.harness.tools.DesktopInspectTool(
+                desktopService, attachmentSupplier));
+        toolRegistry.register(new eu.kalafatic.dcode.harness.tools.DesktopInteractTool(
+                desktopService));
+        toolRegistry.register(new eu.kalafatic.dcode.harness.tools.DesktopCommitTool(
+                desktopService));
         // Optional Eclipse-native tools owned by EVO-Studio (live JDT/Workbench context).
         eu.kalafatic.dcode.harness.remote.RemoteEclipseToolProvider
                 .startIfConfigured(toolRegistry);
@@ -194,6 +218,7 @@ public final class HarnessActivator implements BundleActivator {
                 eu.kalafatic.dcode.core.service.ExperienceService.class));
         sessionExecutor.setModelPerformanceSupplier(() -> services.get(
                 eu.kalafatic.dcode.core.service.ModelPerformanceService.class));
+        sessionExecutor.setAttachmentSupplier(attachmentSupplier);
         sessionExecutor.setAdaptiveModelSelector(
                 new eu.kalafatic.dcode.config.routing.AdaptiveModelSelector(
                         () -> services.get(
@@ -349,6 +374,14 @@ public final class HarnessActivator implements BundleActivator {
         }
         if (etoOrchestratorRegistration != null) {
             etoOrchestratorRegistration.unregister();
+        }
+        if (desktopServiceRegistration != null) {
+            eu.kalafatic.dcode.harness.desktop.DesktopAutomationService desktop =
+                    context.getService(desktopServiceRegistration.getReference());
+            if (desktop != null) {
+                desktop.close();
+            }
+            desktopServiceRegistration.unregister();
         }
         if (services != null) {
             services.close();

@@ -3,9 +3,15 @@ package eu.kalafatic.dcode.ui.views;
 import eu.kalafatic.dcode.core.model.Session;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
 import eu.kalafatic.dcode.ui.Ui;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import org.eclipse.jface.dialogs.InputDialog;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.swt.widgets.Shell;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Session lifecycle actions shared by the session views: open, rename and delete
@@ -59,5 +65,99 @@ final class SessionActions {
                         Ui.async(afterChange);
                     }
                 }, "delete session");
+    }
+
+    /** Deletes one or more selected sessions after a single confirmation. */
+    static void deleteMany(Shell shell, List<Session> sessions, Runnable afterChange) {
+        if (sessions == null || sessions.isEmpty()) {
+            return;
+        }
+        if (sessions.size() == 1) {
+            delete(shell, sessions.get(0), afterChange);
+            return;
+        }
+        List<String> titles = sessions.stream().map(Session::getTitle).toList();
+        boolean confirmed = MessageDialog.openConfirm(shell, "Delete sessions",
+                "Delete " + sessions.size() + " sessions?\n\n"
+                        + SelectionSupport.summarize(titles)
+                        + "\n\nTheir message histories are removed as well.");
+        if (!confirmed) {
+            return;
+        }
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (Session session : sessions) {
+            String title = session.getTitle();
+            operations.add(RuntimeConnection.instance().api()
+                    .deleteSession(session.getId())
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            Throwable cause = error;
+                            while (cause.getCause() != null && cause.getCause() != cause) {
+                                cause = cause.getCause();
+                            }
+                            failures.add(title + " (" + (cause.getMessage() == null
+                                    ? cause.getClass().getSimpleName() : cause.getMessage())
+                                    + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = sessions.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("info", ok + " session(s) deleted");
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Session delete failed: " + failure);
+                    }
+                    if (afterChange != null) {
+                        afterChange.run();
+                    }
+                }));
+    }
+
+    /** Requests cancellation for all running sessions in the selection. */
+    static void cancelMany(List<Session> sessions, Runnable afterChange) {
+        if (sessions == null || sessions.isEmpty()) {
+            return;
+        }
+        List<Session> running = sessions.stream()
+                .filter(s -> s.getState()
+                        == eu.kalafatic.dcode.core.model.SessionState.RUNNING)
+                .toList();
+        if (running.isEmpty()) {
+            return;
+        }
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        for (Session session : running) {
+            operations.add(RuntimeConnection.instance().api()
+                    .cancelSession(session.getId())
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(session.getTitle() + " ("
+                                    + error.getMessage() + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = running.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("info", "Cancellation requested for " + ok
+                                + " running session(s)");
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Session cancel failed: " + failure);
+                    }
+                    if (afterChange != null) {
+                        afterChange.run();
+                    }
+                }));
     }
 }

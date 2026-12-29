@@ -31,4 +31,13 @@ public interface Tool {
     /** Requests cancellation of a running invocation (best effort). */
     default void cancel() {
     }
+
+    /**
+     * Returns an audit/event-safe copy of the arguments for persistence and logging.
+     * Tools that accept secrets (for example desktop text entry marked sensitive) override
+     * this to redact sensitive fields; execution still receives the original arguments.
+     */
+    default Map<String, Object> redactArgumentsForAudit(Map<String, Object> arguments) {
+        return arguments;
+    }
 }

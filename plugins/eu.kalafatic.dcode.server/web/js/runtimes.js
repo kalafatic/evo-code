@@ -6,6 +6,8 @@
  */
 window.DCodeRuntimes = (function () {
     const TYPE_NAMES = { enr: 'ENR', ollama: 'Ollama', openai: 'OpenAI-compatible' };
+    let runtimeSelection = null;
+    let runtimeById = new Map();
 
     function typeLabel(type) {
         return TYPE_NAMES[type] || type;
@@ -48,6 +50,11 @@ window.DCodeRuntimes = (function () {
 
     async function loadRuntimes(list) {
         list.innerHTML = '';
+        runtimeById = new Map();
+        runtimeSelection = DCodeApp.createMultiSelection({
+            rowSelector: '.list-item.selectable'
+        });
+        runtimeSelection.setContainer(list);
         try {
             const runtimes = await DCodeApi.get('/api/v1/runtimes');
             if (!runtimes.length) {
@@ -59,6 +66,7 @@ window.DCodeRuntimes = (function () {
                 return;
             }
             for (const runtime of runtimes) {
+                runtimeById.set(runtime.id, runtime);
                 list.appendChild(runtimeRow(runtime, list));
             }
         } catch (e) {
@@ -68,7 +76,8 @@ window.DCodeRuntimes = (function () {
 
     function runtimeRow(runtime, list) {
         const li = document.createElement('li');
-        li.className = 'list-item';
+        li.className = 'list-item selectable';
+        li.setAttribute('data-select-key', runtime.id);
 
         const title = document.createElement('div');
         title.className = 'item-title';
@@ -98,6 +107,9 @@ window.DCodeRuntimes = (function () {
         actions.appendChild(runtimeActionButton('Remove', () => removeRuntime(runtime, list), true));
         li.appendChild(actions);
         li.onclick = (event) => {
+            const clicked = runtimeSelection
+                ? runtimeSelection.click(event, runtime.id) : { multi: false };
+            if (clicked.multi) { return; }
             if (event.target === actions) {
                 return;
             }
@@ -105,6 +117,27 @@ window.DCodeRuntimes = (function () {
         };
         // Context menu mirrors the RCP Runtime & Models view menu (same endpoints).
         li.oncontextmenu = (event) => {
+            const keys = runtimeSelection
+                ? runtimeSelection.context(event, runtime.id) : [runtime.id];
+            const selected = keys.map((key) => runtimeById.get(key)).filter(Boolean);
+            if (selected.length > 1) {
+                const allEnabled = selected.every((r) => r.enabled);
+                DCodeApp.showContextMenu(event, [
+                    {
+                        label: 'Remove ' + selected.length + ' runtimes…',
+                        danger: true,
+                        action: () => removeRuntimes(selected, list)
+                    },
+                    {
+                        label: allEnabled ? 'Disable selected' : 'Enable selected',
+                        action: () => setRuntimesEnabled(selected, !allEnabled, list)
+                    },
+                    { label: 'Refresh', action: () => loadRuntimes(list) },
+                    { label: 'CLEAN…', action: () => window.DCodeClean.open('SETTINGS',
+                        () => loadRuntimes(list)) }
+                ]);
+                return;
+            }
             DCodeApp.showContextMenu(event, [
                 { label: 'Test connection', action: () => testRuntime(runtime, list) },
                 { label: 'Refresh models', action: () => loadRuntimes(list) },
@@ -157,6 +190,47 @@ window.DCodeRuntimes = (function () {
         }
         await DCodeApi.del('/api/v1/runtimes/' + runtime.id);
         DCodeApp.logConsole('system', 'runtime registration removed: ' + runtime.id);
+        loadRuntimes(list);
+    }
+
+    async function removeRuntimes(runtimes, list) {
+        const ids = runtimes.map((runtime) => runtime.id);
+        const shown = ids.length > 6
+            ? ids.slice(0, 6).join(', ') + ' … (+' + (ids.length - 6) + ' more)'
+            : ids.join(', ');
+        if (!confirm('Remove ' + runtimes.length + ' runtime registrations?\n\n'
+            + shown + '\n\nModels and data on the external runtimes are untouched.')) {
+            return;
+        }
+        const failures = [];
+        for (const id of ids) {
+            try {
+                await DCodeApi.del('/api/v1/runtimes/' + encodeURIComponent(id));
+                DCodeApp.logConsole('system', 'runtime registration removed: ' + id);
+            } catch (e) {
+                failures.push(id + ': ' + (e.message || e));
+            }
+        }
+        if (failures.length) {
+            DCodeApp.reportError('remove runtimes', new Error(failures.join('; ')));
+        }
+        loadRuntimes(list);
+    }
+
+    async function setRuntimesEnabled(runtimes, enabled, list) {
+        const failures = [];
+        for (const runtime of runtimes) {
+            try {
+                await DCodeApi.post('/api/v1/runtimes/'
+                    + encodeURIComponent(runtime.id)
+                    + (enabled ? '/enable' : '/disable'));
+            } catch (e) {
+                failures.push(runtime.id + ': ' + (e.message || e));
+            }
+        }
+        if (failures.length) {
+            DCodeApp.reportError('update runtimes', new Error(failures.join('; ')));
+        }
         loadRuntimes(list);
     }
 
@@ -244,6 +318,11 @@ window.DCodeRuntimes = (function () {
 
     async function loadModels(list) {
         list.innerHTML = '';
+        const selection = DCodeApp.createMultiSelection({
+            rowSelector: '.list-item.selectable'
+        });
+        selection.setContainer(list);
+        const byKey = new Map();
         try {
             const runtimes = await DCodeApi.get('/api/v1/runtimes');
             for (const runtime of runtimes) {
@@ -264,7 +343,7 @@ window.DCodeRuntimes = (function () {
                     const models = await DCodeApi.get('/api/v1/runtimes/'
                         + runtime.id + '/models');
                     for (const model of models) {
-                        list.appendChild(modelRow(runtime, model));
+                        list.appendChild(modelRow(runtime, model, selection, byKey));
                     }
                 } catch (e) {
                     DCodeApp.logConsole('error', runtime.id + ' models: ' + e.message);
@@ -283,11 +362,48 @@ window.DCodeRuntimes = (function () {
         }
     }
 
-    function modelRow(runtime, model) {
+    function modelRow(runtime, model, selection, byKey) {
         const li = document.createElement('li');
-        li.className = 'list-item model-row';
+        li.className = 'list-item model-row selectable';
         li.dataset.model = (model.id || '').toLowerCase();
         li.style.paddingLeft = '26px';
+        const key = 'model:' + runtime.id + ':' + model.id;
+        li.setAttribute('data-select-key', key);
+        if (byKey) { byKey.set(key, { runtime: runtime, model: model }); }
+        if (selection) {
+            li.onclick = (event) => { selection.click(event, key); };
+            li.oncontextmenu = (event) => {
+                const keys = selection.context(event, key);
+                const selected = keys.map((k) => byKey && byKey.get(k)).filter(Boolean);
+                const entries = selected.length ? selected : [{ runtime: runtime, model: model }];
+                const items = [];
+                if (entries.length > 1) {
+                    items.push({
+                        label: 'Copy ' + entries.length + ' model IDs',
+                        action: () => navigator.clipboard.writeText(
+                            entries.map((entry) => entry.runtime.id + '/' + entry.model.id)
+                                .join('\n')).then(() => DCodeApp.logConsole('info',
+                                    'Copied model IDs')).catch((e) =>
+                                    DCodeApp.logConsole('error', e.message))
+                    });
+                    if (entries.every((entry) => (entry.runtime.capabilities || {}).modelLoad)) {
+                        items.push({ label: 'Load selected', action: () =>
+                            runModelActionBulk(entries, 'load') });
+                    }
+                    if (entries.every((entry) => (entry.runtime.capabilities || {}).modelUnload)) {
+                        items.push({ label: 'Unload selected', action: () =>
+                            runModelActionBulk(entries, 'unload') });
+                    }
+                    if (entries.every((entry) => (entry.runtime.capabilities || {}).modelPull)) {
+                        items.push({ label: 'Pull selected', action: () =>
+                            runModelActionBulk(entries, 'pull') });
+                    }
+                }
+                if (items.length) {
+                    DCodeApp.showContextMenu(event, items);
+                }
+            };
+        }
         const title = document.createElement('div');
         title.className = 'item-title';
         title.innerHTML = escapeHtml(model.id) + (model.loaded ? ' <span class="badge badge-running">loaded</span>' : '')
@@ -338,6 +454,24 @@ window.DCodeRuntimes = (function () {
             }
         };
         return btn;
+    }
+
+    async function runModelActionBulk(entries, action) {
+        const failures = [];
+        for (const entry of entries) {
+            try {
+                await DCodeApi.post('/api/v1/runtimes/' + encodeURIComponent(entry.runtime.id)
+                    + '/models/' + encodeURIComponent(entry.model.id) + '/' + action);
+                DCodeApp.logConsole('system', action + ' ' + entry.model.id
+                    + ' on ' + entry.runtime.id + ' done');
+            } catch (e) {
+                failures.push(entry.model.id + ': ' + (e.message || e));
+            }
+        }
+        if (failures.length) {
+            DCodeApp.reportError('model ' + action, new Error(failures.join('; ')));
+        }
+        renderModels(document.getElementById('left-content'));
     }
 
     function applyModelFilter() {

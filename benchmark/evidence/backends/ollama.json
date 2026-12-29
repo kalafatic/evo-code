@@ -1,0 +1,723 @@
+{
+  "backend": "ollama",
+  "version": "0.40.16",
+  "endpoint": "http://127.0.0.1:11434",
+  "model": "qwen3.8-bench-32k:latest",
+  "model_info": {
+    "show": {
+      "thinking": {
+        "values": [
+          false,
+          "low",
+          "medium",
+          "xhigh"
+        ],
+        "default": "medium"
+      },
+      "license": "\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright 2026 Alibaba Cloud\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n",
+      "modelfile": "# Modelfile generated by \"ollama show\"\n# To build a new Modelfile based on this, replace FROM with:\n# FROM qwen3.8-bench-32k:latest\n\nFROM /usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d\nFROM /usr/share/ollama/.ollama/models/blobs/sha256-ac3714bfdddeca31351f2752bf1a63f266f4df87c0b68c895e44945ca704448e\nTEMPLATE {{ .Prompt }}\nRENDERER qwen3.8\nPARSER qwen3.5\nPARAMETER presence_penalty 0\nPARAMETER repeat_penalty 1\nPARAMETER temperature 0.2\nPARAMETER top_k 20\nPARAMETER top_p 0.95\nPARAMETER draft_num_predict 4\nPARAMETER min_p 0\nPARAMETER num_ctx 32768\nLICENSE \"\"\"\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright 2026 Alibaba Cloud\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\"\"\"\n",
+      "parameters": "draft_num_predict              4\nmin_p                          0\nnum_ctx                        32768\npresence_penalty               0\nrepeat_penalty                 1\ntemperature                    0.2\ntop_k                          20\ntop_p                          0.95",
+      "template": "{{ .Prompt }}",
+      "renderer": "qwen3.8",
+      "parser": "qwen3.5",
+      "template_source": "renderer_parser",
+      "details": {
+        "parent_model": "qwen3.8:latest",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "27.3B",
+        "quantization_level": "Q4_K_M",
+        "runner": "llamacpp"
+      },
+      "model_info": {
+        "general.architecture": "qwen35",
+        "general.basename": "Qwen3.8",
+        "general.file_type": 15,
+        "general.license": "apache-2.0",
+        "general.parameter_count": 27320697856,
+        "general.quantization_version": 2,
+        "general.sampling.temp": 1,
+        "general.sampling.top_k": 20,
+        "general.sampling.top_p": 0.95,
+        "general.size_label": "27B",
+        "general.tags": [
+          "image-text-to-text"
+        ],
+        "general.type": "model",
+        "general.version": "0814",
+        "qwen35.attention.head_count": 24,
+        "qwen35.attention.head_count_kv": 4,
+        "qwen35.attention.key_length": 256,
+        "qwen35.attention.layer_norm_rms_epsilon": 1e-06,
+        "qwen35.attention.value_length": 256,
+        "qwen35.block_count": 65,
+        "qwen35.context_length": 262144,
+        "qwen35.embedding_length": 5120,
+        "qwen35.feed_forward_length": 17408,
+        "qwen35.full_attention_interval": 4,
+        "qwen35.nextn_predict_layers": 1,
+        "qwen35.rope.dimension_count": 64,
+        "qwen35.rope.dimension_sections": [
+          11,
+          11,
+          10,
+          0
+        ],
+        "qwen35.rope.freq_base": 10000000,
+        "qwen35.ssm.conv_kernel": 4,
+        "qwen35.ssm.group_count": 16,
+        "qwen35.ssm.inner_size": 6144,
+        "qwen35.ssm.state_size": 128,
+        "qwen35.ssm.time_step_rank": 48,
+        "tokenizer.ggml.add_bos_token": false,
+        "tokenizer.ggml.bos_token_id": 248044,
+        "tokenizer.ggml.eos_token_id": 248046,
+        "tokenizer.ggml.merges": [],
+        "tokenizer.ggml.model": "gpt2",
+        "tokenizer.ggml.padding_token_id": 248044,
+        "tokenizer.ggml.pre": "qwen35",
+        "tokenizer.ggml.token_type": [],
+        "tokenizer.ggml.tokens": []
+      },
+      "projector_info": {
+        "clip.has_vision_encoder": true,
+        "clip.projector_type": "qwen3vl_merger",
+        "clip.use_gelu": true,
+        "clip.vision.attention.head_count": 16,
+        "clip.vision.attention.layer_norm_epsilon": 1e-06,
+        "clip.vision.block_count": 27,
+        "clip.vision.embedding_length": 1152,
+        "clip.vision.feed_forward_length": 4304,
+        "clip.vision.image_mean": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "clip.vision.image_size": 768,
+        "clip.vision.image_std": [
+          0.5,
+          0.5,
+          0.5
+        ],
+        "clip.vision.is_deepstack_layers": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "clip.vision.patch_size": 16,
+        "clip.vision.projection_dim": 5120,
+        "clip.vision.spatial_merge_size": 2,
+        "general.architecture": "clip",
+        "general.basename": "Qwen3.8",
+        "general.file_type": 32,
+        "general.finetune": "27b",
+        "general.license": "apache-2.0",
+        "general.name": "Qwen3.8 27B 0814",
+        "general.parameter_count": 460730096,
+        "general.quantization_version": 2,
+        "general.sampling.temp": 1,
+        "general.sampling.top_k": 20,
+        "general.sampling.top_p": 0.95,
+        "general.size_label": "461M",
+        "general.tags": [
+          "image-text-to-text"
+        ],
+        "general.type": "mmproj",
+        "general.version": "0814"
+      },
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ],
+      "modified_at": "2026-12-27T19:44:10.751745719+01:00",
+      "requires": "0.32.12"
+    },
+    "loaded_after_cold": {
+      "models": [
+        {
+          "name": "qwen3.8-bench-32k:latest",
+          "model": "qwen3.8-bench-32k:latest",
+          "size": 19022699557,
+          "digest": "d5313ab385b6c58a871a44710ef7bf9ffea37de75a0878500109db7619d4b85b",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen35",
+            "families": [
+              "qwen35"
+            ],
+            "parameter_size": "27.3B",
+            "quantization_level": "Q4_K_M"
+          },
+          "expires_at": "2026-12-27T19:51:45.782928011+01:00",
+          "size_vram": 12603401173,
+          "context_length": 32768,
+          "runner": "llamacpp"
+        }
+      ]
+    }
+  },
+  "cold": {
+    "ok": true,
+    "status": 200,
+    "elapsed_seconds": 11.508,
+    "error": null,
+    "content": "OK",
+    "reasoning_present": false,
+    "reasoning_preview": "",
+    "done": true,
+    "done_reason": "stop",
+    "prompt_tokens": 16,
+    "completion_tokens": 2,
+    "total_duration_ms": 11506.57,
+    "load_duration_ms": 9991.35,
+    "prompt_eval_duration_ms": 1137.75,
+    "eval_duration_ms": 372.44,
+    "tokens_per_second": 5.37,
+    "backend": null,
+    "provider": null,
+    "routing_reason": null
+  },
+  "warm": [
+    {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 4.6463,
+      "error": null,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 51,
+      "total_duration_ms": 4645.14,
+      "load_duration_ms": 1.32,
+      "prompt_eval_duration_ms": 1071.03,
+      "eval_duration_ms": 3457.53,
+      "tokens_per_second": 14.75,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 4.1066,
+      "error": null,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 51,
+      "total_duration_ms": 4105.07,
+      "load_duration_ms": 1.39,
+      "prompt_eval_duration_ms": 447.42,
+      "eval_duration_ms": 3538.31,
+      "tokens_per_second": 14.41,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 4.0439,
+      "error": null,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 51,
+      "total_duration_ms": 4042.5,
+      "load_duration_ms": 0.84,
+      "prompt_eval_duration_ms": 463.67,
+      "eval_duration_ms": 3572.65,
+      "tokens_per_second": 14.28,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    }
+  ],
+  "speed": {
+    "runs": 3,
+    "elapsed_seconds": {
+      "min": 4.0439,
+      "median": 4.107,
+      "max": 4.6463
+    },
+    "tokens_per_second": {
+      "min": 14.28,
+      "median": 14.41,
+      "max": 14.75
+    }
+  },
+  "streaming": {
+    "ok": true,
+    "status": 200,
+    "elapsed_seconds": 3.6766,
+    "ttft_seconds": 1.0533,
+    "chunks": 16,
+    "finish_reason": "stop",
+    "prompt_tokens": 29,
+    "completion_tokens": 27,
+    "content_preview": "1 2 3 4 5 6 7 8 9 10 11 12",
+    "reasoning_present": false,
+    "error": null
+  },
+  "native_chat": {
+    "api": "ollama",
+    "model": "qwen3.8-bench-32k:latest",
+    "basic": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 4.0096,
+      "error": null,
+      "content": "",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to reply with exactly \"OK\". But my system prompt says I should reply in lowercase. So I should reply with \"ok\" instead of",
+      "done": true,
+      "done_reason": "length",
+      "prompt_tokens": 27,
+      "completion_tokens": 32,
+      "total_duration_ms": 4008.44,
+      "load_duration_ms": 1.29,
+      "prompt_eval_duration_ms": 1027.62,
+      "eval_duration_ms": 2839.64,
+      "tokens_per_second": 11.27,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    "deterministic": {
+      "runs": [
+        {
+          "ok": true,
+          "status": 200,
+          "elapsed_seconds": 2.4324,
+          "error": null,
+          "content": "",
+          "reasoning_present": true,
+          "reasoning_preview": "The user is asking me to calculate 17 + 23 and reply",
+          "done": true,
+          "done_reason": "length",
+          "prompt_tokens": 26,
+          "completion_tokens": 16,
+          "total_duration_ms": 2431.23,
+          "load_duration_ms": 1.31,
+          "prompt_eval_duration_ms": 949.02,
+          "eval_duration_ms": 1363.12,
+          "tokens_per_second": 11.74,
+          "backend": null,
+          "provider": null,
+          "routing_reason": null
+        },
+        {
+          "ok": true,
+          "status": 200,
+          "elapsed_seconds": 1.8645,
+          "error": null,
+          "content": "",
+          "reasoning_present": true,
+          "reasoning_preview": "The user is asking me to calculate 17 + 23 and reply",
+          "done": true,
+          "done_reason": "length",
+          "prompt_tokens": 26,
+          "completion_tokens": 16,
+          "total_duration_ms": 1863.33,
+          "load_duration_ms": 1.01,
+          "prompt_eval_duration_ms": 477.73,
+          "eval_duration_ms": 1380.16,
+          "tokens_per_second": 11.59,
+          "backend": null,
+          "provider": null,
+          "routing_reason": null
+        }
+      ],
+      "identical_content": true
+    },
+    "termination": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 5.3347,
+      "error": null,
+      "content": "391",
+      "reasoning_present": true,
+      "reasoning_preview": "The user is asking me to reply with \"391\" and nothing else. This is a straightforward request - I should respond with exactly \"391\" and no other text.",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 20,
+      "completion_tokens": 45,
+      "total_duration_ms": 5333.36,
+      "load_duration_ms": 1.12,
+      "prompt_eval_duration_ms": 847.52,
+      "eval_duration_ms": 4131.73,
+      "tokens_per_second": 10.89,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    "structured_json": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 2.5583,
+      "error": null,
+      "content": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 35,
+      "completion_tokens": 19,
+      "total_duration_ms": 2556.95,
+      "load_duration_ms": 1.19,
+      "prompt_eval_duration_ms": 1062.49,
+      "eval_duration_ms": 1366.98,
+      "tokens_per_second": 13.9,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "parsed_json": {
+        "status": "ok",
+        "count": 3
+      },
+      "valid_json": true
+    },
+    "tool_calling": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 4.8414,
+      "error": null,
+      "content": "",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to call the get_weather tool for Prague. Let me do that.",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 289,
+      "completion_tokens": 48,
+      "total_duration_ms": 4840.02,
+      "load_duration_ms": 1.54,
+      "prompt_eval_duration_ms": 1236.95,
+      "eval_duration_ms": 3476.22,
+      "tokens_per_second": 13.81,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "tool_calls": [
+        {
+          "id": "call_54eb3sja",
+          "function": {
+            "index": 0,
+            "name": "get_weather",
+            "arguments": {
+              "city": "Prague"
+            }
+          }
+        }
+      ],
+      "valid_call": true
+    },
+    "tool_continuation": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 5.5247,
+      "error": null,
+      "content": "It is 15 °C and sunny in Prague.",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to state the temperature and condition from the tool result in one short sentence. The tool returned: temperature_c: 15, condition: sunny.",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 368,
+      "completion_tokens": 50,
+      "total_duration_ms": 5522.93,
+      "load_duration_ms": 2.0,
+      "prompt_eval_duration_ms": 1260.57,
+      "eval_duration_ms": 4251.03,
+      "tokens_per_second": 11.76,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "continued_correctly": true
+    }
+  },
+  "openai_chat": {
+    "api": "openai",
+    "model": "qwen3.8-bench-32k:latest",
+    "basic": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 3.4753,
+      "error": null,
+      "content": "",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to reply with exactly \"OK\". But my system prompt says I should reply in lowercase. So I should reply with \"ok\" instead of",
+      "finish_reason": "length",
+      "prompt_tokens": 27,
+      "completion_tokens": 32,
+      "usage": {
+        "prompt_tokens": 27,
+        "prompt_tokens_details": {
+          "cached_tokens": 23
+        },
+        "completion_tokens": 32,
+        "total_tokens": 59
+      },
+      "timings": {},
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    "deterministic": {
+      "runs": [
+        {
+          "ok": true,
+          "status": 200,
+          "elapsed_seconds": 2.0252,
+          "error": null,
+          "content": "",
+          "reasoning_present": true,
+          "reasoning_preview": "The user is asking me to calculate 17 + 23 and reply",
+          "finish_reason": "length",
+          "prompt_tokens": 26,
+          "completion_tokens": 16,
+          "usage": {
+            "prompt_tokens": 26,
+            "prompt_tokens_details": {
+              "cached_tokens": 22
+            },
+            "completion_tokens": 16,
+            "total_tokens": 42
+          },
+          "timings": {},
+          "backend": null,
+          "provider": null,
+          "routing_reason": null
+        },
+        {
+          "ok": true,
+          "status": 200,
+          "elapsed_seconds": 1.8462,
+          "error": null,
+          "content": "",
+          "reasoning_present": true,
+          "reasoning_preview": "The user is asking me to calculate 17 + 23 and reply",
+          "finish_reason": "length",
+          "prompt_tokens": 26,
+          "completion_tokens": 16,
+          "usage": {
+            "prompt_tokens": 26,
+            "prompt_tokens_details": {
+              "cached_tokens": 22
+            },
+            "completion_tokens": 16,
+            "total_tokens": 42
+          },
+          "timings": {},
+          "backend": null,
+          "provider": null,
+          "routing_reason": null
+        }
+      ],
+      "identical_content": true
+    },
+    "termination": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 4.8938,
+      "error": null,
+      "content": "391",
+      "reasoning_present": true,
+      "reasoning_preview": "The user is asking me to reply with \"391\" and nothing else. This is a straightforward request - I should respond with exactly \"391\" and no other text.",
+      "finish_reason": "stop",
+      "prompt_tokens": 20,
+      "completion_tokens": 45,
+      "usage": {
+        "prompt_tokens": 20,
+        "prompt_tokens_details": {
+          "cached_tokens": 16
+        },
+        "completion_tokens": 45,
+        "total_tokens": 65
+      },
+      "timings": {},
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    "structured_json": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 6.3393,
+      "error": null,
+      "content": "{\"status\": \"ok\", \"count\": 3}",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to return a JSON object with two fields:\n- status: string, set to \"ok\"\n- count: integer, set to 3\n\nThis is straightforward. I'll provide the JSON object.",
+      "finish_reason": "stop",
+      "prompt_tokens": 33,
+      "completion_tokens": 61,
+      "usage": {
+        "prompt_tokens": 33,
+        "prompt_tokens_details": {
+          "cached_tokens": 31
+        },
+        "completion_tokens": 61,
+        "total_tokens": 94
+      },
+      "timings": {},
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "parsed_json": {
+        "status": "ok",
+        "count": 3
+      },
+      "valid_json": true
+    },
+    "tool_calling": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 4.1539,
+      "error": null,
+      "content": "",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to call the get_weather tool for Prague. Let me do that.",
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 289,
+      "completion_tokens": 48,
+      "usage": {
+        "prompt_tokens": 289,
+        "prompt_tokens_details": {
+          "cached_tokens": 285
+        },
+        "completion_tokens": 48,
+        "total_tokens": 337
+      },
+      "timings": {},
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "tool_calls": [
+        {
+          "id": "call_xu5cqwou",
+          "index": 0,
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Prague\"}"
+          }
+        }
+      ],
+      "valid_call": true
+    },
+    "tool_continuation": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 5.5367,
+      "error": null,
+      "content": "It is 15 °C and sunny in Prague.",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to state the temperature and condition from the tool result in one short sentence. The tool returned: temperature_c: 15, condition: sunny.",
+      "finish_reason": "stop",
+      "prompt_tokens": 368,
+      "completion_tokens": 50,
+      "usage": {
+        "prompt_tokens": 368,
+        "prompt_tokens_details": {
+          "cached_tokens": 285
+        },
+        "completion_tokens": 50,
+        "total_tokens": 418
+      },
+      "timings": {},
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "continued_correctly": true
+    }
+  },
+  "long_context_4k": {
+    "ok": true,
+    "status": 200,
+    "elapsed_seconds": 12.6248,
+    "error": null,
+    "content": "ARCHIVE-KEY-7381",
+    "reasoning_present": false,
+    "reasoning_preview": "",
+    "done": true,
+    "done_reason": "stop",
+    "prompt_tokens": 5228,
+    "completion_tokens": 10,
+    "total_duration_ms": 12623.69,
+    "load_duration_ms": 1.22,
+    "prompt_eval_duration_ms": 11400.48,
+    "eval_duration_ms": 1004.12,
+    "tokens_per_second": 9.96,
+    "backend": null,
+    "provider": null,
+    "routing_reason": null,
+    "target_tokens_approx": 4096,
+    "prompt_chars": 33365,
+    "answer_contains_marker": true,
+    "prompt_tokens_evaluated": 5228
+  },
+  "memory": {
+    "gpu_used_after_load_mib": 14993.0,
+    "ps_after_probe": {
+      "models": [
+        {
+          "name": "qwen3.8-bench-32k:latest",
+          "model": "qwen3.8-bench-32k:latest",
+          "size": 19022699557,
+          "digest": "d5313ab385b6c58a871a44710ef7bf9ffea37de75a0878500109db7619d4b85b",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen35",
+            "families": [
+              "qwen35"
+            ],
+            "parameter_size": "27.3B",
+            "quantization_level": "Q4_K_M"
+          },
+          "expires_at": "2026-12-27T19:53:09.759518985+01:00",
+          "size_vram": 12603401173,
+          "context_length": 32768,
+          "runner": "llamacpp"
+        }
+      ]
+    }
+  }
+}

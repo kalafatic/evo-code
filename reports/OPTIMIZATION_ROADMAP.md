@@ -1,229 +1,170 @@
-# Optimization Roadmap
+# Optimization Roadmap — EVO-Code / Qwen3.8
 
-Baseline → diagnostics → root cause → isolated implementation → regression → repeat benchmark.
+Generated: 2026-12-27T20:46:43.294102+00:00
 
-## OPT-01 — P0 — IMPLEMENTED_AND_MEASURED_ISOLATED
+Sequence: baseline → diagnostics → root cause → isolated optimization → regression → measured before/after. Production repository was not modified.
 
-**Problem:** Shell env sanitization leaks DEEPSEEK_API_KEY and unknown *_SECRET env vars.
+## OPT-01 — HIGH — IMPLEMENTED_ISOLATED_MEASURED
 
-**Evidence:** Live sandbox baseline: canary DEEPSEEK_API_KEY leaked; optimized isolated server blocks all three env canaries. Source uses static 12-key deny-list.
+**Problem:** OllamaProvider ignores explicit context configuration and budgets against native context metadata even when the Ollama server uses a smaller default context.
 
-**Affected component:** `ExecutionService`
+**Evidence:** Context experiment: qwen3.8:latest evaluated 2050 prompt tokens vs aliases; isolated fix reports context 16384 and sends num_ctx=None (before reported 262144, request num_ctx=None).
 
-**Root cause:** Static 12-key deny-list without wildcard/secret pattern coverage.
+**Affected component:** `plugins/eu.kalafatic.dcode.config/.../OllamaProvider.java`
 
-**Proposal:** Add DEEPSEEK_API_KEY and strip keys matching *_API_KEY, *_SECRET, *_PASSWORD, *_TOKEN, *_CREDENTIALS.
+**Root cause:** OllamaProvider listModels() reads model native context when the tag has no num_ctx; writeValue/complete/stream never send options.num_ctx, so EVO-Code ContextBudget and Ollama's actual context can disagree.
 
-**Expected benefit:** Eliminates credential leakage through shell tool; raises security posture.
+**Proposed solution:** Support explicit runtime configuration keys num_ctx/numCtx/contextLength: report that value as effective context in listModels and send options.num_ctx on every /api/chat request (both blocking and streaming).
 
-**Risk:** Low: only environment variables matching secret patterns are removed.
+**Expected benefit:** Predictable context budgeting for Qwen3.8 across tags and servers; prevents silent long-prompt truncation without requiring a model alias.
 
-**Regression tests / verification:** Sandbox environment checks (OPENAI/DEEPSEEK/UNKNOWN canaries); existing ExecutionService tests.
+**Risk:** Low/medium — only applies when runtime configuration explicitly sets a context value; default behavior unchanged.
 
-**Verification criteria:** Baseline env checks passed 1/3 -> optimized 3/3; no test regressions.
+**Required regression tests:** {'success': True, 'returncode': 0, 'elapsed_seconds': 26.75, 'summary': {'tests_run': 25, 'failures': 0, 'errors': 0, 'skipped': 0}, 'log': '/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/focused-tests.log'}
 
-**Measured before:** environment checks 1/3; DEEPSEEK_API_KEY leaked
+**Verification criteria:** Configured end-to-end run reports configured context, sends num_ctx, evaluates full prompt and succeeds; regression tests pass.
 
-**Measured after:** environment checks 3/3; canary leak absent
+**Measured before:** reported_context=262144, request_num_ctx=not sent, long_task_success=False, prompt_tokens=None
 
-**Isolated patch:** `evidence/optimization/isolated-fixes.patch`
+**Measured after:** reported_context=16384, request_num_ctx=16384, long_task_success=True, prompt_tokens=9480
 
-## OPT-02 — P0 — IMPLEMENTED_AND_VERIFIED_ISOLATED
+**Isolated patch:** `/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/isolated-fixes.patch`
 
-**Problem:** DeterministicVerifier marks session FAILED if any historical build/test attempt failed, even after a later successful retry.
+## OPT-01A — HIGH — IMPLEMENTED_ISOLATED_MEASURED
 
-**Evidence:** Source inspection: `if (!failures.isEmpty())` evaluates all historical BuildResults, so an initial failing test run followed by a passing retry is permanently recorded as a failure whenever the LLM evaluator is inconclusive. Focused regression test proves baseline returns FAIL for failed-then-passed; optimized returns PASS.
+**Problem:** EvaluationEngine sends only a system message; Qwen3.8 Ollama chat renderer rejects the request with HTTP 500 'no user query found in messages', making independent evaluation inconclusive.
 
-**Affected component:** `DeterministicVerifier`
+**Evidence:** Baseline run qwen38-evo-code-java-bugfix-r1: 'LLM evaluation unavailable: Provider returned HTTP 500: {"error":"no user query found in messages"}'. Source: EvaluationEngine.evaluateWith uses List.of(ChatMessage.system(prompt)) only. Optimized isolated runtime run persisted EVALUATION_COMPLETED verdict PASS=True; decision=PASS: The file context-proof.txt was created at the workspace root with exactly the content 'CONTEXT-OK-7391' and no trailing newline (confirmed by the diff showing '\ No newline at end of file'). The change is minimal (….
 
-**Root cause:** Missing latest-per-(kind,command) supersession semantics.
+**Affected component:** `plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java`
 
-**Proposal:** Evaluate only latest BuildResult per kind+command; later failure still fails, later success supersedes earlier failure.
+**Root cause:** The Qwen3.8 chat template requires at least one user-role message; a system-only evaluation request is invalid for this model.
 
-**Expected benefit:** Correct deterministic completion after recovery; removes false negatives in workflow metrics.
+**Proposed solution:** Send the evidence/instructions as the system message and append a bounded user-role evaluation request so Qwen3.8 accepts the request; keep evaluation result parsing unchanged.
 
-**Risk:** Low-medium: must ensure later failure still overrides earlier success (covered by new test).
+**Expected benefit:** Independent model verification becomes usable with Qwen3.8 instead of always degrading to deterministic-only/INCONCLUSIVE.
 
-**Regression tests / verification:** DeterministicVerifierTest (existing + new successfulRetrySupersedesEarlierFailure and laterFailureSupersedesEarlierSuccess).
+**Risk:** Low — one extra short user message; deterministic verification remains the authority.
 
-**Verification criteria:** Baseline focused test run: {'tests_run': 6, 'failures': 1, 'errors': 0, 'skipped': 0} (expected failure observed=True); optimized focused test run: {'tests_run': 6, 'failures': 0, 'errors': 0, 'skipped': 0}. Live isolated java-bugfix acceptance=True, state=WAITING_FOR_APPROVAL.
+**Required regression tests:** {'success': True, 'returncode': 0, 'elapsed_seconds': 26.75, 'summary': {'tests_run': 25, 'failures': 0, 'errors': 0, 'skipped': 0}, 'log': '/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/focused-tests.log'}
 
-**Measured before:** focused baseline tests: {'tests_run': 6, 'failures': 1, 'errors': 0, 'skipped': 0} with failed-then-passed retry returning FAIL; baseline java-bugfix API states: FAILED, WAITING_FOR_APPROVAL (COMPLETED 0/3)
+**Verification criteria:** Optimized run persists EVALUATION_COMPLETED PASS without 'no user query found in messages'; acceptance retained.
 
-**Measured after:** focused optimized tests: {'tests_run': 6, 'failures': 0, 'errors': 0, 'skipped': 0}; optimized java-bugfix acceptance=True state=WAITING_FOR_APPROVAL (EVO-Code requires human approval for change sets)
+**Measured before:** Baseline environment run: evaluation request rejected with HTTP 500 no user query; LLM evaluation unavailable/INCONCLUSIVE.
 
-**Isolated patch:** `evidence/optimization/isolated-fixes.patch`
+**Measured after:** Optimized isolated runtime: EVALUATION_COMPLETED verdict PASS=True; evaluation decision recorded; acceptance=true; focused regression tests 25/25.
 
-## OPT-03 — P0 — MEASURED_CONFIGURATION
+**Isolated patch:** `/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/isolated-fixes.patch`
 
-**Problem:** Default EVO-Code runtime enr-ollama cannot execute MIMO; tasks cannot start.
+## OPT-02 — HIGH — MEASURED_CONFIGURATION
 
-**Evidence:** ENR probe success=False elapsed=12.013s; Ollama warm mean=0.745s; missing GatedDeltaNet class in ENR log.
+**Problem:** Qwen3.8 reasoning mode changes correctness/latency trade-off for EVO-Code coding tasks.
 
-**Affected component:** `Runtime default configuration / ENR provider integration`
+**Evidence:** default: acceptance=True, state=WAITING_FOR_APPROVAL, elapsed=183.934s, tools=11; disabled: acceptance=True, state=FAILED, elapsed=162.699s, tools=10
 
-**Root cause:** ENR hybrid-architecture support missing for qwen35 MIMO; EVO-Code default config points at ENR.
+**Affected component:** `Runtime configuration reasoning / OllamaProvider think parameter`
 
-**Proposal:** Select working Ollama runtime with MIMO alias by default in benchmark/EVO-Code config; separately repair ENR model support.
+**Root cause:** Qwen3.8 defaults to medium reasoning; disabling or reducing reasoning changes tool-call planning and token budget consumption.
 
-**Expected benefit:** Immediate task execution capability (0% -> working) with measured latency.
+**Proposed solution:** Keep default medium reasoning for correctness-critical coding tasks; only disable reasoning for latency/simple operations after verifying acceptance.
 
-**Risk:** Configuration change must not silently switch runtime; require explicit verified selection.
+**Expected benefit:** Avoid quality regressions while allowing faster runs for configured workloads.
 
-**Regression tests / verification:** Runtime probe (ENR fails, Ollama succeeds), EVO-Code task run.
+**Risk:** Disabling reasoning can reduce task correctness (measured).
 
-**Verification criteria:** Health+runtime reachable and task completes with EVO-Code config B.
+**Required regression tests:** Repeat reasoning configuration runs across tasks.
 
-**Measured before:** ENR default fails/timeouts on MIMO
+**Verification criteria:** Chosen configuration preserves acceptance and meets latency target.
 
-**Measured after:** Ollama warm mean 0.745s; EVO-Code tasks run
+**Measured before:** default: acceptance=True, state=WAITING_FOR_APPROVAL, elapsed=183.934s, tools=11
 
-## OPT-04 — P1 — MEASURED_CONFIGURATION
+**Measured after:** disabled: acceptance=True, state=FAILED, elapsed=162.699s, tools=10
 
-**Problem:** MIMO Ollama default num_ctx=4096 cannot fit coding-agent system prompt (OpenCode ~7794 tokens; EVO-Code tool prompt also large).
+## OPT-03 — HIGH — MEASURED_CONFIGURATION
 
-**Evidence:** Context experiment: default_4096 success=False, alias_16384 success=True; OpenCode context probe: default_4096=False, alias_16384=True
+**Problem:** Inference backend performance for Qwen3.8 differs dramatically; default ENR native routing is not optimal for this 27B dense model.
 
-**Affected component:** `Model/provider configuration and context budget`
+**Evidence:** Same blob: Ollama warm median 4.066s / 14.61 tok/s; llama.cpp 11.143s / 4.83 tok/s; ENR native 14.031s / 0.7 tok/s. Tool-calling valid: Ollama=True, llama.cpp=True, ENR=False.
 
-**Root cause:** Ollama model alias default context; agent framework does not set/verify num_ctx against model context.
+**Affected component:** `Runtime selection / provider routing (EVO-Code runtimes.json; ENR native hybrid)`
 
-**Proposal:** Use benchmark alias (same GGUF blob, num_ctx=16384) or expose provider context configuration; add context budget validation.
+**Root cause:** ENR hybrid[cuda+cpu] execution for qwen35 Q4_K_M is much slower than specialized llama.cpp/Ollama runners.
 
-**Expected benefit:** Prevents context-overflow failures and compaction errors; enables both agents to run same-model tasks.
+**Proposed solution:** For Qwen3.8 agent work select the fastest functionally verified backend (Ollama or llama.cpp); reserve ENR native for workloads where its features outweigh throughput or after hybrid optimization.
 
-**Risk:** Higher KV-cache memory with larger context.
+**Expected benefit:** Large reduction in agent turn latency and timeout risk without changing the model artifact.
 
-**Regression tests / verification:** Context probe at 4096 vs 16384; OpenCode/EVO-Code tiny prompt run.
+**Risk:** Backend-specific tool/structured-output compatibility must be verified per version.
 
-**Verification criteria:** Default 4096 rejects long prompt, 16384 succeeds for both agents.
+**Required regression tests:** Backend readiness + tool-calling + long-context probes.
 
-**Measured before:** 4096 fails
+**Verification criteria:** Selected backend passes functional probes and task-level run within timeout.
 
-**Measured after:** 16384 succeeds
+**Measured before:** ENR native median 0.7 tok/s (warm median 14.031s)
 
-## OPT-05 — P1 — PROPOSED_NOT_IMPLEMENTED
+**Measured after:** Ollama 14.61 tok/s / llama.cpp 4.83 tok/s
 
-**Problem:** No OS-level sandbox/container boundary; shell can read outside workspace and open network sockets; no CPU/memory limits.
+## OPT-08 — HIGH — PROPOSED
 
-**Evidence:** Sandbox baseline checks 11/15 passed; filesystem_boundary/network_boundary checks failed; source ShellTool spawns /bin/bash directly.
+**Problem:** EVO-Code sessions can end FAILED after Qwen3.8 repeatedly invokes delegate_task (e.g. task 'final'), even when independent hidden acceptance and tests pass.
 
-**Affected component:** `ShellTool / ExecutionService`
+**Evidence:** state=FAILED, acceptance=True, hidden=True, maven=True; loop evidence='Repeated equivalent tool call detected (delegate_task called 3 times without progress). Change the arguments or approach, or provide a final answer; repeating the same call will terminate the task.'
 
-**Root cause:** Process execution confines cwd only; no namespaces, seccomp, cgroups or network isolation.
+**Affected component:** `plugins/eu.kalafatic.dcode.harness/.../ToolCallingAgentLoop.java + DelegateTaskTool/schema/prompt`
 
-**Proposal:** Add optional OS sandbox (bubblewrap/unprivileged user namespace, cgroup v2 limits, network deny) and document trust boundary.
+**Root cause:** Qwen3.8 native tool calling sometimes emits repeated delegate_task calls at finalization; the loop guard aborts the session and verification/state coupling marks FAILED although workspace verification passed.
 
-**Expected benefit:** Converts functional containment into actual security boundary.
+**Proposed solution:** Make terminal no-progress delegation recoverable: clarify final-answer vs delegation instructions/tool schema, treat repeated delegate_task with task 'final' or zero-progress as an explicit incomplete/finalization path, and preserve verified workspace evidence in session outcome (do not claim cognitive completion without evidence).
 
-**Risk:** Compatibility issues for builds/tools needing network; must be configurable and tested.
+**Expected benefit:** Eliminates false FAILED sessions for correct implementations and improves autonomous API completion and trust in session state.
 
-**Regression tests / verification:** Path traversal, symlink, outside-read, socket-connect, timeout/kill, concurrent execution, build with/without network.
+**Risk:** Medium — must not mask genuine tool-loop failures or misreport incomplete work as completed.
 
-**Verification criteria:** All security checks pass with sandbox enabled; normal build/test still works.
+**Required regression tests:** Add ToolCallingAgentLoop/ToolLoopDetection tests for repeated delegate_task and final-answer transitions; rerun java-bugfix repetitions.
 
-## OPT-06 — P1 — PROPOSED_NOT_IMPLEMENTED
+**Verification criteria:** Repeated runs end in a truthful terminal state consistent with deterministic verification and acceptance; no loop abort after correct fix.
 
-**Problem:** Context management uses fixed character caps (40 messages, 2000 chars/message, 256KiB tool output) without token budgeting or compression.
+## OPT-06 — MEDIUM — PROPOSED
 
-**Evidence:** ContextEngine MAX_HISTORY_MESSAGES=40; token_budgeting=False
+**Problem:** Accepted EVO-Code sessions that modify source stop at WAITING_FOR_APPROVAL, reducing autonomous API completion.
 
-**Affected component:** `ContextEngine / ToolCallingAgentLoop`
+**Evidence:** 5 runs ended awaiting human approval; hidden acceptance still evaluated independently.
 
-**Root cause:** No model-aware tokenizer/token accounting; truncation is byte/char based.
+**Affected component:** `Session approval policy / DCodeApi session flow`
 
-**Proposal:** Add model context-window metadata and token-aware budget, bounded tool output summarization and history compression.
+**Root cause:** Product safety policy requires human approval for change sets.
 
-**Expected benefit:** Lower overflow risk, fewer wasted tokens, better recovery from long tool output.
+**Proposed solution:** Provide an explicit configurable approval mode for benchmark/CI environments (not silent default) so autonomous runs can complete with auditable approval.
 
-**Risk:** Tokenizer dependency/approximation; preserve raw evidence artifacts separately.
+**Expected benefit:** Higher autonomous completion rate in controlled CI while retaining default safety.
 
-**Regression tests / verification:** Token budget tests for 4K/16K contexts; tool output truncation tests; long-history task scenario.
+**Risk:** Medium security/process risk if enabled by default; must remain opt-in.
 
-**Verification criteria:** No context overflow errors across 3 task classes; token usage reported in API.
+**Required regression tests:** Approval-policy tests, security review.
 
-## OPT-07 — P1 — PROPOSED_NOT_IMPLEMENTED
+**Verification criteria:** Opt-in mode documented and tested; default behavior unchanged.
 
-**Problem:** Concurrent mutating tool executions on one session conflict because session RUNNING/SUSPENDED transitions are not atomic.
+## OPT-07 — MEDIUM — PLANNED_BENCHMARK_COVERAGE
 
-**Evidence:** Sandbox concurrency measurement: 1/5 concurrent shell calls succeeded in 0.0495s; the other 4 returned HTTP 409 'Invalid session transition SUSPENDED -> SUSPENDED / RUNNING -> RUNNING'. DCodeApi.executeTool transitions session state per HTTP request before/after tool execution.
+**Problem:** Several requested autonomous workflow scenarios are defined but not yet executed in this pass (architecture refactoring, failing-build recovery, background-process sandbox workflow, incorrect-assumption adaptation, multi-agent ARCHITECT→BUILD→TESTER→REVIEWER→ARCHITECT).
 
-**Affected component:** `DCodeApi.executeTool / SessionService transition concurrency`
+**Evidence:** See AUTONOMOUS workflow status in raw results; only bugfix, feature, multi-module and test-generation workflows were executed for both agents.
 
-**Root cause:** Read-modify-write of session state around tool execution is not serialized (no per-session lock or atomic transition).
+**Affected component:** `Benchmark scenarios/fixtures/evaluators`
 
-**Proposal:** Serialize mutating tool execution per session (or use an atomic compare/refcount state guard), while allowing read-only tools concurrently; return a clear 409 only for genuine conflicts.
+**Root cause:** Time/model-cost constraints and absence of dedicated fixtures/evaluators for those workflows.
 
-**Expected benefit:** Reliable concurrent tool/workflow execution and fewer spurious failures under parallel callers.
+**Proposed solution:** Add deterministic fixtures and hidden evaluators for refactoring, failing-build recovery, background process, assumption adaptation and multi-agent delegation; run with repetitions.
 
-**Risk:** Per-session serialization may reduce throughput; scope lock to mutating tools and test concurrency limits.
+**Expected benefit:** Complete autonomous engineering coverage and stronger evidence for multi-agent behavior.
 
-**Regression tests / verification:** Concurrent shell calls on same session (expect 5/5), concurrent read-only tools, state transition tests.
+**Risk:** Low (benchmark-only).
 
-**Verification criteria:** Concurrent shell success increases from 1/5 to 5/5 with no state corruption or lost tool calls.
+**Required regression tests:** Fixture self-tests and baseline acceptance sanity checks.
 
-## OPT-08 — P2 — PROPOSED_NOT_IMPLEMENTED
+**Verification criteria:** Each workflow has executable fixtures, independent hidden acceptance and preserved raw evidence.
 
-**Problem:** EVO-Code session API does not expose model token usage, preventing fair token-efficiency comparison.
+## Status summary
 
-**Evidence:** performance.tokens_by_task shows null for EVO-Code runs; OpenCode step_finish exposes input/output/cache/reasoning tokens.
-
-**Affected component:** `Provider/session API telemetry`
-
-**Root cause:** Token usage from provider responses is not persisted/surfaced in /api/v1/sessions/{id}.
-
-**Proposal:** Capture usage metadata from providers (prompt/completion/cached) and include in session/tool-call API.
-
-**Expected benefit:** Enables accuracy/efficiency optimization and cost accounting.
-
-**Risk:** Low; additive API fields.
-
-**Regression tests / verification:** Provider usage parsing tests; API schema tests; run benchmark token comparison.
-
-**Verification criteria:** EVO-Code raw-results token consumption populated for all tasks.
-
-## OPT-09 — P1 — PROPOSED_NOT_IMPLEMENTED
-
-**Problem:** Every EVO-Code change set stops at WAITING_FOR_APPROVAL, so no coding task completes autonomously without a human reviewer.
-
-**Evidence:** EVO-Code task API COMPLETED count across benchmark tasks: 1/6; sessions awaiting human approval=1. SessionExecutor.completeAndTransition uses WAITING_FOR_APPROVAL whenever changes are non-empty.
-
-**Affected component:** `SessionExecutor / ReviewService / approval policy`
-
-**Root cause:** Approval policy is unconditional for change sets; no opt-in autonomous auto-approval even after deterministic verification PASS.
-
-**Proposal:** Keep human review as default, but add an explicit configurable autonomous policy that auto-approves only when verification verdict is VERIFIED and deterministic build/test evidence passes; always record review/audit entries.
-
-**Expected benefit:** Improves autonomous completion for trusted/CI workflows without weakening verified-change safety.
-
-**Risk:** Incorrect auto-approval could merge unverified changes; require explicit enablement and verification gate.
-
-**Regression tests / verification:** Approval policy unit tests (default requires review; auto mode requires PASS verification; failed verification remains blocked).
-
-**Verification criteria:** In auto mode, verified bugfix session reaches COMPLETED; default mode still ends WAITING_FOR_APPROVAL.
-
-## OPT-10 — P1 — PROPOSED_NOT_IMPLEMENTED
-
-**Problem:** EVO-Code fails or ignores valid coding actions when a local model emits XML or hybrid JSON/XML tool-call responses.
-
-**Evidence:** 5/6 EVO-Code runs contained XML/non-JSON tool-call output: implementer-side failures=3 (evo-code-java-feature-r1, evo-code-java-multimodule-r1, evo-code-java-testgen-r1); explicit PROTOCOL ERROR aborts=2 (evo-code-java-feature-r1, evo-code-java-testgen-r1); evaluator-side INCONCLUSIVE fallbacks=2 (evo-code-java-bugfix-r2, evo-code-java-bugfix-r3). ToolCallingAgentLoop requires strict JSON {tool|final}. OpenCode completed the same model/backend feature, multimodule and testgen tasks.
-
-**Affected component:** `ToolCallingAgentLoop.classifyAction / provider response parsing`
-
-**Root cause:** Strict text protocol parsing with no recovery for common local-model tool encodings; repeated malformed responses consume iterations and abort the session.
-
-**Proposal:** Add schema-validated tolerant extraction for XML/function tool tags and hybrid JSON fragments, a single constrained retry per malformed turn, and explicit diagnostics; never execute unvalidated arguments.
-
-**Expected benefit:** Improves acceptance and autonomous completion on local 9B models without relaxing tool safety.
-
-**Risk:** Incorrect extraction could select wrong tool/args; mitigate with JSON-schema validation, tool allow-list and audit logging; preserve raw model output.
-
-**Regression tests / verification:** Parser unit tests for valid JSON, XML function tags, hybrid JSON/XML, truncated JSON, hostile/malformed content; ensure invalid inputs still rejected.
-
-**Verification criteria:** Protocol-error aborts decrease in repeated benchmark runs; hidden acceptance remains judged independently; no unsafe tool executes on malformed input.
-
-## Measured progress summary
-
-Implemented/measured items: OPT-01, OPT-02, OPT-03, OPT-04.
-
-Production repository was not modified; isolated patch is retained as evidence.
+Implemented/measured items: OPT-01, OPT-01A, OPT-02, OPT-03.
+Proposed/planned items require separate authorized implementation in an isolated workspace; none were silently applied to production.

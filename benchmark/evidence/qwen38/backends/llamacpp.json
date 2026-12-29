@@ -1,0 +1,633 @@
+{
+  "backend": "llamacpp",
+  "endpoint": "http://127.0.0.1:28910",
+  "model": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+  "startup": {
+    "ready": true,
+    "cmd": [
+      "/tmp/opencode/llama-cuda-build/bin/llama-server",
+      "-m",
+      "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "28910",
+      "--ctx-size",
+      "32768",
+      "--parallel",
+      "1",
+      "--cache-ram",
+      "0",
+      "--jinja",
+      "-lv",
+      "4"
+    ],
+    "startup_seconds": 9.765,
+    "log": "/tmp/opencode/qwen38-bench/llama-probe-server.log"
+  },
+  "props": {
+    "default_generation_settings": {
+      "params": {
+        "seed": 4294967295,
+        "temperature": 1.0,
+        "dynatemp_range": 0.0,
+        "dynatemp_exponent": 1.0,
+        "top_k": 20,
+        "top_p": 0.949999988079071,
+        "min_p": 0.05000000074505806,
+        "top_n_sigma": -1.0,
+        "xtc_probability": 0.0,
+        "xtc_threshold": 0.10000000149011612,
+        "typical_p": 1.0,
+        "repeat_last_n": 64,
+        "repeat_penalty": 1.0,
+        "presence_penalty": 0.0,
+        "frequency_penalty": 0.0,
+        "dry_multiplier": 0.0,
+        "dry_base": 1.75,
+        "dry_allowed_length": 2,
+        "dry_penalty_last_n": 64,
+        "mirostat": 0,
+        "mirostat_tau": 5.0,
+        "mirostat_eta": 0.10000000149011612,
+        "adaptive_target": -1.0,
+        "adaptive_decay": 0.8999999761581421,
+        "max_tokens": -1,
+        "n_predict": -1,
+        "n_keep": 0,
+        "n_discard": 0,
+        "ignore_eos": false,
+        "stream": false,
+        "n_probs": 0,
+        "min_keep": 0,
+        "chat_format": "Content-only",
+        "reasoning_format": "none",
+        "reasoning_in_content": false,
+        "generation_prompt": "",
+        "samplers": [
+          "penalties",
+          "dry",
+          "top_n_sigma",
+          "top_k",
+          "typ_p",
+          "top_p",
+          "min_p",
+          "xtc",
+          "temperature"
+        ],
+        "speculative.types": "none",
+        "timings_per_token": false,
+        "post_sampling_probs": false,
+        "backend_sampling": false,
+        "lora": []
+      },
+      "n_ctx": 32768
+    },
+    "total_slots": 1,
+    "model_alias": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "model_ftype": "Q4_K - Medium",
+    "model_path": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "modalities": {
+      "vision": false,
+      "video": false,
+      "audio": false
+    },
+    "media_marker": "<__media_LGUvbkFm37amRqXqeMoUsP1GnLKTVACg__>",
+    "endpoint_slots": true,
+    "endpoint_props": false,
+    "endpoint_metrics": false,
+    "ui": true,
+    "ui_settings": {},
+    "chat_template": "{%- set image_count = namespace(value=0) %}\n{%- set video_count = namespace(value=0) %}\n{%- macro render_content(content, do_vision_count, is_system_content=false) %}\n    {%- if content is string %}\n        {{- content }}\n    {%- elif content is iterable and content is not mapping %}\n        {%- for item in content %}\n            {%- if 'image' in item or 'image_url' in item or item.type == 'image' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain images.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set image_count.value = image_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Picture ' ~ image_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|image_pad|><|vision_end|>' }}\n            {%- elif 'video' in item or item.type == 'video' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain videos.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set video_count.value = video_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Video ' ~ video_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|video_pad|><|vision_end|>' }}\n            {%- elif 'text' in item %}\n                {{- item.text }}\n            {%- else %}\n                {{- raise_exception('Unexpected item type in content.') }}\n            {%- endif %}\n        {%- endfor %}\n    {%- elif content is none or content is undefined %}\n        {{- '' }}\n    {%- else %}\n        {{- raise_exception('Unexpected content type.') }}\n    {%- endif %}\n{%- endmacro %}\n{%- if not messages %}\n    {{- raise_exception('No messages provided.') }}\n{%- endif %}\n{%- set reasoning_instructions = '' %}\n{%- if enable_thinking is undefined or enable_thinking is true %}\n    {%- set resolved_reasoning_effort = reasoning_effort|default('xhigh') %}\n    {%- if resolved_reasoning_effort not in ('xhigh', 'medium', 'low') %}\n        {{- raise_exception('Unexpected reasoning effort ' ~ reasoning_effort ~ '. Supported types are xhigh (default), medium, and low.') }}\n    {%- endif %}\n    {%- if resolved_reasoning_effort == 'xhigh' %}\n        {%- set reasoning_instructions = 'Reasoning effort is set to xhigh. Please think carefully through the task, validate key assumptions, consider plausible alternatives, and prioritize correctness, consistency, and clarity in the final answer.' %}\n    {%- elif resolved_reasoning_effort == 'low' %}\n        {%- set reasoning_instructions = 'Reasoning effort is set to low. Keep your thinking brief and focused, moving directly to the conclusion without unnecessary elaboration.' %}\n    {%- endif %}\n{%- endif %}\n{%- if tools and tools is iterable and tools is not mapping %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if reasoning_instructions %}\n        {{- reasoning_instructions + '\\n\\n' }}\n    {%- endif %}\n    {{- \"# Tools\\n\\nYou have access to the following functions:\\n\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\" }}\n    {{- '\\n\\nIf you choose to call a function ONLY reply in the following format with NO suffix:\\n\\n<tool_call>\\n<function=example_function_name>\\n<parameter=example_parameter_1>\\nvalue_1\\n</parameter>\\n<parameter=example_parameter_2>\\nThis is the value for the second parameter\\nthat can span\\nmultiple lines\\n</parameter>\\n</function>\\n</tool_call>\\n\\n<IMPORTANT>\\nReminder:\\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\\n- Required parameters MUST be specified\\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\\n</IMPORTANT>' }}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '\\n\\n' + content }}\n        {%- endif %}\n    {%- endif %}\n    {{- '<|im_end|>\\n' }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '<|im_start|>system\\n' + (reasoning_instructions + '\\n\\n' if reasoning_instructions else '')  + content + '<|im_end|>\\n' }}\n        {%- elif reasoning_instructions %}\n            {{- '<|im_start|>system\\n' + reasoning_instructions + '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- elif reasoning_instructions %}\n        {{- '<|im_start|>system\\n' + reasoning_instructions + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" %}\n        {%- set content = render_content(message.content, false)|trim %}\n        {%- if not(content.startswith('<tool_response>') and content.endswith('</tool_response>')) %}\n            {%- set ns.multi_step_tool = false %}\n            {%- set ns.last_query_index = index %}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if ns.multi_step_tool %}\n    {{- raise_exception('No user query found in messages.') }}\n{%- endif %}\n{%- for message in messages %}\n    {%- set content = render_content(message.content, true)|trim %}\n    {%- if message.role == \"system\" %}\n        {%- if not loop.first %}\n            {{- raise_exception('System message must be at the beginning.') }}\n        {%- endif %}\n    {%- elif message.role == \"user\" %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- endif %}\n        {%- set reasoning_content = reasoning_content|trim %}\n        {%- if preserve_thinking is undefined or preserve_thinking is true or loop.index0 > ns.last_query_index %}\n            {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content + '\\n</think>\\n\\n' + content }}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls and message.tool_calls is iterable and message.tool_calls is not mapping %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if tool_call.function is defined %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {%- if loop.first %}\n                    {%- if content|trim %}\n                        {{- '\\n\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- else %}\n                        {{- '<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- endif %}\n                {%- else %}\n                    {{- '\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                {%- endif %}\n                {%- if tool_call.arguments is defined and tool_call.arguments != '' %}\n                    {%- for args_name, args_value in tool_call.arguments|items %}\n                        {{- '<parameter=' + args_name + '>\\n' }}\n                        {%- set args_value = args_value | string if args_value is string else args_value | tojson | safe %}\n                        {{- args_value }}\n                        {{- '\\n</parameter>\\n' }}\n                    {%- endfor %}\n                {%- endif %}\n                {{- '</function>\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.previtem and loop.previtem.role != \"tool\" %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if not loop.last and loop.nextitem.role != \"tool\" %}\n            {{- '<|im_end|>\\n' }}\n        {%- elif loop.last %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- else %}\n        {{- raise_exception('Unexpected message role.') }}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is false %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- else %}\n        {{- '<think>\\n' }}\n    {%- endif %}\n{%- endif %}",
+    "chat_template_caps": {
+      "supports_object_arguments": true,
+      "supports_parallel_tool_calls": true,
+      "supports_preserve_reasoning": true,
+      "supports_reasoning_effort": true,
+      "supports_string_content": true,
+      "supports_system_role": true,
+      "supports_tool_calls": true,
+      "supports_tools": true,
+      "supports_typed_content": false
+    },
+    "bos_token": "<|endoftext|>",
+    "eos_token": "<|im_end|>",
+    "build_info": "b10618-eb25b7263",
+    "is_sleeping": false,
+    "cors_proxy_enabled": false
+  },
+  "cold": {
+    "ok": true,
+    "status": 200,
+    "elapsed_seconds": 0.8631,
+    "tokens_per_second": 5.25,
+    "error": null,
+    "content": "OK",
+    "reasoning_present": false,
+    "reasoning_preview": "",
+    "finish_reason": "stop",
+    "prompt_tokens": 16,
+    "completion_tokens": 2,
+    "usage": {
+      "completion_tokens": 2,
+      "prompt_tokens": 16,
+      "total_tokens": 18,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 16,
+      "prompt_ms": 666.496,
+      "prompt_per_token_ms": 41.656,
+      "prompt_per_second": 24.006145573266757,
+      "predicted_n": 2,
+      "predicted_ms": 190.36,
+      "predicted_per_token_ms": 190.36,
+      "predicted_per_second": 5.253204454717377
+    },
+    "backend": null,
+    "provider": null,
+    "routing_reason": null
+  },
+  "warm": [
+    {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 11.2585,
+      "tokens_per_second": 4.83,
+      "error": null,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 51,
+      "usage": {
+        "completion_tokens": 51,
+        "prompt_tokens": 29,
+        "total_tokens": 80,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 29,
+        "prompt_ms": 891.253,
+        "prompt_per_token_ms": 30.73286206896552,
+        "prompt_per_second": 32.5384598985922,
+        "predicted_n": 51,
+        "predicted_ms": 10361.664,
+        "predicted_per_token_ms": 207.23328,
+        "predicted_per_second": 4.825479768500504
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 10.4096,
+      "tokens_per_second": 5.01,
+      "error": null,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 51,
+      "usage": {
+        "completion_tokens": 51,
+        "prompt_tokens": 29,
+        "total_tokens": 80,
+        "prompt_tokens_details": {
+          "cached_tokens": 25
+        }
+      },
+      "timings": {
+        "cache_n": 25,
+        "prompt_n": 4,
+        "prompt_ms": 431.481,
+        "prompt_per_token_ms": 107.87025,
+        "prompt_per_second": 9.270396610743,
+        "predicted_n": 51,
+        "predicted_ms": 9971.088,
+        "predicted_per_token_ms": 199.42176,
+        "predicted_per_second": 5.014497916375825
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 11.1428,
+      "tokens_per_second": 4.68,
+      "error": null,
+      "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 51,
+      "usage": {
+        "completion_tokens": 51,
+        "prompt_tokens": 29,
+        "total_tokens": 80,
+        "prompt_tokens_details": {
+          "cached_tokens": 25
+        }
+      },
+      "timings": {
+        "cache_n": 25,
+        "prompt_n": 4,
+        "prompt_ms": 448.604,
+        "prompt_per_token_ms": 112.151,
+        "prompt_per_second": 8.916550008470724,
+        "predicted_n": 51,
+        "predicted_ms": 10690.089,
+        "predicted_per_token_ms": 213.80178,
+        "predicted_per_second": 4.6772295347587844
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    }
+  ],
+  "speed": {
+    "runs": 3,
+    "elapsed_seconds": {
+      "min": 10.4096,
+      "median": 11.143,
+      "max": 11.2585
+    },
+    "tokens_per_second": {
+      "min": 4.68,
+      "median": 4.83,
+      "max": 5.01
+    }
+  },
+  "streaming": {
+    "ok": true,
+    "status": 200,
+    "elapsed_seconds": 6.3803,
+    "ttft_seconds": 0.9788,
+    "chunks": 28,
+    "finish_reason": "stop",
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "content_preview": "1 2 3 4 5 6 7 8 9 10 11 12",
+    "error": null
+  },
+  "openai_chat": {
+    "api": "openai",
+    "model": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "basic": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 1.2299,
+      "tokens_per_second": 4.43,
+      "error": null,
+      "content": "ok",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 2,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 29,
+        "total_tokens": 31,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 29,
+        "prompt_ms": 1000.03,
+        "prompt_per_token_ms": 34.48379310344828,
+        "prompt_per_second": 28.999130026099216,
+        "predicted_n": 2,
+        "predicted_ms": 225.75,
+        "predicted_per_token_ms": 225.75,
+        "predicted_per_second": 4.4296788482834994
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "system_obeyed_lowercase": true
+    },
+    "reasoning": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 12.5322,
+      "tokens_per_second": 4.68,
+      "error": null,
+      "content": "51",
+      "reasoning_present": true,
+      "reasoning_preview": "We need answer user's request: \"What is 17 * 3? Think briefly and then answer with the number only.\" Need final number only. Compute 17*3=51. Ensure no extra.\n",
+      "finish_reason": "stop",
+      "prompt_tokens": 71,
+      "completion_tokens": 52,
+      "usage": {
+        "completion_tokens": 52,
+        "prompt_tokens": 71,
+        "total_tokens": 123,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 71,
+        "prompt_ms": 1635.533,
+        "prompt_per_token_ms": 23.035676056338026,
+        "prompt_per_second": 43.41092475663897,
+        "predicted_n": 52,
+        "predicted_ms": 10889.942,
+        "predicted_per_token_ms": 213.5282745098039,
+        "predicted_per_second": 4.683220535058865
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "correct_answer": true
+    },
+    "deterministic": {
+      "runs": [
+        {
+          "ok": true,
+          "status": 200,
+          "elapsed_seconds": 1.4006,
+          "tokens_per_second": 4.28,
+          "error": null,
+          "content": "40",
+          "reasoning_present": false,
+          "reasoning_preview": "",
+          "finish_reason": "stop",
+          "prompt_tokens": 28,
+          "completion_tokens": 3,
+          "usage": {
+            "completion_tokens": 3,
+            "prompt_tokens": 28,
+            "total_tokens": 31,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "timings": {
+            "cache_n": 0,
+            "prompt_n": 28,
+            "prompt_ms": 929.241,
+            "prompt_per_token_ms": 33.18717857142857,
+            "prompt_per_second": 30.132118578495785,
+            "predicted_n": 3,
+            "predicted_ms": 467.262,
+            "predicted_per_token_ms": 233.631,
+            "predicted_per_second": 4.280253904661625
+          },
+          "backend": null,
+          "provider": null,
+          "routing_reason": null
+        },
+        {
+          "ok": true,
+          "status": 200,
+          "elapsed_seconds": 0.7871,
+          "tokens_per_second": 4.98,
+          "error": null,
+          "content": "40",
+          "reasoning_present": false,
+          "reasoning_preview": "",
+          "finish_reason": "stop",
+          "prompt_tokens": 28,
+          "completion_tokens": 3,
+          "usage": {
+            "completion_tokens": 3,
+            "prompt_tokens": 28,
+            "total_tokens": 31,
+            "prompt_tokens_details": {
+              "cached_tokens": 24
+            }
+          },
+          "timings": {
+            "cache_n": 24,
+            "prompt_n": 4,
+            "prompt_ms": 382.713,
+            "prompt_per_token_ms": 95.67825,
+            "prompt_per_second": 10.451696179643754,
+            "predicted_n": 3,
+            "predicted_ms": 401.388,
+            "predicted_per_token_ms": 200.694,
+            "predicted_per_second": 4.982709996312795
+          },
+          "backend": null,
+          "provider": null,
+          "routing_reason": null
+        }
+      ],
+      "identical_content": true
+    },
+    "termination": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 1.5682,
+      "tokens_per_second": 4.9,
+      "error": null,
+      "content": "391",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 22,
+      "completion_tokens": 4,
+      "usage": {
+        "completion_tokens": 4,
+        "prompt_tokens": 22,
+        "total_tokens": 26,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 22,
+        "prompt_ms": 951.526,
+        "prompt_per_token_ms": 43.25118181818181,
+        "prompt_per_second": 23.120755502214337,
+        "predicted_n": 4,
+        "predicted_ms": 612.63,
+        "predicted_per_token_ms": 204.21,
+        "predicted_per_second": 4.896919837422261
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    "structured_json": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 5.7833,
+      "tokens_per_second": 4.86,
+      "error": null,
+      "content": "```json\n{\n  \"status\": \"ok\",\n  \"count\": 3\n}\n```",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 35,
+      "completion_tokens": 24,
+      "usage": {
+        "completion_tokens": 24,
+        "prompt_tokens": 35,
+        "total_tokens": 59,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 35,
+        "prompt_ms": 1041.238,
+        "prompt_per_token_ms": 29.749657142857146,
+        "prompt_per_second": 33.613832764459225,
+        "predicted_n": 24,
+        "predicted_ms": 4727.9,
+        "predicted_per_token_ms": 205.5608695652174,
+        "predicted_per_second": 4.86473910192686
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "valid_json": false
+    },
+    "tool_calling": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 11.2416,
+      "tokens_per_second": 4.88,
+      "error": null,
+      "content": "",
+      "reasoning_present": true,
+      "reasoning_preview": "The user is asking to call the get_weather tool for Prague. Let's do that.\n",
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 328,
+      "completion_tokens": 48,
+      "usage": {
+        "completion_tokens": 48,
+        "prompt_tokens": 328,
+        "total_tokens": 376,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 328,
+        "prompt_ms": 1592.934,
+        "prompt_per_token_ms": 4.856506097560976,
+        "prompt_per_second": 205.9093471543705,
+        "predicted_n": 48,
+        "predicted_ms": 9637.136,
+        "predicted_per_token_ms": 205.04544680851066,
+        "predicted_per_second": 4.876967597012224
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "tool_calls": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Prague\"}"
+          },
+          "id": "qJywPZBqLoMw25TleIdGgXfhpzLWn9nQ"
+        }
+      ],
+      "valid_call": true
+    },
+    "tool_continuation": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 19.7572,
+      "tokens_per_second": 4.78,
+      "error": null,
+      "content": "The temperature in Prague is 15°C and the condition is sunny.",
+      "reasoning_present": true,
+      "reasoning_preview": "The user wants me to state the temperature in Celsius and the condition in one short sentence, using the tool result I received.\n\nThe tool result was:\n- temperature_c: 15\n- condition: sunny\n\nSo I need to say something like: \"The temperature in Prague is 15°C and it is sunny.\"\n",
+      "finish_reason": "stop",
+      "prompt_tokens": 407,
+      "completion_tokens": 87,
+      "usage": {
+        "completion_tokens": 87,
+        "prompt_tokens": 407,
+        "total_tokens": 494,
+        "prompt_tokens_details": {
+          "cached_tokens": 324
+        }
+      },
+      "timings": {
+        "cache_n": 324,
+        "prompt_n": 83,
+        "prompt_ms": 1754.216,
+        "prompt_per_token_ms": 21.13513253012048,
+        "prompt_per_second": 47.31458383688212,
+        "predicted_n": 87,
+        "predicted_ms": 17993.59,
+        "predicted_per_token_ms": 209.2277906976744,
+        "predicted_per_second": 4.779479803641186
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "continued_correctly": true
+    }
+  },
+  "long_context_4k": {
+    "ok": true,
+    "status": 200,
+    "elapsed_seconds": 11.0266,
+    "tokens_per_second": 4.54,
+    "error": null,
+    "content": "ARCHIVE-KEY-7381",
+    "reasoning_present": false,
+    "reasoning_preview": "",
+    "finish_reason": "stop",
+    "prompt_tokens": 5228,
+    "completion_tokens": 10,
+    "usage": {
+      "completion_tokens": 10,
+      "prompt_tokens": 5228,
+      "total_tokens": 5238,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 5228,
+      "prompt_ms": 9016.863,
+      "prompt_per_token_ms": 1.7247251338944145,
+      "prompt_per_second": 579.8025322110361,
+      "predicted_n": 10,
+      "predicted_ms": 1983.297,
+      "predicted_per_token_ms": 220.36633333333333,
+      "predicted_per_second": 4.537898257295805
+    },
+    "backend": null,
+    "provider": null,
+    "routing_reason": null,
+    "target_tokens_approx": 4096,
+    "prompt_chars": 33365,
+    "answer_contains_marker": true,
+    "prompt_tokens_evaluated": 5228
+  },
+  "memory": {
+    "rss_mib_server": 5258.6,
+    "gpu_used_mib": 14497.0
+  }
+}

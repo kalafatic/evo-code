@@ -16,9 +16,16 @@ window.DCodeExplorer = (function () {
     let filter = 'all'; // all | with-repos | empty
     let sort = 'name'; // name | recent
     let searchTimer = null;
+    let selection = null;
+    const nodeIndex = new Map();
 
     async function render(container) {
         root = container;
+        const sel = getSelection();
+        if (sel) {
+            sel.clear();
+            sel.setContainer(root);
+        }
         container.innerHTML = '';
         const loading = document.createElement('div');
         loading.className = 'empty-note';
@@ -168,6 +175,7 @@ window.DCodeExplorer = (function () {
 
     async function paint() {
         root.innerHTML = '';
+        nodeIndex.clear();
         root.appendChild(toolbar());
 
         if (!allWorkspaces.length) {
@@ -214,6 +222,143 @@ window.DCodeExplorer = (function () {
             ul.appendChild(await workspaceNode(workspace));
         }
         root.appendChild(ul);
+        const sel = getSelection();
+        if (sel) {
+            sel.retain(Array.from(nodeIndex.keys()));
+            sel.setContainer(root);
+        }
+    }
+
+    function getSelection() {
+        if (!selection && window.DCodeApp && DCodeApp.createMultiSelection) {
+            selection = DCodeApp.createMultiSelection({
+                rowSelector: '.tree-item.selectable'
+            });
+        }
+        return selection;
+    }
+
+    function nodeKey(type, workspaceId, repositoryId) {
+        return type === 'repo'
+            ? 'repo:' + workspaceId + ':' + repositoryId
+            : 'ws:' + workspaceId;
+    }
+
+    function registerNode(key, entry, item) {
+        nodeIndex.set(key, entry);
+        item.classList.add('selectable');
+        item.setAttribute('data-select-key', key);
+    }
+
+    function selectedEntries(keys) {
+        const workspaces = new Map();
+        const repositories = new Map();
+        for (const key of keys || []) {
+            const entry = nodeIndex.get(key);
+            if (!entry) { continue; }
+            if (entry.type === 'workspace') {
+                workspaces.set(entry.workspace.id, entry.workspace);
+            } else if (entry.type === 'repository') {
+                const id = entry.workspace.id + ':' + entry.repository.id;
+                repositories.set(id, entry);
+            }
+        }
+        return {
+            workspaces: Array.from(workspaces.values()),
+            repositories: Array.from(repositories.values())
+        };
+    }
+
+    function showSelectionMenu(event, keys, currentKey) {
+        if (keys.length <= 1) {
+            const entry = nodeIndex.get(currentKey);
+            if (!entry) { return; }
+            if (entry.type === 'workspace') {
+                showWorkspaceMenu(event, entry.workspace);
+            } else if (entry.type === 'repository') {
+                showRepositoryMenu(event, entry.workspace, entry.repository);
+            }
+            return;
+        }
+        const grouped = selectedEntries(keys);
+        const items = [];
+        if (grouped.workspaces.length) {
+            const count = grouped.workspaces.length;
+            items.push({
+                label: 'Remove ' + count + (count === 1 ? ' workspace' : ' workspaces') + '…',
+                danger: true,
+                action: () => DCodeApp.openModal('remove-workspace',
+                    { workspaces: grouped.workspaces })
+            });
+        }
+        if (grouped.repositories.length) {
+            const count = grouped.repositories.length;
+            items.push({
+                label: 'Remove ' + count + (count === 1 ? ' repository' : ' repositories') + '…',
+                danger: true,
+                action: () => DCodeApp.openModal('remove-repository', {
+                    repositories: grouped.repositories.map((entry) => ({
+                        workspaceId: entry.workspace.id,
+                        workspaceName: entry.workspace.name,
+                        repositoryId: entry.repository.id,
+                        name: entry.repository.name
+                    }))
+                })
+            });
+        }
+        if (items.length) { items.push('-'); }
+        items.push({ label: 'Clear selection', action: () => {
+            const sel = getSelection();
+            if (sel) { sel.clear(); }
+        } });
+        items.push({ label: 'Refresh', action: () => render(root) });
+        DCodeApp.showContextMenu(event, items);
+    }
+
+    function showWorkspaceMenu(event, workspace) {
+        DCodeApp.showContextMenu(event, [
+            { label: 'New workspace…', action: () => DCodeApp.openModal('new-workspace') },
+            { label: 'Add repository…', action: () => DCodeApp.openAddRepositoryModal({ workspaceId: workspace.id }) },
+            { label: 'Edit workspace…', action: () => DCodeApp.openModal('edit-workspace', { workspace: workspace }) },
+            { label: 'Remove workspace…', danger: true, action: () => DCodeApp.openModal('remove-workspace', { workspace: workspace, workspaces: [workspace] }) },
+            { label: 'CLEAN…', action: () => window.DCodeClean.open('PROJECTS', () => render(root)) },
+            '-',
+            { label: 'Refresh', action: () => render(root) },
+            { label: 'Use as active workspace', action: () => DCodeApp.openWorkspace(workspace) },
+            { label: 'Open workspace', action: () => DCodeApp.openWorkspace(workspace) },
+            '-',
+            { label: 'Expand', action: () => { expanded.add('ws:' + workspace.id); paint(); } },
+            { label: 'Collapse', action: () => { expanded.delete('ws:' + workspace.id); paint(); } }
+        ]);
+    }
+
+    function showRepositoryMenu(event, workspace, repository) {
+        DCodeApp.showContextMenu(event, [
+            {
+                label: 'Remove repository…', danger: true,
+                action: () => DCodeApp.openModal('remove-repository', {
+                    repositories: [{
+                        workspaceId: workspace.id,
+                        workspaceName: workspace.name,
+                        repositoryId: repository.id,
+                        name: repository.name
+                    }]
+                })
+            },
+            '-',
+            { label: 'Refresh', action: () => render(root) },
+            { label: 'CLEAN…', action: () => window.DCodeClean.open('REPOSITORIES', () => render(root)) },
+            {
+                label: 'Open in editor tree', action: () => {
+                    DCodeApp.openTab('files:' + workspace.id, 'Files — ' + repository.name,
+                        () => DCodeExplorer.renderFileTree(workspace));
+                }
+            }
+        ]);
+    }
+
+    function addWorkspaceRendered(workspace) {
+        return workspaceNode(workspace);
     }
 
     function highlight(text) {
@@ -237,22 +382,18 @@ window.DCodeExplorer = (function () {
             + '<span class="nav-label">' + highlight(workspace.name) + '</span>'
             + '<span class="muted mono nav-meta">'
             + workspace.repositories.length + ' repo(s)</span>';
-        item.onclick = () => toggle('ws:' + workspace.id);
+        const key = nodeKey('workspace', workspace.id);
+        registerNode(key, { type: 'workspace', workspace: workspace }, item);
+        item.onclick = (event) => {
+            const sel = getSelection();
+            const result = sel ? sel.click(event, key) : { multi: false };
+            if (result.multi) { return; }
+            toggle(key);
+        };
         item.oncontextmenu = (event) => {
-            DCodeApp.showContextMenu(event, [
-                { label: 'New workspace…', action: () => DCodeApp.openModal('new-workspace') },
-                { label: 'Add repository…', action: () => DCodeApp.openAddRepositoryModal({ workspaceId: workspace.id }) },
-                { label: 'Edit workspace…', action: () => DCodeApp.openModal('edit-workspace', { workspace: workspace }) },
-                { label: 'Remove workspace…', danger: true, action: () => DCodeApp.openModal('remove-workspace', { workspace: workspace }) },
-                { label: 'CLEAN…', action: () => window.DCodeClean.open('PROJECTS', () => render(root)) },
-                '-',
-                { label: 'Refresh', action: () => render(root) },
-                { label: 'Use as active workspace', action: () => DCodeApp.openWorkspace(workspace) },
-                { label: 'Open workspace', action: () => DCodeApp.openWorkspace(workspace) },
-                '-',
-                { label: 'Expand', action: () => { expanded.add('ws:' + workspace.id); paint(); } },
-                { label: 'Collapse', action: () => { expanded.delete('ws:' + workspace.id); paint(); } }
-            ]);
+            const sel = getSelection();
+            const keys = sel ? sel.context(event, key) : [key];
+            showSelectionMenu(event, keys, key);
         };
         li.appendChild(item);
         if (open) {
@@ -274,18 +415,19 @@ window.DCodeExplorer = (function () {
         const open = expanded.has('repo:' + workspace.id + ':' + repository.id);
         item.innerHTML = '<span class="tree-icon dir">' + (open ? '▾' : '▸') + '</span>'
             + '<span class="mono nav-label">' + highlight(repository.name) + '</span>' + readonly;
-        item.onclick = () => toggle('repo:' + workspace.id + ':' + repository.id);
+        const key = nodeKey('repo', workspace.id, repository.id);
+        registerNode(key, { type: 'repository', workspace: workspace,
+            repository: repository }, item);
+        item.onclick = (event) => {
+            const sel = getSelection();
+            const result = sel ? sel.click(event, key) : { multi: false };
+            if (result.multi) { return; }
+            toggle(key);
+        };
         item.oncontextmenu = (event) => {
-            DCodeApp.showContextMenu(event, [
-                { label: 'Refresh', action: () => render(root) },
-                { label: 'CLEAN…', action: () => window.DCodeClean.open('REPOSITORIES', () => render(root)) },
-                {
-                    label: 'Open in editor tree', action: () => {
-                        DCodeApp.openTab('files:' + workspace.id, 'Files — ' + repository.name,
-                            () => DCodeExplorer.renderFileTree(workspace));
-                    }
-                }
-            ]);
+            const sel = getSelection();
+            const keys = sel ? sel.context(event, key) : [key];
+            showSelectionMenu(event, keys, key);
         };
         li.appendChild(item);
         if (open) {
@@ -305,7 +447,17 @@ window.DCodeExplorer = (function () {
         return li;
     }
 
-    async function renderTreeLevel(workspace, path, repositoryName) {
+    function copyPaths(paths) {
+        const text = paths.filter(Boolean).join('\n');
+        if (!text) { return; }
+        navigator.clipboard.writeText(text).then(() =>
+            DCodeApp.logConsole('info', paths.length === 1
+                ? 'Copied path: ' + text : 'Copied ' + paths.length + ' paths'))
+            .catch((e) => DCodeApp.logConsole('error', 'copy failed: ' + e.message));
+    }
+
+    async function renderTreeLevel(workspace, path, repositoryName,
+                                   selection, fileIndex) {
         const ul = document.createElement('ul');
         try {
             const q = '?depth=1' + (path ? '&path=' + encodeURIComponent(path) : '');
@@ -317,19 +469,80 @@ window.DCodeExplorer = (function () {
                 item.innerHTML = '<span class="tree-icon ' + (entry.type === 'dir' ? 'dir' : '') + '">'
                     + (entry.type === 'dir' ? '▸' : '·') + '</span>'
                     + '<span class="mono nav-label">' + escapeHtml(entry.name) + '</span>';
-                if (entry.type === 'dir') {
-                    item.onclick = () => toggleDir(li, workspace, entry.path, repositoryName);
-                } else {
-                    item.onclick = () => openFile(workspace, entry.path, repositoryName);
-                }
-                item.oncontextmenu = (event) => {
-                    DCodeApp.showContextMenu(event, [
-                        { label: 'View file', action: () => openFile(workspace, entry.path, repositoryName) },
-                        { label: 'AST summary', action: () => DCodeTooling.runJavaTool('java_ast_summary', { path: entry.path }) },
-                        { label: 'Analyze imports', action: () => DCodeTooling.runJavaTool('java_analyze_imports', { path: entry.path }) },
-                        { label: 'Find references (type)', action: () => DCodeTooling.runJavaTool('java_find_references', { repository: repositoryName, kind: 'type', name: entry.name.replace(/\.java$/, '') }) }
-                    ]);
+                const primary = () => {
+                    if (entry.type === 'dir') {
+                        toggleDir(li, workspace, entry.path, repositoryName,
+                            selection, fileIndex);
+                    } else {
+                        openFile(workspace, entry.path, repositoryName);
+                    }
                 };
+                if (selection && fileIndex) {
+                    const key = 'file:' + repositoryName + ':' + entry.path;
+                    item.classList.add('selectable');
+                    item.setAttribute('data-select-key', key);
+                    fileIndex.set(key, { workspace: workspace, path: entry.path,
+                        repositoryName: repositoryName, entry: entry });
+                    item.onclick = (event) => {
+                        const clicked = selection.click(event, key);
+                        if (clicked.multi) { return; }
+                        primary();
+                    };
+                    item.oncontextmenu = (event) => {
+                        const keys = selection.context(event, key);
+                        const selected = keys.map((k) => fileIndex.get(k))
+                            .filter(Boolean);
+                        const items = [];
+                        if (selected.length > 1) {
+                            items.push({
+                                label: 'Copy ' + selected.length + ' paths',
+                                action: () => copyPaths(selected.map((s) =>
+                                    s.workspace.rootPath + '/' + s.path))
+                            });
+                        } else {
+                            items.push({
+                                label: 'View file',
+                                action: () => openFile(workspace, entry.path,
+                                    repositoryName)
+                            });
+                            items.push({
+                                label: 'Copy path',
+                                action: () => copyPaths([workspace.rootPath + '/'
+                                    + entry.path])
+                            });
+                            items.push({
+                                label: 'AST summary',
+                                action: () => DCodeTooling.runJavaTool(
+                                    'java_ast_summary', { path: entry.path })
+                            });
+                            items.push({
+                                label: 'Analyze imports',
+                                action: () => DCodeTooling.runJavaTool(
+                                    'java_analyze_imports', { path: entry.path })
+                            });
+                            items.push({
+                                label: 'Find references (type)',
+                                action: () => DCodeTooling.runJavaTool(
+                                    'java_find_references', {
+                                        repository: repositoryName,
+                                        kind: 'type',
+                                        name: entry.name.replace(/\.java$/, '')
+                                    })
+                            });
+                        }
+                        DCodeApp.showContextMenu(event, items);
+                    };
+                } else {
+                    item.onclick = primary;
+                    item.oncontextmenu = (event) => {
+                        DCodeApp.showContextMenu(event, [
+                            { label: 'View file', action: () => openFile(workspace, entry.path, repositoryName) },
+                            { label: 'AST summary', action: () => DCodeTooling.runJavaTool('java_ast_summary', { path: entry.path }) },
+                            { label: 'Analyze imports', action: () => DCodeTooling.runJavaTool('java_analyze_imports', { path: entry.path }) },
+                            { label: 'Find references (type)', action: () => DCodeTooling.runJavaTool('java_find_references', { repository: repositoryName, kind: 'type', name: entry.name.replace(/\.java$/, '') }) }
+                        ]);
+                    };
+                }
                 li.appendChild(item);
                 ul.appendChild(li);
             }
@@ -344,7 +557,7 @@ window.DCodeExplorer = (function () {
         return ul;
     }
 
-    function toggleDir(li, workspace, path, repositoryName) {
+    function toggleDir(li, workspace, path, repositoryName, selection, fileIndex) {
         const existing = li.querySelector('ul');
         if (existing) {
             existing.remove();
@@ -353,9 +566,11 @@ window.DCodeExplorer = (function () {
         const child = document.createElement('ul');
         child.innerHTML = '<li><span class="muted">loading…</span></li>';
         li.appendChild(child);
-        renderTreeLevel(workspace, path, repositoryName).then((level) => {
-            child.replaceWith(level);
-        });
+        renderTreeLevel(workspace, path, repositoryName, selection, fileIndex)
+            .then((level) => {
+                child.replaceWith(level);
+                if (selection) { selection.refresh(); }
+            });
     }
 
     async function openFile(workspace, path, repositoryName) {
@@ -371,6 +586,10 @@ window.DCodeExplorer = (function () {
     async function renderFileTree(workspace) {
         const container = document.createElement('div');
         container.className = 'flow';
+        const selection = DCodeApp.createMultiSelection({
+            rowSelector: '.tree-item.selectable'
+        });
+        const fileIndex = new Map();
         const toolbarEl = document.createElement('div');
         toolbarEl.className = 'toolbar';
         const refresh = document.createElement('button');
@@ -393,6 +612,7 @@ window.DCodeExplorer = (function () {
         addRepo.onclick = () => DCodeApp.openAddRepositoryModal({ workspaceId: workspace.id });
         toolbarEl.appendChild(addRepo);
         container.appendChild(toolbarEl);
+        selection.setContainer(container);
         if (!workspace.repositories || !workspace.repositories.length) {
             // A workspace may be created from a folder without repository metadata;
             // the tree endpoint is workspace-rooted, so render the root directly.
@@ -413,7 +633,9 @@ window.DCodeExplorer = (function () {
             section.className = 'section-title';
             section.textContent = workspace.name + ' (workspace root)';
             container.appendChild(section);
-            container.appendChild(await renderTreeLevel(workspace, '', ''));
+            container.appendChild(await renderTreeLevel(workspace, '', '',
+                selection, fileIndex));
+            selection.setContainer(container);
             return container;
         }
         for (const repo of workspace.repositories) {
@@ -421,8 +643,10 @@ window.DCodeExplorer = (function () {
             section.className = 'section-title';
             section.textContent = repo.name;
             container.appendChild(section);
-            container.appendChild(await renderTreeLevel(workspace, '', repo.name));
+            container.appendChild(await renderTreeLevel(workspace, '', repo.name,
+                selection, fileIndex));
         }
+        selection.setContainer(container);
         return container;
     }
 

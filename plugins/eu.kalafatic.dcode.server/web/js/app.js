@@ -1578,6 +1578,127 @@ window.DCodeApp = (function () {
         }
     }
 
+    /**
+     * Shared multi-selection controller for tree/list rows. Rows opt in with
+     * data-select-key + class selectable. Ctrl/Cmd toggles, Shift selects a visible
+     * range, plain click selects one; context-menu on an already-selected row keeps
+     * the whole selection so bulk actions operate on every selected item.
+     */
+    function createMultiSelection(options) {
+        options = options || {};
+        const rowSelector = options.rowSelector || '.selectable';
+        const selected = new Set();
+        let anchorKey = null;
+        let container = null;
+
+        function rows() {
+            return container ? Array.from(container.querySelectorAll(rowSelector)) : [];
+        }
+
+        function keyOf(row) {
+            return row && row.getAttribute
+                ? String(row.getAttribute('data-select-key') || '') : '';
+        }
+
+        function keysInOrder() {
+            return rows().map(keyOf).filter(Boolean);
+        }
+
+        function refresh() {
+            rows().forEach((row) => {
+                const key = keyOf(row);
+                const active = selected.has(key);
+                row.classList.toggle('selected', active);
+                row.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+        }
+
+        function selectedKeys() {
+            const visible = keysInOrder().filter((key) => selected.has(key));
+            return visible.length ? visible : Array.from(selected);
+        }
+
+        function notify() {
+            if (typeof options.onChange === 'function') {
+                try { options.onChange(selectedKeys()); } catch (e) { /* isolated */ }
+            }
+        }
+
+        function setContainer(el) {
+            container = el || null;
+            refresh();
+        }
+
+        function selectOnly(key) {
+            selected.clear();
+            selected.add(String(key));
+            anchorKey = String(key);
+            refresh();
+            notify();
+        }
+
+        function clear() {
+            selected.clear();
+            anchorKey = null;
+            refresh();
+            notify();
+        }
+
+        function retain(keys) {
+            const allowed = new Set((keys || []).map((key) => String(key)));
+            Array.from(selected).forEach((key) => {
+                if (!allowed.has(key)) { selected.delete(key); }
+            });
+            if (anchorKey && !allowed.has(anchorKey)) { anchorKey = null; }
+            refresh();
+        }
+
+        function click(event, key) {
+            key = String(key);
+            const ordered = keysInOrder();
+            if (ordered.indexOf(key) < 0) { ordered.push(key); }
+            const modified = !!(event && (event.ctrlKey || event.metaKey || event.shiftKey));
+            if (event && event.shiftKey && anchorKey
+                    && ordered.indexOf(anchorKey) >= 0) {
+                const a = ordered.indexOf(anchorKey);
+                const b = ordered.indexOf(key);
+                const from = Math.min(a, b);
+                const to = Math.max(a, b);
+                if (!(event.ctrlKey || event.metaKey)) { selected.clear(); }
+                for (let i = from; i <= to; i++) { selected.add(ordered[i]); }
+            } else if (event && (event.ctrlKey || event.metaKey)) {
+                if (selected.has(key)) { selected.delete(key); } else { selected.add(key); }
+                anchorKey = key;
+            } else {
+                selected.clear();
+                selected.add(key);
+                anchorKey = key;
+            }
+            refresh();
+            notify();
+            return { multi: modified, keys: selectedKeys() };
+        }
+
+        function context(event, key) {
+            key = String(key);
+            if (!selected.has(key)) {
+                selectOnly(key);
+            }
+            return selectedKeys();
+        }
+
+        return {
+            setContainer: setContainer,
+            click: click,
+            context: context,
+            clear: clear,
+            retain: retain,
+            selectOnly: selectOnly,
+            selectedKeys: selectedKeys,
+            refresh: refresh
+        };
+    }
+
     function showContextMenu(event, items) {
         const menu = document.getElementById('context-menu');
         menu.innerHTML = '';
@@ -1752,6 +1873,10 @@ window.DCodeApp = (function () {
         }
         if (kind === 'remove-workspace') {
             buildRemoveWorkspace(modal, overlay, payload || {});
+            return;
+        }
+        if (kind === 'remove-repository') {
+            buildRemoveRepository(modal, overlay, payload || {});
             return;
         }
         if (kind === 'set-workspace-root') {
@@ -2719,17 +2844,25 @@ window.DCodeApp = (function () {
         }]);
     }
 
-    /** Removes a workspace registry entry and its session history (not disk files). */
+    /** Removes workspace registry entries and their session history (not disk files). */
     function buildRemoveWorkspace(modal, overlay, payload) {
-        const workspace = payload.workspace;
-        if (!workspace) { return; }
-        modalTitle(modal, 'Remove workspace', overlay);
+        const workspaces = Array.isArray(payload.workspaces) ? payload.workspaces
+            : (payload.workspace ? [payload.workspace] : []);
+        if (!workspaces.length) { return; }
+        const plural = workspaces.length > 1;
+        modalTitle(modal, plural ? 'Remove workspaces' : 'Remove workspace', overlay);
         const body = modalBody(modal);
 
         const warning = document.createElement('div');
         warning.className = 'warning-box';
-        warning.textContent = 'Remove workspace "' + (workspace.name || workspace.id)
-            + '"? Its repository registrations and session history will be deleted. '
+        const names = workspaces.map((w) => w.name || w.id);
+        const shown = names.length > 6
+            ? names.slice(0, 6).join(', ') + ' … (+' + (names.length - 6) + ' more)'
+            : names.join(', ');
+        warning.textContent = (plural
+            ? 'Remove ' + workspaces.length + ' workspaces?\n\n' + shown + '\n\n'
+            : 'Remove workspace "' + names[0] + '"?\n\n')
+            + 'Their repository registrations and session history will be deleted. '
             + 'Files on disk are NOT deleted.';
         body.appendChild(warning);
 
@@ -2742,25 +2875,135 @@ window.DCodeApp = (function () {
             label: 'Cancel',
             action: () => overlay.remove()
         }, {
-            label: 'Remove workspace', primary: true,
+            label: plural ? 'Remove ' + workspaces.length + ' workspaces'
+                : 'Remove workspace',
+            primary: true,
             action: async () => {
-                try {
-                    await DCodeApi.del('/api/v1/workspaces/' + workspace.id);
+                const removedIds = new Set();
+                const failures = [];
+                for (const workspace of workspaces) {
+                    try {
+                        await DCodeApi.del('/api/v1/workspaces/' + workspace.id);
+                        removedIds.add(workspace.id);
+                        logConsole('success', 'workspace removed: '
+                            + (workspace.name || workspace.id));
+                    } catch (e) {
+                        failures.push((workspace.name || workspace.id) + ': '
+                            + (e.message || e));
+                    }
+                }
+                if (removedIds.size) {
                     state.workspaces = (state.workspaces || []).filter(
-                        (candidate) => candidate.id !== workspace.id);
-                    if (state.workspace && state.workspace.id === workspace.id) {
+                        (candidate) => !removedIds.has(candidate.id));
+                    if (state.workspace && removedIds.has(state.workspace.id)) {
                         state.workspace = null;
                         saveWorkspaceId('');
                     }
-                    closeTab('workspace:' + workspace.id);
-                    overlay.remove();
-                    logConsole('success', 'workspace removed: ' + workspace.name);
+                    if (state.repository) {
+                        state.repository = null;
+                    }
+                    removedIds.forEach((id) => closeTab('workspace:' + id));
+                    try {
+                        await refreshWorkspaces();
+                    } catch (e) {
+                        reportError('refresh workspaces after remove', e);
+                    }
                     refreshTopbarControls();
-                    renderView('workspace');
-                } catch (e) {
-                    error.textContent = e.message || String(e);
-                    reportError('remove workspace', e);
+                    if (state.view === 'workspace') { renderView('workspace'); }
                 }
+                if (failures.length) {
+                    error.textContent = 'Failed to remove: ' + failures.join('; ');
+                    reportError('remove workspace', new Error(failures.join('; ')));
+                    return;
+                }
+                overlay.remove();
+            }
+        }]);
+    }
+
+    /** Removes repository registrations (files on disk are untouched). */
+    function buildRemoveRepository(modal, overlay, payload) {
+        const repositories = (payload.repositories || []).filter(
+            (r) => r && r.workspaceId && r.repositoryId);
+        if (!repositories.length) { return; }
+        const plural = repositories.length > 1;
+        modalTitle(modal, plural ? 'Remove repositories' : 'Remove repository', overlay);
+        const body = modalBody(modal);
+
+        const warning = document.createElement('div');
+        warning.className = 'warning-box';
+        const names = repositories.map((r) => (r.name || r.repositoryId)
+            + (r.workspaceName ? ' (' + r.workspaceName + ')' : ''));
+        const shown = names.length > 6
+            ? names.slice(0, 6).join(', ') + ' … (+' + (names.length - 6) + ' more)'
+            : names.join(', ');
+        warning.textContent = (plural
+            ? 'Remove ' + repositories.length + ' repository registrations?\n\n'
+                + shown + '\n\n'
+            : 'Remove repository "' + names[0] + '"?\n\n')
+            + 'Only repository registrations are removed. Files on disk are NOT deleted.';
+        body.appendChild(warning);
+
+        const error = document.createElement('div');
+        error.className = 'muted';
+        error.style.color = 'var(--err)';
+        body.appendChild(error);
+
+        modalActions(modal, [{
+            label: 'Cancel',
+            action: () => overlay.remove()
+        }, {
+            label: plural ? 'Remove ' + repositories.length + ' repositories'
+                : 'Remove repository',
+            primary: true,
+            action: async () => {
+                const failures = [];
+                let changed = false;
+                const affectedWorkspaces = new Set();
+                for (const repo of repositories) {
+                    try {
+                        const updated = await DCodeApi.del('/api/v1/workspaces/'
+                            + encodeURIComponent(repo.workspaceId) + '/repositories/'
+                            + encodeURIComponent(repo.repositoryId));
+                        if (updated && updated.id) {
+                            const index = (state.workspaces || []).findIndex(
+                                (candidate) => candidate.id === updated.id);
+                            if (index >= 0) { state.workspaces[index] = updated; }
+                            if (state.workspace && state.workspace.id === updated.id) {
+                                state.workspace = updated;
+                            }
+                            affectedWorkspaces.add(updated.id);
+                        }
+                        changed = true;
+                        logConsole('success', 'repository removed: '
+                            + (repo.name || repo.repositoryId));
+                    } catch (e) {
+                        failures.push((repo.name || repo.repositoryId) + ': '
+                            + (e.message || e));
+                    }
+                }
+                if (state.repository && repositories.some(
+                    (r) => r.repositoryId === state.repository.id)) {
+                    state.repository = null;
+                }
+                if (changed) {
+                    try {
+                        await refreshWorkspaces(state.workspace
+                            ? state.workspace.id : undefined);
+                    } catch (e) {
+                        reportError('refresh workspaces after repository remove', e);
+                    }
+                    if (state.view === 'workspace') { renderView('workspace'); }
+                    if (state.workspace && affectedWorkspaces.has(state.workspace.id)) {
+                        openWorkspace(state.workspace);
+                    }
+                }
+                if (failures.length) {
+                    error.textContent = 'Failed to remove: ' + failures.join('; ');
+                    reportError('remove repository', new Error(failures.join('; ')));
+                    return;
+                }
+                overlay.remove();
             }
         }]);
     }
@@ -2826,6 +3069,7 @@ window.DCodeApp = (function () {
         onWorkspaceContext,
         openSession,
         openModal,
+        createMultiSelection,
         showContextMenu,
         logConsole,
         reportError,

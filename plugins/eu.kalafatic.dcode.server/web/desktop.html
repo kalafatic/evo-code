@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EVO-Code — Desktop Automation</title>
+  <link rel="stylesheet" href="evo-ui/css/evo.css">
+  <link rel="stylesheet" href="shared/shell.css">
+  <link rel="stylesheet" href="css/app.css">
+  <style>
+    body { margin:0; font-family:"Inter","Segoe UI",system-ui,sans-serif; background:#f4f6f9; color:#1b2434; }
+    .da-page { max-width:1200px; margin:0 auto; padding:18px 20px 50px; }
+    .da-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+    .da-head h1 { font-size:20px; margin:0; }
+    .da-actions { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 14px; }
+    .da-card { background:#fff; border:1px solid #d8dee9; border-radius:10px; padding:12px 14px; margin:10px 0; }
+    .da-card h2 { font-size:14px; margin:0 0 8px; text-transform:uppercase; letter-spacing:.04em; color:#52607a; }
+    .da-kv { display:grid; grid-template-columns:170px 1fr; gap:4px 10px; font-size:13px; }
+    .da-kv dt { color:#5b6981; }
+    .da-kv dd { margin:0; word-break:break-word; }
+    table.da-windows { width:100%; border-collapse:collapse; font-size:12px; }
+    table.da-windows th { text-align:left; background:#eef2f8; padding:6px 8px; border-bottom:1px solid #d8dee9; }
+    table.da-windows td { padding:5px 8px; border-bottom:1px solid #edf1f6; }
+    table.da-windows tr:hover td { background:#f5f8fd; }
+    #da-shot { max-width:100%; max-height:520px; border:1px solid #d8dee9; border-radius:6px; background:#111; display:block; }
+    #da-tree { white-space:pre-wrap; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; max-height:340px; overflow:auto; background:#0f172a; color:#dbeafe; padding:10px; border-radius:8px; }
+    .da-pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; background:#e8f2ff; color:#1d4ed8; }
+    .da-err { color:#b91c1c; }
+    .da-ok { color:#15803d; }
+    a { color:#1d4ed8; }
+  </style>
+</head>
+<body>
+<div class="da-page">
+  <div class="da-head">
+    <h1>EVO-Code Desktop Automation</h1>
+    <span class="da-pill">Read-only view · same shared DesktopAutomationService</span>
+    <a href="index.html">← Inference</a>
+    <a href="settings.html">Settings</a>
+    <a href="controlroom.html">Control Room</a>
+  </div>
+  <div class="da-actions">
+    <button id="da-refresh" class="btn">Refresh status &amp; windows</button>
+    <button id="da-capture" class="btn btn-primary">Capture screenshot</button>
+    <button id="da-tree-btn" class="btn">Load accessibility tree</button>
+    <span id="da-conn" class="da-pill">checking…</span>
+  </div>
+  <div class="da-card">
+    <h2>Desktop / active application</h2>
+    <dl class="da-kv" id="da-status"></dl>
+  </div>
+  <div class="da-card">
+    <h2>Visible / managed windows</h2>
+    <table class="da-windows">
+      <thead><tr><th>Window id</th><th>Application</th><th>Title</th><th>PID</th><th>Bounds</th><th>State</th></tr></thead>
+      <tbody id="da-windows"></tbody>
+    </table>
+  </div>
+  <div class="da-card">
+    <h2>Screenshot preview (visual capture)</h2>
+    <div id="da-shot-info" class="muted">No screenshot captured yet.</div>
+    <img id="da-shot" alt="Desktop screenshot preview" hidden />
+  </div>
+  <div class="da-card">
+    <h2>Accessibility tree (semantic, bounded)</h2>
+    <div id="da-tree">Load the accessibility tree for the active window.</div>
+  </div>
+  <div class="da-card">
+    <h2>Automation status (last operation)</h2>
+    <dl class="da-kv" id="da-session"></dl>
+  </div>
+</div>
+<script src="js/api.js"></script>
+<script src="js/desktop.js"></script>
+</body>
+</html>

@@ -153,6 +153,19 @@ public final class ProcessSandbox {
     public static Plan prepare(List<String> originalCommand, Path cwd, Path workspaceRoot,
                                Map<String, String> environment, boolean readOnlyWorkspace)
             throws IOException {
+        return prepare(originalCommand, cwd, workspaceRoot, environment, readOnlyWorkspace,
+                List.of());
+    }
+
+    /**
+     * Prepares an execution inside a read-only workspace while allowing writes strictly to
+     * explicit build output directories (for example Maven {@code target}). Used by
+     * read-only verification roles that must run builds/tests without being able to modify
+     * source files. Paths outside the workspace are ignored.
+     */
+    public static Plan prepare(List<String> originalCommand, Path cwd, Path workspaceRoot,
+                               Map<String, String> environment, boolean readOnlyWorkspace,
+                               List<Path> additionalWritablePaths) throws IOException {
         Mode mode = configuredMode();
         if (mode == Mode.DISABLED) {
             return new Plan(originalCommand, null, false, "disabled");
@@ -234,6 +247,28 @@ public final class ProcessSandbox {
             if (readOnlyWorkspace) {
                 command.add("--ro");
                 command.add(realWorkspace.toString());
+                if (additionalWritablePaths != null) {
+                    for (Path candidate : additionalWritablePaths) {
+                        if (candidate == null) {
+                            continue;
+                        }
+                        Path normalized;
+                        try {
+                            normalized = candidate.toRealPath();
+                        } catch (IOException e) {
+                            normalized = candidate.toAbsolutePath().normalize();
+                        }
+                        // Only allow build output directories strictly contained in the
+                        // workspace; never widen access to arbitrary paths.
+                        if (!normalized.startsWith(realWorkspace)
+                                || normalized.equals(realWorkspace)
+                                || !Files.isDirectory(normalized)) {
+                            continue;
+                        }
+                        command.add("--rw");
+                        command.add(normalized.toString());
+                    }
+                }
             } else {
                 command.add("--rw");
                 command.add(realWorkspace.toString());

@@ -56,3 +56,51 @@ tool/sandbox checks, hidden acceptance results, mutations, source-inspection met
 configuration experiments and isolated before/after optimization measurements. Unavailable
 systems/capabilities and unexecuted checks are reported explicitly as `UNAVAILABLE` or
 `NOT_TESTED`; they are never converted to PASS or omitted.
+
+## Qwen3.8 27B Dense primary profile (2026-12-27)
+
+The Qwen3.8 profile is isolated from the legacy MIMO artifacts:
+
+- Config: `benchmark/core/qwen38_config.py`
+- Scenarios: `benchmark/scenarios/qwen38-scenarios.json`
+- Evidence: `benchmark/evidence/qwen38/` (backends, domains, runs, config, optimization)
+- Raw results: `benchmark/results/qwen38-results.json` (partial file during runs)
+- Reports/dashboard: `reports/` (legacy MIMO reports archived in `reports/archive/mimo-benchmark-20261221/`)
+
+Model: exact GGUF blob
+`/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d`
+(`Qwen3.8 27B 0814`, architecture `qwen35`, 27,320,697,856 params, Q4_K_M).
+Benchmark Ollama alias: `qwen3.8-bench-32k:latest` (same blob; `num_ctx 32768`,
+`temperature 0.2`). OpenCode uses a clean stock config in an isolated HOME/home config
+without the user's custom agents.
+
+Run order (production `/home/petr/git/evo-code-221126` source is never modified):
+
+```sh
+# 1. Build isolated baseline product (copy of repo under /tmp/opencode/qwen38-bench)
+cd /tmp/opencode/qwen38-bench/workspace-base
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ~/.m2/wrapper/dists/apache-maven-3.9.12/6068d197/bin/mvn \
+  -B -DskipTests package
+
+# 2. Direct backend comparison (Ollama / ENR native / llama.cpp on exact same blob)
+PYTHONPATH=. python3 -m benchmark.adapters.qwen38_backends --only sha,ollama,llamacpp
+PYTHONPATH=. python3 -m benchmark.adapters.qwen38_backends --only enr
+
+# 3. Isolated EVO-Code harness/task benchmark (resume supported)
+PYTHONPATH=. python3 -m benchmark.run_qwen38_benchmark \
+  --only setup,tools,sandbox,architecture,tasks,summary
+
+# 4. Controlled configuration experiments
+PYTHONPATH=. python3 -m benchmark.run_qwen38_experiments --only context,reasoning
+
+# 5. Isolated source optimization + before/after measurement
+PYTHONPATH=. python3 -m benchmark.optimization.qwen38_isolated \
+  --only prepare,patch,build,tests,measure
+
+# 6. Regenerate reports/dashboard from persisted raw results
+PYTHONPATH=. python3 -m benchmark.reports.qwen38_generator
+```
+
+All probes record raw API responses, timings, token counts, memory observations and
+explicit `NOT_TESTED`/`N/A` for unavailable capabilities. The benchmark never substitutes
+a different model or silently changes the production runtime configuration.

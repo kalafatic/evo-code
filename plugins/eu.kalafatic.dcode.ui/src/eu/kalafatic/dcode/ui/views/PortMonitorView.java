@@ -2,6 +2,7 @@ package eu.kalafatic.dcode.ui.views;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.action.Action;
 import org.eclipse.swt.SWT;
@@ -35,7 +36,7 @@ public final class PortMonitorView extends ViewPart implements Ui.Refreshable {
         Composite root = new Composite(parent, SWT.NONE);
         root.setLayout(new GridLayout(1, false));
 
-        table = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.SINGLE
+        table = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI
                 | SWT.V_SCROLL);
         table.setHeaderVisible(true);
         addColumn("Service", 130);
@@ -46,6 +47,8 @@ public final class PortMonitorView extends ViewPart implements Ui.Refreshable {
         addColumn("State", 90);
         addColumn("Conflict", 150);
         table.setLayoutData(new GridData(GridData.FILL_BOTH));
+        SelectionSupport.installRightClickSelection(table);
+        hookContextMenu();
 
         getViewSite().getActionBars().getToolBarManager().add(new Action("Refresh") {
             @Override
@@ -56,21 +59,59 @@ public final class PortMonitorView extends ViewPart implements Ui.Refreshable {
         getViewSite().getActionBars().getToolBarManager().add(new Action("Copy endpoint") {
             @Override
             public void run() {
-                JsonNode port = selected();
-                if (port == null || !port.path("listening").asBoolean()) {
-                    Ui.log("warning", "Select a LISTENING service");
-                    return;
-                }
-                String endpoint = "http://" + port.path("bindAddress").asText()
-                        + ":" + port.path("actualPort").asInt();
-                Clipboard clipboard = new Clipboard(table.getDisplay());
-                clipboard.setContents(new Object[]{endpoint},
-                        new Transfer[]{TextTransfer.getInstance()});
-                clipboard.dispose();
-                Ui.log("info", "Copied " + endpoint);
+                copySelectedEndpoints();
             }
         });
         refreshContent();
+    }
+
+    private void hookContextMenu() {
+        org.eclipse.jface.action.MenuManager manager =
+                new org.eclipse.jface.action.MenuManager();
+        manager.setRemoveAllWhenShown(true);
+        manager.addMenuListener(menu -> {
+            List<JsonNode> selected = SelectionSupport.selectedTableData(table, JsonNode.class);
+            if (!selected.isEmpty()) {
+                menu.add(new Action(selected.size() == 1 ? "Copy endpoint"
+                        : "Copy " + selected.size() + " endpoints") {
+                    @Override
+                    public void run() {
+                        copySelectedEndpoints();
+                    }
+                });
+                menu.add(new org.eclipse.jface.action.Separator());
+            }
+            menu.add(new Action("Refresh") {
+                @Override
+                public void run() {
+                    refreshContent();
+                }
+            });
+        });
+        table.setMenu(manager.createContextMenu(table));
+    }
+
+    private void copySelectedEndpoints() {
+        List<JsonNode> selected = SelectionSupport.selectedTableData(table, JsonNode.class);
+        List<String> endpoints = new ArrayList<>();
+        for (JsonNode port : selected) {
+            if (!port.path("listening").asBoolean()) {
+                continue;
+            }
+            endpoints.add("http://" + port.path("bindAddress").asText()
+                    + ":" + port.path("actualPort").asInt());
+        }
+        if (endpoints.isEmpty()) {
+            Ui.log("warning", "Select one or more LISTENING services");
+            return;
+        }
+        Clipboard clipboard = new Clipboard(table.getDisplay());
+        clipboard.setContents(new Object[]{String.join("\n", endpoints)},
+                new Transfer[]{TextTransfer.getInstance()});
+        clipboard.dispose();
+        Ui.log("info", endpoints.size() == 1
+                ? "Copied " + endpoints.get(0)
+                : "Copied " + endpoints.size() + " endpoints");
     }
 
     private void addColumn(String title, int width) {

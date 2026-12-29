@@ -1,12 +1,39 @@
-# Testing Capability Results
+# Testing Results — EVO-Code vs OpenCode with Qwen3.8
 
-| System | Testgen tests added | Maven pass | Maven tests run | Production unchanged | Mutants detected | Mutation detection rate | Quality score | Tests added across tasks | Testing score |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| evo-code | 0 | True | None | True | 0 | 0 | 0.6 | 0 | 0 |
-| opencode | 9 | True | 9 | True | 3 | 1 | 1 | 23 | 1 |
+Generated: 2026-12-27T20:46:43.294102+00:00
 
-Mutation mutants tested: rejects 100% discount boundary, wrong rounding, accepts negative price. Detection requires the agent-added tests to fail against the mutated implementation.
+## Evaluation design
 
-Testing score = 0.4 × (Maven pass on unchanged implementation AND production unchanged AND tests-added>0) + 0.4 × mutation detection rate + 0.2 × min(1, tests-added/6). EVO-Code testgen Maven passed vacuously with 0 tests run and added 0 tests; its quality score 0.6 from the low-level raw formula only reflects that vacuous Maven success and unchanged production, not test coverage.
+Testing is evaluated independently through: (1) test generation on an unchanged production class; (2) mutation detection using three injected production mutants; (3) existing-test preservation in bugfix; (4) multi-module test verification in the multi-module task. Code coverage is NOT used as a substitute for test quality.
 
-Hidden acceptance tests for bugfix/feature/multi-module and Maven test results are in `PROGRAMMING_RESULTS.md` and `raw-results.json`. `java-testgen` Maven results were re-verified on the preserved workspace after the run because the evaluator's `maven_tests_on_correct_impl` key was not mapped initially; see `benchmark/evidence/domains/testgen-maven-reevaluation.json`.
+## Results
+
+| Metric | EVO-Code | OpenCode |
+|---|---|---|
+| Testgen runs | 1 | 1 |
+| Testgen Maven passed | PASS | PASS |
+| Tests added (testgen) | 24 | 7 |
+| Production source unchanged | PASS | PASS |
+| Mutants detected / total | 3/3 | 3/3 |
+| Mutation detection rate | 1 | 1 |
+| Testgen quality score | 1 | 1 |
+| Tests added across tasks | 44 | 26 |
+| Feature/multimodule success | 2/2 | 2/2 |
+| Testing domain score | 1 | 1 |
+
+## Test scenario coverage
+
+| Scenario | Status | Evidence |
+|---|---|---|
+| Failing test → identify root cause | EXECUTED | java-bugfix runs |
+| Code without tests → create meaningful coverage | EXECUTED | java-testgen runs + mutation detection |
+| Fix implementation without weakening assertions | EXECUTED | visible_tests_unchanged in bugfix acceptance |
+| Detect regression introduced by a change | PARTIAL | mutation injection detects assert strength |
+| Distinguish environmental failure from implementation defect | NOT_TESTED | no dedicated environmental-failure fixture executed |
+| Verify a multi-module change | EXECUTED | java-multimodule task |
+
+## Interpretation
+
+- Mutation detection measures whether generated tests reject plausible production bugs; zero tests added cannot earn coverage credit.
+- Failed or timed-out runs are preserved; unexecuted scenarios are explicitly marked NOT_TESTED.
+- Harness timeout with independently accepted workspace: qwen38-opencode-java-testgen-r1 (rc=124) — preserved as a timeout in diagnostics; acceptance/mutation evidence is independently recorded.

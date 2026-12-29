@@ -104,10 +104,13 @@ class OllamaProviderTest {
                         + "\"done\":true,\"done_reason\":\"stop\","
                         + "\"prompt_eval_count\":1,\"eval_count\":1}"));
         provider.complete(new ChatRequest("llava", List.of(
-                ChatMessage.user("describe", List.of("data:image/png;base64,AAE="))), 0, 0));
+                ChatMessage.user("describe", List.of("data:image/png;base64,AAE=",
+                        "QUJD"))), 0, 0));
         MockHttpServer.Request request = mock.requests().get(0);
-        assertTrue(request.body().contains("\"images\":[\"data:image/png;base64,AAE=\"]"),
-                request.body());
+        assertTrue(request.body().contains("\"images\":[\"AAE=\",\"QUJD\"]"),
+                "Ollama /api/chat expects raw base64 in images (data URLs are rejected): "
+                        + request.body());
+        assertFalse(request.body().contains("data:image/"), request.body());
     }
 
     @Test

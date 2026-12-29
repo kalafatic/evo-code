@@ -123,6 +123,9 @@ public final class DCodeApi {
     private java.util.function.Supplier<eu.kalafatic.dcode.core.service.CandidateService> candidateSupplier =
             () -> null;
     private java.util.function.Supplier<AttachmentService> attachmentSupplier = () -> null;
+    private java.util.function.Supplier<
+            eu.kalafatic.dcode.harness.desktop.DesktopAutomationService> desktopSupplier =
+            () -> null;
     private java.util.function.Supplier<CleanupService> cleanupSupplier = () -> null;
     private ControlRoomService controlRoom;
     private java.util.function.Supplier<EtoOrchestrator> etoSupplier = () -> null;
@@ -378,6 +381,12 @@ public final class DCodeApi {
         this.attachmentSupplier = supplier == null ? () -> null : supplier;
     }
 
+    /** Injects the shared desktop automation service for read-only WYSIWYG views. */
+    public void setDesktopSupplier(java.util.function.Supplier<
+            eu.kalafatic.dcode.harness.desktop.DesktopAutomationService> supplier) {
+        this.desktopSupplier = supplier == null ? () -> null : supplier;
+    }
+
     /** Injects the read-only Control Room observability service. */
     public void setControlRoom(ControlRoomService controlRoom) {
         this.controlRoom = controlRoom;
@@ -469,6 +478,9 @@ public final class DCodeApi {
             if (parts.length >= 2 && parts[1].equals("models")) {
                 return payload(handleModels(method, parts, session));
             }
+            if (parts.length >= 2 && parts[1].equals("desktop")) {
+                return payload(requireGet(method, desktop(parts, session)));
+            }
             if (parts.length >= 2 && parts[1].equals("tools")) {
                 if (parts.length == 4 && parts[3].equals("execute") && method.equals("POST")) {
                     return payload(executeTool(parts[2], session));
@@ -484,6 +496,19 @@ public final class DCodeApi {
             throw new NotFoundException("Unknown route: " + path);
         } catch (NotFoundException e) {
             return errorPayload(404, "NOT_FOUND", e.getMessage(), false);
+        } catch (eu.kalafatic.dcode.harness.desktop.DesktopModels.DesktopException e) {
+            int status = switch (e.code()) {
+                case "PERMISSION_DENIED", "APPROVAL_REQUIRED", "CONFIRMATION_REQUIRED",
+                        "SEMANTIC_CONFIRMATION_REQUIRED" -> 403;
+                case "WINDOW_NOT_FOUND", "ELEMENT_NOT_FOUND", "STALE_ELEMENT_REFERENCE",
+                        "APPLICATION_NOT_FOUND" -> 404;
+                case "DESKTOP_UNAVAILABLE", "ACCESSIBILITY_UNAVAILABLE",
+                        "SCREENSHOT_FAILED", "INPUT_UNAVAILABLE",
+                        "WINDOW_MANAGEMENT_UNAVAILABLE", "CLIPBOARD_UNAVAILABLE" -> 503;
+                case "OPERATION_TIMEOUT" -> 504;
+                default -> 400;
+            };
+            return errorPayload(status, e.code(), e.getMessage(), false);
         } catch (ProviderException e) {
             return errorPayload(503, "UPSTREAM_UNAVAILABLE", e.getMessage(), true);
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -3445,6 +3470,73 @@ public final class DCodeApi {
         return ok(modelArray(models));
     }
 
+    /** Read-only desktop capability/status/screenshot/tree endpoints for WYSIWYG views. */
+    private String desktop(String[] parts, NanoHTTPD.IHTTPSession session) {
+        var service = desktopSupplier.get();
+        if (service == null) {
+            throw new IllegalStateException("Desktop automation service is not available");
+        }
+        String sub = parts.length > 2 ? parts[2] : "";
+        Map<String, String> params = session.getParms();
+        String sessionId = params.get("sessionId");
+        if (sessionId != null && sessionId.isBlank()) {
+            sessionId = null;
+        }
+        return switch (sub) {
+            case "status" -> ok(mapper.valueToTree(service.statusSnapshot(sessionId)));
+            case "capabilities" -> ok(mapper.valueToTree(service.capabilities()));
+            case "screenshot" -> {
+                Integer maxWidth = parseIntParam(params.get("maxWidth"), 1200);
+                Integer maxHeight = parseIntParam(params.get("maxHeight"), 800);
+                var result = service.screenshot(sessionId,
+                        new eu.kalafatic.dcode.harness.desktop.DesktopAutomationService
+                                .ScreenshotRequest(null, null, maxWidth, maxHeight, true),
+                        () -> false);
+                if (!result.success()) {
+                    throw new IllegalStateException(result.error() == null
+                            ? "Screenshot failed" : result.error());
+                }
+                yield ok(mapper.valueToTree(result.data()));
+            }
+            case "tree" -> {
+                var selector = new eu.kalafatic.dcode.harness.desktop
+                        .AtspiAccessibilityProvider.ScopeSelector(
+                        blankToNull(params.get("windowId")),
+                        blankToNull(params.get("application")),
+                        parseIntParamNullable(params.get("pid")),
+                        blankToNull(params.get("title")));
+                var request = new eu.kalafatic.dcode.harness.desktop
+                        .DesktopAutomationService.TreeRequest(selector,
+                        parseIntParam(params.get("maxDepth"), 20),
+                        parseIntParam(params.get("maxNodes"), 600),
+                        parseIntParam(params.get("maxValueChars"), 200));
+                yield ok(mapper.valueToTree(service.accessibilityTree(sessionId, request,
+                        () -> false)));
+            }
+            default -> throw new NotFoundException("Unknown desktop route: " + sub);
+        };
+    }
+
+    private static Integer parseIntParam(String value, int fallback) {
+        try {
+            return value == null || value.isBlank() ? fallback : Integer.parseInt(value.strip());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private static Integer parseIntParamNullable(String value) {
+        try {
+            return value == null || value.isBlank() ? null : Integer.parseInt(value.strip());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
     private String tools() {
         ArrayNode array = mapper.createArrayNode();
         for (var definition : toolRegistry.definitions()) {
@@ -3907,6 +3999,8 @@ public final class DCodeApi {
         node.put("providerId", s.getProviderId() != null ? s.getProviderId() : "");
         node.put("modelId", s.getModelId() != null ? s.getModelId() : "");
         node.put("agentRole", s.getAgentRole().name());
+        node.put("engineeringOutcome", s.getEngineeringOutcome().name());
+        node.put("orchestrationOutcome", s.getOrchestrationOutcome().name());
         if (!s.getMetadata().isEmpty()) {
             ObjectNode meta = node.putObject("metadata");
             s.getMetadata().forEach(meta::put);

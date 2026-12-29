@@ -3,6 +3,7 @@ package eu.kalafatic.dcode.ui.views;
 import eu.kalafatic.dcode.core.model.Session;
 import eu.kalafatic.dcode.core.model.SessionState;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.action.Action;
 import org.eclipse.swt.SWT;
@@ -43,7 +44,7 @@ public final class SessionNavigatorView extends ViewPart implements Ui.Refreshab
         search.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
         search.addModifyListener(event -> renderSessions());
 
-        table = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.SINGLE
+        table = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI
                 | SWT.V_SCROLL);
         table.setHeaderVisible(true);
         TableColumn titleColumn = new TableColumn(table, SWT.LEFT);
@@ -61,6 +62,7 @@ public final class SessionNavigatorView extends ViewPart implements Ui.Refreshab
         table.addListener(SWT.Selection, event -> showSummary());
 
         hookContextMenu();
+        SelectionSupport.installRightClickSelection(table);
 
         getViewSite().getActionBars().getToolBarManager().add(new Action("New session…") {
             @Override
@@ -101,46 +103,65 @@ public final class SessionNavigatorView extends ViewPart implements Ui.Refreshab
     }
 
     private void openSelected() {
-        int index = table.getSelectionIndex();
-        if (index < 0 || index >= sessions.size()) {
-            return;
+        List<Session> selected = SelectionSupport.selectedTableData(table, Session.class);
+        if (selected.size() == 1) {
+            SessionActions.open(selected.get(0));
         }
-        SessionActions.open(sessions.get(index));
     }
 
-    /** Context menu: the same open/rename/delete operations as the Sessions view. */
+    /** Context menu: open/rename single; delete/cancel all selected sessions. */
     private void hookContextMenu() {
         org.eclipse.jface.action.MenuManager manager =
                 new org.eclipse.jface.action.MenuManager();
         manager.setRemoveAllWhenShown(true);
         manager.addMenuListener(menu -> {
-            int index = table.getSelectionIndex();
-            if (index < 0 || index >= sessions.size()) {
+            List<Session> selected = SelectionSupport.selectedTableData(table, Session.class);
+            if (selected.isEmpty()) {
+                menu.add(new Action("Refresh") {
+                    @Override
+                    public void run() {
+                        refreshContent();
+                    }
+                });
                 return;
             }
-            Session session = sessions.get(index);
-            menu.add(new Action("Open") {
+            Session session = selected.size() == 1 ? selected.get(0) : null;
+            if (session != null) {
+                menu.add(new Action("Open") {
+                    @Override
+                    public void run() {
+                        openSelected();
+                    }
+                });
+                menu.add(new Action("Rename\u2026") {
+                    @Override
+                    public void run() {
+                        SessionActions.rename(table.getShell(), session,
+                                SessionNavigatorView.this::refreshContent);
+                    }
+                });
+            }
+            menu.add(new Action(selected.size() == 1 ? "Delete"
+                    : "Delete " + selected.size() + " Sessions\u2026") {
                 @Override
                 public void run() {
-                    openSelected();
-                }
-            });
-            menu.add(new Action("Rename\u2026") {
-                @Override
-                public void run() {
-                    SessionActions.rename(table.getShell(), session,
+                    SessionActions.deleteMany(table.getShell(), selected,
                             SessionNavigatorView.this::refreshContent);
                 }
             });
-            menu.add(new Action("Delete") {
-                @Override
-                public void run() {
-                    SessionActions.delete(table.getShell(), session,
-                            SessionNavigatorView.this::refreshContent);
-                }
-            });
+            boolean running = selected.stream().anyMatch(s -> s.getState()
+                    == eu.kalafatic.dcode.core.model.SessionState.RUNNING);
+            if (running) {
+                menu.add(new Action("Cancel execution") {
+                    @Override
+                    public void run() {
+                        SessionActions.cancelMany(selected,
+                                SessionNavigatorView.this::refreshContent);
+                    }
+                });
+            }
             menu.add(new org.eclipse.jface.action.Separator());
-            menu.add(new Action("CLEAN…") {
+            menu.add(new Action("CLEAN\u2026") {
                 @Override
                 public void run() {
                     eu.kalafatic.dcode.ui.clean.CleanSupport.run(table.getShell(),
@@ -152,18 +173,22 @@ public final class SessionNavigatorView extends ViewPart implements Ui.Refreshab
     }
 
     private void showSummary() {
-        int index = table.getSelectionIndex();
-        if (index < 0 || index >= sessions.size()) {
+        List<Session> selected = SelectionSupport.selectedTableData(table, Session.class);
+        if (selected.isEmpty()) {
             status.setText("");
             return;
         }
-        Session session = sessions.get(index);
+        if (selected.size() > 1) {
+            status.setText(selected.size() + " sessions selected — right-click for "
+                    + "bulk delete/cancel");
+            return;
+        }
+        Session session = selected.get(0);
         status.setText(session.getTitle() + " · " + session.getState()
                 + (session.getProviderId() != null
                 ? " · runtime " + session.getProviderId() : "")
                 + (session.getModelId() != null ? " · " + session.getModelId() : ""));
     }
-
     @Override
     public void refreshContent() {
         Ui.async(() -> {

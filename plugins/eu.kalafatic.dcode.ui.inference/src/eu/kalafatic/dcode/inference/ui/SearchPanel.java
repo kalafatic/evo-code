@@ -1,7 +1,12 @@
 package eu.kalafatic.dcode.inference.ui;
 
 import eu.kalafatic.dcode.inference.ui.model.SearchResult;
+import org.eclipse.jface.action.Action;
+import org.eclipse.jface.action.MenuManager;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.dnd.Clipboard;
+import org.eclipse.swt.dnd.TextTransfer;
+import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
@@ -56,7 +61,7 @@ public final class SearchPanel {
         run.setText("Run");
         run.addListener(SWT.Selection, event -> runSearch());
 
-        results = new Table(parent, SWT.SINGLE | SWT.FULL_SELECTION | SWT.BORDER
+        results = new Table(parent, SWT.MULTI | SWT.FULL_SELECTION | SWT.BORDER
                 | SWT.V_SCROLL);
         GridData resultsData = new GridData(SWT.FILL, SWT.FILL, true, false);
         resultsData.horizontalSpan = 3;
@@ -78,6 +83,29 @@ public final class SearchPanel {
         statusData.horizontalSpan = 3;
         status.setLayoutData(statusData);
         status.setForeground(parent.getDisplay().getSystemColor(SWT.COLOR_DARK_GRAY));
+
+        SwtSelectionSupport.installRightClickSelection(results);
+        MenuManager menuManager = new MenuManager();
+        menuManager.setRemoveAllWhenShown(true);
+        menuManager.addMenuListener(menu -> {
+            if (results.getSelectionCount() == 0) {
+                return;
+            }
+            menu.add(new Action(results.getSelectionCount() == 1
+                    ? "Copy match" : "Copy " + results.getSelectionCount() + " matches") {
+                @Override
+                public void run() {
+                    copySelectedRows();
+                }
+            });
+            menu.add(new Action("Copy location(s)") {
+                @Override
+                public void run() {
+                    copySelectedLocations();
+                }
+            });
+        });
+        results.setMenu(menuManager.createContextMenu(results));
 
         parent.setVisible(false);
         GridData parentData = parent.getLayoutData() instanceof GridData existing
@@ -112,6 +140,32 @@ public final class SearchPanel {
             item.setText(2, result.text() == null ? "" : result.text());
         }
         status.setText(results.size() + " match(es) for '" + query + "'");
+    }
+
+    private void copySelectedRows() {
+        List<String> rows = new java.util.ArrayList<>();
+        for (TableItem item : results.getSelection()) {
+            rows.add(item.getText(0) + ":" + item.getText(1) + "  " + item.getText(2));
+        }
+        copyText(String.join("\n", rows));
+    }
+
+    private void copySelectedLocations() {
+        List<String> locations = new java.util.ArrayList<>();
+        for (TableItem item : results.getSelection()) {
+            locations.add(item.getText(0));
+        }
+        copyText(String.join("\n", locations));
+    }
+
+    private void copyText(String text) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        Clipboard clipboard = new Clipboard(results.getDisplay());
+        clipboard.setContents(new Object[]{text},
+                new Transfer[]{TextTransfer.getInstance()});
+        clipboard.dispose();
     }
 
     public void setVisiblePanel(boolean visible) {

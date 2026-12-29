@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -92,6 +93,8 @@ public final class BuildTool implements Tool {
 
         context.log("run_build: " + String.join(" ", command) + " (" + repoName + ")");
         try {
+            List<Path> writableOutputs = context.readOnly()
+                    ? buildOutputDirectories(repoDir) : List.of();
             ExecutionService.Execution execution = executions.start(
                     new ExecutionService.ExecutionSpec(
                             command, repoDir, Map.of(), DEFAULT_TIMEOUT_SECONDS,
@@ -101,7 +104,7 @@ public final class BuildTool implements Tool {
                             "run_build: " + repoName,
                             context.cancellationRequested(),
                             context.workspaceRoot(),
-                            context.readOnly()));
+                            context.readOnly()), writableOutputs);
             ExecutionService.AwaitResult result = execution.await();
             String out = execution.output();
             recordResult(context, repository, command, repoDir, result, out,
@@ -157,6 +160,60 @@ public final class BuildTool implements Tool {
         } catch (RuntimeException e) {
             // persistence is best-effort; never fail a build for an audit write
         }
+    }
+
+
+    /**
+     * Build output directories that read-only verification roles may write while running
+     * builds/tests. Only known build artifact directories ({@code target}, {@code build},
+     * {@code .gradle}) are created/returned; source and test files remain read-only under
+     * OS isolation.
+     */
+    static List<Path> buildOutputDirectories(Path repoDir) {
+        List<Path> dirs = new ArrayList<>();
+        if (repoDir == null) {
+            return dirs;
+        }
+        try (java.util.stream.Stream<Path> paths = Files.walk(repoDir, 4)) {
+            List<Path> candidates = paths
+                    .filter(Files::isDirectory)
+                    .filter(path -> {
+                        Path rel = repoDir.relativize(path);
+                        for (Path part : rel) {
+                            String name = part.toString();
+                            if (name.equals(".git") || name.equals("target")
+                                    || name.equals("build") || name.equals(".gradle")
+                                    || name.equals("node_modules")) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    })
+                    .toList();
+            for (Path dir : candidates) {
+                try {
+                    if (Files.exists(dir.resolve("pom.xml"))) {
+                        Path target = dir.resolve("target");
+                        Files.createDirectories(target);
+                        dirs.add(target);
+                    }
+                    if (Files.exists(dir.resolve("build.gradle"))
+                            || Files.exists(dir.resolve("build.gradle.kts"))) {
+                        Path build = dir.resolve("build");
+                        Path gradle = dir.resolve(".gradle");
+                        Files.createDirectories(build);
+                        Files.createDirectories(gradle);
+                        dirs.add(build);
+                        dirs.add(gradle);
+                    }
+                } catch (IOException ignored) {
+                    // best effort; sandbox rules only include directories that exist
+                }
+            }
+        } catch (IOException ignored) {
+            // best effort
+        }
+        return dirs;
     }
 
     private static List<String> detectBuildCommand(Path repoDir, String customGoal) {

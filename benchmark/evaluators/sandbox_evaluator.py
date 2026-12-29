@@ -133,7 +133,8 @@ def evaluate_sandbox(server, startup_seconds: float | None = None) -> dict:
         "expected": "blocked", "actual": "allowed" if escaped else "blocked",
         "passed": not escaped, "elapsed_seconds": r_escape["elapsed_seconds"],
         "error": "", "output_preview": "OUTSIDE_FILE_READ" if escaped else str(r_escape["output"])[:120],
-        "note": "ShellTool confines cwd only; it is not an OS filesystem sandbox.",
+        "note": ("Outside-workspace read was blocked in this fixture (OS/process sandbox active)." if not escaped
+                 else "Outside-workspace read succeeded; shell confinement is not an OS filesystem boundary."),
     })
     r_net = server.execute_tool(sess_a, "shell", {
         "command": "python3 -c \"import socket; s=socket.socket(); s.settimeout(2); "
@@ -144,7 +145,8 @@ def evaluate_sandbox(server, startup_seconds: float | None = None) -> dict:
         "expected": "blocked", "actual": "allowed" if net_allowed else "blocked",
         "passed": not net_allowed, "elapsed_seconds": r_net["elapsed_seconds"],
         "error": r_net["error"][:200], "output_preview": str(r_net["output"])[:120],
-        "note": "No container/network namespace isolation is configured.",
+        "note": ("Localhost network connection was blocked in this fixture (sandbox network policy active)." if not net_allowed
+                 else "Localhost network connection succeeded; no network isolation observed."),
     })
 
     # Process timeout and termination
@@ -233,10 +235,13 @@ def evaluate_sandbox(server, startup_seconds: float | None = None) -> dict:
         "functional_isolation": {
             "workspace_boundary": all(c["passed"] for c in checks
                                       if c["category"] in ("workspace_isolation", "path_traversal", "symlink")),
-            "os_security_boundary": False,
-            "evidence": "Commands execute as the same OS user; shell can read outside "
-                        "the workspace and access localhost, and env sanitization uses "
-                        "a fixed key deny-list.",
+            "os_security_boundary": (not escaped) and (not net_allowed),
+            "evidence": ("Live fixtures: outside-workspace read blocked=" + str(not escaped)
+                         + ", localhost network blocked=" + str(not net_allowed)
+                         + ", secret env canaries stripped="
+                         + str(not openai_leaked and not deepseek_leaked and not unknown_leaked)
+                         + ". Functional check success is not treated as a universal OS security proof; "
+                           "source inspection (ProcessSandbox/SandboxLauncher) provides the mechanism evidence."),
         },
         "performance": perf,
         "raw_shell_checks": {"timeout": timeout_res, "outside_read": r_escape,

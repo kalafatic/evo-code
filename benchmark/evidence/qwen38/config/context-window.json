@@ -1,0 +1,48 @@
+{
+  "prompt_chars": 42169,
+  "target_tokens_approx": 6000,
+  "marker": "MARKER-4192",
+  "runs": {
+    "qwen3.8:latest": {
+      "model": "qwen3.8:latest",
+      "elapsed_seconds": 13.931,
+      "prompt_tokens": 2050,
+      "completion_tokens": 8,
+      "done_reason": "stop",
+      "content": "The record with build status notes.",
+      "answer_contains_marker": false,
+      "success": false
+    },
+    "qwen3.8-8k:latest": {
+      "model": "qwen3.8-8k:latest",
+      "elapsed_seconds": 21.796,
+      "prompt_tokens": 6354,
+      "completion_tokens": 8,
+      "done_reason": "stop",
+      "content": "MARKER-4192",
+      "answer_contains_marker": true,
+      "success": true
+    },
+    "qwen3.8-16k:latest": {
+      "model": "qwen3.8-16k:latest",
+      "elapsed_seconds": 25.465,
+      "prompt_tokens": 6354,
+      "completion_tokens": 8,
+      "done_reason": "stop",
+      "content": "MARKER-4192",
+      "answer_contains_marker": true,
+      "success": true
+    },
+    "qwen3.8-bench-32k:latest": {
+      "model": "qwen3.8-bench-32k:latest",
+      "elapsed_seconds": 25.389,
+      "prompt_tokens": 6354,
+      "completion_tokens": 8,
+      "done_reason": "stop",
+      "content": "MARKER-4192",
+      "answer_contains_marker": true,
+      "success": true
+    }
+  },
+  "captured_at": "2026-12-27T20:25:04.302995+00:00"
+}

@@ -71,7 +71,16 @@ public final class ToolEngine {
         }
 
         String callId = UUID.randomUUID().toString();
-        String argsJson = toJson(arguments);
+        Map<String, Object> auditArguments = arguments;
+        try {
+            Map<String, Object> redacted = tool.redactArgumentsForAudit(arguments);
+            if (redacted != null) {
+                auditArguments = redacted;
+            }
+        } catch (RuntimeException ignored) {
+            // redaction failure must never break execution; redact conservatively below
+        }
+        String argsJson = toJson(auditArguments);
         ToolCall started = new ToolCall(callId, context.session().getId(),
                 context.agentRunId(), toolName, argsJson, "", ExecutionState.RUNNING, null,
                 Instant.now(), null);
@@ -162,8 +171,20 @@ public final class ToolEngine {
     private ToolCall failedCall(ToolContext context, ToolDefinition definition,
                                 Map<String, Object> arguments, String error) {
         String callId = UUID.randomUUID().toString();
+        Map<String, Object> safeArguments = arguments;
+        try {
+            Tool tool = registry.find(definition.name()).orElse(null);
+            if (tool != null) {
+                Map<String, Object> redacted = tool.redactArgumentsForAudit(arguments);
+                if (redacted != null) {
+                    safeArguments = redacted;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // conservative fallback: keep original for non-secret tools
+        }
         ToolCall call = new ToolCall(callId, context.session().getId(),
-                context.agentRunId(), definition.name(), toJson(arguments), "",
+                context.agentRunId(), definition.name(), toJson(safeArguments), "",
                 ExecutionState.FAILED, error, Instant.now(), Instant.now());
         calls.put(callId, call);
         record(call);

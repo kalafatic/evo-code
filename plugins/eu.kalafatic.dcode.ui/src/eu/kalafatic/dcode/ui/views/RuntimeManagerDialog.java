@@ -2,6 +2,7 @@ package eu.kalafatic.dcode.ui.views;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -18,7 +19,9 @@ import org.eclipse.swt.widgets.TableColumn;
 import org.eclipse.swt.widgets.TableItem;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Runtime Manager: the guided runtime administration dialog. Basic operations
@@ -46,7 +49,7 @@ public final class RuntimeManagerDialog extends Dialog {
         Composite root = (Composite) super.createDialogArea(parent);
         root.setLayout(new GridLayout(1, false));
 
-        table = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.SINGLE
+        table = new Table(root, SWT.BORDER | SWT.FULL_SELECTION | SWT.MULTI
                 | SWT.V_SCROLL);
         table.setHeaderVisible(true);
         addColumn("Runtime", 180);
@@ -59,6 +62,8 @@ public final class RuntimeManagerDialog extends Dialog {
         tableData.widthHint = 720;
         tableData.heightHint = 240;
         table.setLayoutData(tableData);
+        SelectionSupport.installRightClickSelection(table);
+        hookContextMenu();
 
         status = new Label(root, SWT.WRAP);
         status.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
@@ -78,23 +83,29 @@ public final class RuntimeManagerDialog extends Dialog {
             }
         });
         addButton(buttons, "Test", () -> {
-            JsonNode runtime = selected();
-            if (runtime != null) {
+            List<JsonNode> selected = selectedRuntimes();
+            if (selected.isEmpty()) {
+                return;
+            }
+            for (JsonNode runtime : selected) {
                 String id = runtime.path("id").asText("");
                 Ui.run(RuntimeConnection.instance().api().testRuntime(id),
                         result -> Ui.log(result.path("success").asBoolean()
                                 ? "success" : "warning", "Runtime " + id + " test: "
-                                + result.path("message").asText()), "test runtime");
-                refresh();
+                                + result.path("message").asText()), "test runtime " + id);
             }
+            refresh();
         });
         addButton(buttons, "Enable/Disable", () -> {
-            JsonNode runtime = selected();
-            if (runtime != null) {
+            List<JsonNode> selected = selectedRuntimes();
+            if (selected.isEmpty()) {
+                return;
+            }
+            boolean allEnabled = selected.stream().allMatch(r -> r.path("enabled").asBoolean());
+            for (JsonNode runtime : selected) {
                 String id = runtime.path("id").asText("");
                 Ui.run(RuntimeConnection.instance().api().setRuntimeEnabled(id,
-                                !runtime.path("enabled").asBoolean()),
-                        json -> refresh(), "toggle runtime");
+                                !allEnabled), json -> refresh(), "toggle runtime " + id);
             }
         });
         addButton(buttons, "Set default", () -> {
@@ -114,24 +125,7 @@ public final class RuntimeManagerDialog extends Dialog {
             new ScanRuntimesDialog(getShell()).open();
             refresh();
         });
-        addButton(buttons, "Remove", () -> {
-            JsonNode runtime = selected();
-            if (runtime == null) {
-                return;
-            }
-            String id = runtime.path("id").asText("");
-            boolean confirmed = MessageDialog.openConfirm(getShell(), "Remove runtime",
-                    "Remove the registration '" + id + "'?\nModels and data on the "
-                            + "external runtime are untouched.");
-            if (!confirmed) {
-                return;
-            }
-            Ui.run(RuntimeConnection.instance().api().deleteRuntime(id),
-                    json -> {
-                        Ui.log("runtime", "Registration " + id + " removed");
-                        refresh();
-                    }, "remove runtime");
-        });
+        addButton(buttons, "Remove", () -> removeSelectedRuntimes());
         addButton(buttons, "Refresh", this::refresh);
 
         refresh();
@@ -150,9 +144,95 @@ public final class RuntimeManagerDialog extends Dialog {
         button.addListener(SWT.Selection, event -> action.run());
     }
 
+    private void hookContextMenu() {
+        org.eclipse.jface.action.MenuManager manager =
+                new org.eclipse.jface.action.MenuManager();
+        manager.setRemoveAllWhenShown(true);
+        manager.addMenuListener(menu -> {
+            List<JsonNode> selected = selectedRuntimes();
+            if (selected.isEmpty()) {
+                return;
+            }
+            JsonNode single = selected.size() == 1 ? selected.get(0) : null;
+            if (single != null) {
+                menu.add(new org.eclipse.jface.action.Action("Edit…") {
+                    @Override
+                    public void run() {
+                        new RuntimeDialog(getShell(), single).open();
+                        refresh();
+                    }
+                });
+                menu.add(new org.eclipse.jface.action.Action("Set default") {
+                    @Override
+                    public void run() {
+                        Ui.run(RuntimeConnection.instance().api().setDefaultRuntime(
+                                        single.path("id").asText(""), null),
+                                json -> {
+                                    Ui.log("runtime", "Default runtime: "
+                                            + single.path("id").asText(""));
+                                    Ui.refreshAll();
+                                    refresh();
+                                }, "set default runtime");
+                    }
+                });
+            }
+            menu.add(new org.eclipse.jface.action.Action(selected.size() == 1
+                    ? "Remove" : "Remove " + selected.size() + " Runtimes…") {
+                @Override
+                public void run() {
+                    removeSelectedRuntimes();
+                }
+            });
+        });
+        table.setMenu(manager.createContextMenu(table));
+    }
+
+    private List<JsonNode> selectedRuntimes() {
+        return SelectionSupport.selectedTableData(table, JsonNode.class);
+    }
+
     private JsonNode selected() {
-        int index = table.getSelectionIndex();
-        return index >= 0 && index < runtimes.size() ? runtimes.get(index) : null;
+        List<JsonNode> selected = selectedRuntimes();
+        return selected.size() == 1 ? selected.get(0) : null;
+    }
+
+    private void removeSelectedRuntimes() {
+        List<JsonNode> selected = selectedRuntimes();
+        if (selected.isEmpty()) {
+            return;
+        }
+        List<String> ids = selected.stream().map(r -> r.path("id").asText("")).toList();
+        String title = selected.size() == 1 ? "Remove runtime" : "Remove runtimes";
+        String message = "Remove " + (selected.size() == 1 ? "the registration '"
+                + ids.get(0) + "'" : selected.size() + " runtime registrations")
+                + "?\n\n" + SelectionSupport.summarize(ids)
+                + "\n\nModels and data on the external runtimes are untouched.";
+        if (!MessageDialog.openConfirm(getShell(), title, message)) {
+            return;
+        }
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (String id : ids) {
+            operations.add(RuntimeConnection.instance().api().deleteRuntime(id)
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(id + " (" + error.getMessage() + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = ids.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("runtime", ok + " registration(s) removed");
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Runtime removal failed: " + failure);
+                    }
+                    refresh();
+                }));
     }
 
     private void refresh() {
@@ -179,8 +259,8 @@ public final class RuntimeManagerDialog extends Dialog {
                         runtime.path("default").asBoolean() ? "★" : "",
                         statusText(runtime)});
             }
-            status.setText(list.size() + " runtime(s) — select one, then use the "
-                    + "buttons above. Changes apply to both RCP and Web IDE.");
+            status.setText(list.size() + " runtime(s) — select one or more, then use "
+                    + "the buttons above. Changes apply to both RCP and Web IDE.");
         }), "list runtimes", this::showLoadFailure);
     }
 

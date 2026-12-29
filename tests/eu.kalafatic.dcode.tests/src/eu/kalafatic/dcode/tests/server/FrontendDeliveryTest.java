@@ -34,7 +34,7 @@ class FrontendDeliveryTest {
             "web/help.html", "web/controlroom.html",
             "web/evo-ui/css/evo.css",
             "web/shared/shell.css", "web/shared/shell.js", "web/shared/shell-init.js",
-            "web/shared/nav.js");
+            "web/shared/nav.js", "web/desktop.html", "web/js/desktop.js");
 
     private static final String BUILD = "web-20261223-r1";
 
@@ -165,6 +165,56 @@ class FrontendDeliveryTest {
     }
 
     @Test
+    void multiSelectionAndBulkContextActionsAreDelivered() throws Exception {
+        var bundle = FrameworkUtil.getBundle(DCodeApi.class);
+        assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
+        String app = readBundle(bundle, "web/js/app.js");
+        assertTrue(app.contains("createMultiSelection"),
+                "app must expose a shared multi-selection controller");
+        assertTrue(app.contains("data-select-key"),
+                "multi-selection must use stable row data keys");
+        assertTrue(app.contains("event.ctrlKey") && app.contains("event.shiftKey"),
+                "multi-selection must support Ctrl/Cmd-toggle and Shift-range");
+        assertTrue(app.contains("buildRemoveRepository"),
+                "repository removal confirmation must be delivered");
+        assertTrue(app.contains("remove-repository"),
+                "app must support the remove-repository modal");
+        assertTrue(app.contains("Array.isArray(payload.workspaces)")
+                        && app.contains("state.workspaces = (state.workspaces || []).filter"),
+                "workspace removal must support and update multiple workspaces");
+        String explorer = readBundle(bundle, "web/js/explorer.js");
+        assertTrue(explorer.contains("Remove repository"),
+                "repository context menu must offer Remove repository");
+        assertTrue(explorer.contains("Remove ' + count + (count === 1 ? ' workspace'"),
+                "workspace context menu must offer bulk remove for multiple workspaces");
+        assertTrue(explorer.contains("selectedEntries(keys)")
+                        && explorer.contains("sel.context(event, key)"),
+                "explorer must preserve multi-selection for right-click actions");
+        assertTrue(explorer.contains("fileIndex") && explorer.contains("Copy path"),
+                "file trees must support multi-select copy path actions");
+        String sessions = readBundle(bundle, "web/js/sessions.js");
+        assertTrue(sessions.contains("deleteSessions")
+                        && sessions.contains("Delete ' + selected.length + ' sessions"),
+                "session/task lists must support bulk delete of selected items");
+        assertTrue(sessions.contains("createMultiSelection")
+                        && sessions.contains("selection.context"),
+                "session/task list must preserve multi-selection on right-click");
+        String runtimes = readBundle(bundle, "web/js/runtimes.js");
+        assertTrue(runtimes.contains("removeRuntimes")
+                        && runtimes.contains("setRuntimesEnabled"),
+                "runtime list must support bulk remove and enable/disable");
+        assertTrue(runtimes.contains("runtimeSelection.context"),
+                "runtime list must preserve multi-selection on right-click");
+        String models = readBundle(bundle, "web/js/models.js");
+        assertTrue(models.contains("removeModels")
+                        && models.contains("Remove ' + selected.length + ' models"),
+                "installed model list must support bulk remove of selected models");
+        String css = readBundle(bundle, "web/css/app.css");
+        assertTrue(css.contains(".list-item.selected"),
+                "selected list rows must be visibly styled");
+    }
+
+    @Test
     void engineeringTaskOrchestrationUiIsDelivered() throws Exception {
         var bundle = FrameworkUtil.getBundle(DCodeApi.class);
         assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
@@ -277,6 +327,33 @@ class FrontendDeliveryTest {
                 "the shell must persist and apply bottom dock states");
         assertTrue(shellInit.contains("restoreLayout"),
                 "the shell must implement restore-default layout");
+    }
+
+    @Test
+    void desktopAutomationViewAndApiAreDelivered() throws Exception {
+        var bundle = FrameworkUtil.getBundle(DCodeApi.class);
+        assertNotNull(bundle, "server bundle must be resolvable in the test runtime");
+        String index = readBundle(bundle, "web/index.html");
+        assertTrue(index.contains("href=\"desktop.html\""),
+                "navigation must expose the Desktop Automation view");
+        String html = readBundle(bundle, "web/desktop.html");
+        assertTrue(html.contains("EVO-Code Desktop Automation"));
+        assertTrue(html.contains("js/desktop.js"), "desktop page must load its script");
+        assertTrue(html.contains("da-windows") && html.contains("da-shot")
+                        && html.contains("da-tree") && html.contains("da-session"),
+                "desktop page must expose status, windows, screenshot, accessibility tree "
+                        + "and last-operation panels");
+        String js = readBundle(bundle, "web/js/desktop.js");
+        assertTrue(js.contains("/api/v1/desktop/status"));
+        assertTrue(js.contains("/api/v1/desktop/screenshot"));
+        assertTrue(js.contains("/api/v1/desktop/tree"));
+        assertTrue(js.contains("visual_capture"), "visual capture strategy must be surfaced");
+        assertTrue(js.contains("lastStrategy") && js.contains("lastVerification")
+                        && js.contains("lastError"),
+                "WYSIWYG view must surface last action strategy, verification and errors");
+        assertTrue(js.contains("dcode.chat.session.v1") && js.contains("parsed.sessionId"),
+                "Desktop view must read the active session from the existing chat-session "
+                        + "record instead of inventing a separate session selection key");
     }
 
     @Test

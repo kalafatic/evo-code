@@ -1,0 +1,55 @@
+{
+  "schema": "evo-code-qwen38-scenarios/1.0",
+  "primary_comparison": {
+    "systems": ["EVO-Code + Qwen3.8 27B Dense", "OpenCode + Qwen3.8 27B Dense"],
+    "comparison_type": "same-model same-backend (Ollama qwen3.8-bench-32k:latest; same GGUF blob)",
+    "model": {
+      "display_name": "Qwen3.8 27B Dense (Qwen3.8-27B Q4_K_M)",
+      "ollama_source": "qwen3.8:latest",
+      "benchmark_alias": "qwen3.8-bench-32k:latest",
+      "alias_definition": "FROM qwen3.8:latest + PARAMETER num_ctx 32768 + PARAMETER temperature 0.2",
+      "artifact_sha256": "f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+      "context_length": 32768,
+      "temperature": 0.2,
+      "reasoning": "default medium"
+    },
+    "opencode_configuration": "clean stock config under isolated XDG_CONFIG_HOME, model ollama/qwen3.8-bench-32k:latest, context 32768, output 4096",
+    "evo_code_configuration": "isolated baseline product, runtime ollama@127.0.0.1:11434, model qwen3.8-bench-32k:latest"
+  },
+  "backend_comparison": {
+    "systems": ["Ollama 0.40.16", "ENR native 2.6.12-SNAPSHOT", "llama.cpp build 10618 (eb25b7263)"],
+    "same_artifact": true,
+    "artifact_path": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "probes": ["load", "basic chat", "system message", "reasoning", "determinism", "termination/EOS", "streaming", "structured JSON", "tool call", "tool continuation", "long context", "latency/throughput/memory"]
+  },
+  "reference_systems": [
+    {"name": "Aider", "available": true, "benchmarked": false, "reason": "CLI present; not configured/executed with Qwen3.8 in this pass"},
+    {"name": "Claude Code", "available": false, "benchmarked": false, "reason": "CLI not installed"},
+    {"name": "OpenAI Codex", "available": false, "benchmarked": false, "reason": "CLI not installed"}
+  ],
+  "domains": {
+    "A_tools": {"scenario": "Domain A live EVO-Code tool matrix", "checks": ["read_file", "write_file", "edit_file", "search_code", "list_files", "shell", "shell error", "shell timeout", "git_status", "git_diff", "run_build", "run_tests", "validation error", "multi-tool search_read_edit_build"], "repetitions": 1},
+    "B_sandbox": {"scenario": "Domain B workspace isolation and security fixtures", "checks": ["workspace isolation", "parent traversal", "absolute path", "symlink escape", "shell cwd traversal", "env secret canaries", "outside filesystem read", "network boundary", "timeout process tree cleanup", "concurrent shell", "performance"], "repetitions": 1},
+    "C_architecture": {"scenario": "Domain C source inspection of isolated baseline workspace", "method": "source metrics + concrete implementation checks + provider adapter inspection", "repetitions": 1},
+    "D_programming": {"scenario": "same-model Java Maven hidden acceptance", "tasks": {"java-bugfix": {"repetitions": 3}, "java-feature": {"repetitions": 1}, "java-multimodule": {"repetitions": 1}}, "independent_hidden_tests": true},
+    "E_testing": {"scenario": "test generation and mutation strength", "tasks": {"java-testgen": {"repetitions": 1}}, "mutants": 3, "assertions_unchanged_check": "java-bugfix"},
+    "F_autonomous": {"scenario": "autonomous engineering workflows", "executed": ["understand/diagnose/fix/test (java-bugfix)", "feature implementation with tests (java-feature)", "multi-module change/update tests (java-multimodule)", "test generation (java-testgen)"], "not_executed": ["architecture refactoring", "failing build recovery", "background process sandbox workflow", "incorrect assumption adaptation", "multi-agent ARCHITECT→BUILD→TESTER→REVIEWER→ARCHITECT"]},
+    "G_configuration": {"scenario": "controlled configuration experiments", "experiments": ["context window tag/default behaviour", "EVO-Code reasoning mode default/disabled/low", "isolated OllamaProvider num_ctx fix before/after", "inference backend selection"]}
+  },
+  "scoring_weights": {
+    "programming_correctness": 0.20,
+    "architecture": 0.15,
+    "tools": 0.15,
+    "sandbox_execution": 0.15,
+    "testing": 0.15,
+    "autonomous_engineering": 0.10,
+    "performance_efficiency": 0.10
+  },
+  "methodology": {
+    "raw_evidence_root": "benchmark/evidence/qwen38",
+    "reports_root": "reports",
+    "production_repo_untouched": true,
+    "model_substitution": "none",
+    "unavailable_metrics": "explicit N/A / NOT_TESTED / UNAVAILABLE; never converted to PASS"
+  }
+}

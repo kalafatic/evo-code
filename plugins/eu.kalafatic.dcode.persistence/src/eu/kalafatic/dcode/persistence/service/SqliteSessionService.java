@@ -8,6 +8,7 @@ import eu.kalafatic.dcode.core.log.DCodeLog;
 import eu.kalafatic.dcode.core.model.AgentRole;
 import eu.kalafatic.dcode.core.model.ChangeSet;
 import eu.kalafatic.dcode.core.model.ContentAttachment;
+import eu.kalafatic.dcode.core.model.EngineeringOutcome;
 import eu.kalafatic.dcode.core.model.Message;
 import eu.kalafatic.dcode.core.model.MessageRole;
 import eu.kalafatic.dcode.core.model.Session;
@@ -250,6 +251,55 @@ public final class SqliteSessionService implements SessionService {
     }
 
     @Override
+    public Session updateMetadata(String sessionId, Map<String, String> updates) {
+        Objects.requireNonNull(updates, "updates");
+        Object lock = sessionLocks.computeIfAbsent(sessionId, k -> new Object());
+        synchronized (lock) {
+            Session current = getSession(sessionId).orElseThrow(
+                    () -> new IllegalArgumentException("Unknown session: " + sessionId));
+            Map<String, String> merged = new java.util.LinkedHashMap<>(current.getMetadata());
+            boolean engineeringChanged = false;
+            String oldOutcome = merged.get(
+                    eu.kalafatic.dcode.core.model.EngineeringOutcome.KEY);
+            for (Map.Entry<String, String> entry : updates.entrySet()) {
+                if (entry.getKey() == null) {
+                    continue;
+                }
+                if (entry.getValue() == null) {
+                    merged.remove(entry.getKey());
+                } else {
+                    merged.put(entry.getKey(), entry.getValue());
+                }
+            }
+            String newOutcome = merged.get(
+                    eu.kalafatic.dcode.core.model.EngineeringOutcome.KEY);
+            engineeringChanged = !Objects.equals(oldOutcome, newOutcome);
+            Instant updatedAt = Instant.now();
+            String metadataJson = toJson(merged);
+            database.inTransaction(connection -> {
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "UPDATE sessions SET metadata_json = ?, updated_at = ? WHERE id = ?")) {
+                    statement.setString(1, metadataJson);
+                    statement.setString(2, updatedAt.toString());
+                    statement.setString(3, sessionId);
+                    statement.executeUpdate();
+                }
+            });
+            Session updated = getSession(sessionId).orElseThrow();
+            eventBus.publish(StandardEvent.of(DCodeEventType.SESSION_METADATA_UPDATED,
+                    sessionId, "{\"keys\":" + toJson(updates.keySet()) + "}"));
+            if (engineeringChanged) {
+                eventBus.publish(StandardEvent.of(
+                        DCodeEventType.ENGINEERING_OUTCOME_RECORDED, sessionId,
+                        "{\"outcome\":\"" + (newOutcome == null ? "" : newOutcome)
+                                + "\",\"orchestration\":\""
+                                + updated.getOrchestrationOutcome() + "\"}"));
+            }
+            return updated;
+        }
+    }
+
+    @Override
     public void deleteSession(String sessionId) {
         Object lock = sessionLocks.computeIfAbsent(sessionId, k -> new Object());
         synchronized (lock) {
@@ -320,7 +370,40 @@ public final class SqliteSessionService implements SessionService {
                     return session;
                 }
             }
-            return transition(sessionId, SessionState.COMPLETED);
+            Session completed = transition(sessionId, SessionState.COMPLETED);
+            try {
+                EngineeringOutcome outcome = completed.getEngineeringOutcome();
+                if (outcome != EngineeringOutcome.ACCEPTED) {
+                    if (outcome == EngineeringOutcome.NOT_STARTED
+                            || outcome == EngineeringOutcome.REJECTED) {
+                        if (EngineeringOutcome.isValidTransition(outcome,
+                                EngineeringOutcome.IN_PROGRESS)) {
+                            updateMetadata(sessionId, Map.of(EngineeringOutcome.KEY,
+                                    EngineeringOutcome.IN_PROGRESS.name()));
+                        }
+                        outcome = EngineeringOutcome.IN_PROGRESS;
+                    }
+                    if (outcome == EngineeringOutcome.IN_PROGRESS) {
+                        updateMetadata(sessionId, Map.of(EngineeringOutcome.KEY,
+                                EngineeringOutcome.VERIFICATION_PASSED.name()));
+                        outcome = EngineeringOutcome.VERIFICATION_PASSED;
+                    }
+                    if (outcome == EngineeringOutcome.IMPLEMENTATION_COMPLETED
+                            || outcome == EngineeringOutcome.VERIFICATION_PASSED) {
+                        if (outcome == EngineeringOutcome.IMPLEMENTATION_COMPLETED) {
+                            updateMetadata(sessionId, Map.of(EngineeringOutcome.KEY,
+                                    EngineeringOutcome.VERIFICATION_PASSED.name()));
+                        }
+                        updateMetadata(sessionId, Map.of(EngineeringOutcome.KEY,
+                                EngineeringOutcome.ACCEPTED.name()));
+                    }
+                    completed = getSession(sessionId).orElse(completed);
+                }
+            } catch (RuntimeException e) {
+                DCodeLog.warn("persistence", "Could not record accepted outcome for "
+                        + sessionId + ": " + e.getMessage());
+            }
+            return completed;
         }
     }
 

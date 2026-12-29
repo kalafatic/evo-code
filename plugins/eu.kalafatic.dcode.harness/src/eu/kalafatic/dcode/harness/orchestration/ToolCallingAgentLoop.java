@@ -21,6 +21,8 @@ import eu.kalafatic.dcode.core.model.MessageRole;
 import eu.kalafatic.dcode.core.model.Session;
 import eu.kalafatic.dcode.core.model.Workspace;
 import eu.kalafatic.dcode.core.service.SessionService;
+import eu.kalafatic.dcode.core.service.AttachmentService;
+import eu.kalafatic.dcode.core.model.ContentAttachment;
 import eu.kalafatic.dcode.harness.context.ContextEngine;
 import eu.kalafatic.dcode.harness.tool.ToolContext;
 import eu.kalafatic.dcode.harness.tool.ToolEngine;
@@ -92,6 +94,7 @@ public final class ToolCallingAgentLoop {
     private static final int DEFAULT_MAX_TOOL_CALLS = 240;
     private static final int DEFAULT_LOOP_MAX_REPEATS = 3;
     private static final int DEFAULT_LOOP_WINDOW_SIZE = 8;
+    private static final int DEFAULT_PROVIDER_MAX_RETRIES = 2;
     private static final int MAX_PROTOCOL_ERRORS = 3;
     private static final int REQUESTED_OUTPUT_TOKENS = 4096;
 
@@ -257,8 +260,12 @@ public final class ToolCallingAgentLoop {
                 DEFAULT_LOOP_MAX_REPEATS));
         int loopWindowSize = Math.max(loopMaxRepeats, intSetting(services, "loopWindowSize",
                 DEFAULT_LOOP_WINDOW_SIZE));
+        int maxProviderRetries = Math.max(0, Math.min(5,
+                intSetting(services, "providerMaxRetries", DEFAULT_PROVIDER_MAX_RETRIES)));
         ToolLoopGuard loopGuard = new ToolLoopGuard(loopDetectionEnabled, loopMaxRepeats,
                 loopWindowSize);
+        ContextEngine.Accounting accounting = initialAccounting(effectiveSessionService,
+                session, providerId, modelId);
         try {
             int toolOutputTokenBudget = Math.max(128,
                     Math.min(2048, budget.maxPromptTokens() / 8));
@@ -266,8 +273,11 @@ public final class ToolCallingAgentLoop {
                 if (cancellationRequested.getAsBoolean()) {
                     return new Outcome(false, "Cancelled by user", iteration, toolCalls, null);
                 }
-                ContextEngine.ContextFit fit = contextEngine.fitToBudget(messages,
-                        budget.maxPromptTokens());
+                int schemaTokens = ContextEngine.estimateToolSchemas(toolSchemas, accounting);
+                int availablePromptTokens = Math.max(512,
+                        budget.maxPromptTokens() - schemaTokens);
+                ContextEngine.ContextFit fit = contextEngine.compactToBudget(messages,
+                        availablePromptTokens, accounting);
                 if (fit.droppedMessages() > 0 || fit.truncatedMessages() > 0) {
                     messages.clear();
                     messages.addAll(fit.messages());
@@ -279,9 +289,16 @@ public final class ToolCallingAgentLoop {
                                         cancellationRequested, budget.maxOutputTokens())
                                 : providers.complete(providerId, new ChatRequest(modelId,
                                         messages, 0.2, budget.maxOutputTokens(), toolSchemas));
-                ChatResponse response = complete.get();
+                Completion completion = completeWithRetry(complete, maxProviderRetries,
+                        session.getId(), services, effectiveSessionService,
+                        cancellationRequested, iteration);
+                ChatResponse response = completion.response();
                 publishUsage(services, session.getId(), providerId, modelId, iteration,
-                        response, fit, budget);
+                        response, fit, budget, accounting, schemaTokens,
+                        completion.retries());
+                recordProviderUsage(accounting, effectiveSessionService, session.getId(),
+                        providerId, modelId, response.promptTokens(),
+                        fit.estimatedTokens() + schemaTokens);
                 List<ToolCallSpec> nativeCalls = response.toolCalls();
                 String text = response.content() == null ? "" : response.content().strip();
 
@@ -291,7 +308,8 @@ public final class ToolCallingAgentLoop {
                     NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                             response.content(), workspace, session, services, messages,
                             effectiveSessionService, blockedTools, cancellationRequested,
-                            toolOutputTokenBudget, loopGuard);
+                            toolOutputTokenBudget, loopGuard,
+                            providerId, modelId);
                     toolCalls += nativeResult.executed();
                     if (nativeResult.mutatingFailed()) {
                         mutatingToolFailed = true;
@@ -312,15 +330,23 @@ public final class ToolCallingAgentLoop {
                 if (text.isEmpty() && !cancellationRequested.getAsBoolean()) {
                     // Reasoning models can return an empty first pass (reasoning-only or a
                     // transient empty completion); retry once before failing.
-                    response = complete.get();
+                    completion = completeWithRetry(complete, maxProviderRetries,
+                            session.getId(), services, effectiveSessionService,
+                            cancellationRequested, iteration);
+                    response = completion.response();
                     publishUsage(services, session.getId(), providerId, modelId, iteration,
-                            response, fit, budget);
+                            response, fit, budget, accounting, schemaTokens,
+                            completion.retries());
+                    recordProviderUsage(accounting, effectiveSessionService, session.getId(),
+                            providerId, modelId, response.promptTokens(),
+                            fit.estimatedTokens() + schemaTokens);
                     nativeCalls = response.toolCalls();
                     if (!nativeCalls.isEmpty()) {
                         NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                                 response.content(), workspace, session, services, messages,
                                 effectiveSessionService, blockedTools, cancellationRequested,
-                                toolOutputTokenBudget, loopGuard);
+                                toolOutputTokenBudget, loopGuard,
+                            providerId, modelId);
                         toolCalls += nativeResult.executed();
                         if (nativeResult.mutatingFailed()) {
                             mutatingToolFailed = true;
@@ -396,9 +422,18 @@ public final class ToolCallingAgentLoop {
                             Map<String, Object> arguments = toArguments(
                                     action.get("arguments"));
                             messages.add(ChatMessage.assistant(text));
+                            if (isFinalizationSentinel(toolName, arguments)) {
+                                String diagnostic = "Finalization requested via "
+                                        + "delegate_task(task='final'); delegate_task is for "
+                                        + "bounded subtasks. Return a final message instead.";
+                                effectiveSessionService.appendMessage(session.getId(),
+                                        MessageRole.SYSTEM, diagnostic);
+                                return new Outcome(false, "FINALIZATION_REQUESTED: "
+                                        + diagnostic, iteration + 1, toolCalls,
+                                        "FINALIZATION_REQUESTED");
+                            }
                             if (blockedTools.contains(toolName)) {
-                                String diagnostic = "Tool '" + toolName + "' is blocked by "
-                                        + "the approval policy. Call eclipse_propose_edit.";
+                                String diagnostic = blockedToolDiagnostic(toolName);
                                 messages.add(ChatMessage.user("Tool error: " + diagnostic));
                                 effectiveSessionService.appendMessage(session.getId(),
                                         MessageRole.TOOL, toolName + ": ERROR: " + diagnostic);
@@ -411,6 +446,21 @@ public final class ToolCallingAgentLoop {
                                 effectiveSessionService.appendMessage(session.getId(),
                                         MessageRole.TOOL, toolName + ": ERROR: " + diagnostic);
                                 continue;
+                            }
+                            ToolArgumentRepair.Result multiRepair =
+                                    ToolArgumentRepair.repairMap(toolName, arguments,
+                                            tool.get().definition().parametersJson());
+                            if (multiRepair.failed()) {
+                                String diagnostic = multiRepair.error();
+                                messages.add(ChatMessage.user("Tool error: " + diagnostic));
+                                effectiveSessionService.appendMessage(session.getId(),
+                                        MessageRole.TOOL, toolName + ": ERROR: " + diagnostic);
+                                continue;
+                            }
+                            arguments = multiRepair.arguments();
+                            if (multiRepair.repaired()) {
+                                publishArgumentRepair(session.getId(), services, toolName,
+                                        multiRepair.notes());
                             }
                             ToolContext multiContext = new ToolContext(session, workspace,
                                     java.nio.file.Path.of(workspace.rootPath()),
@@ -438,6 +488,9 @@ public final class ToolCallingAgentLoop {
                                         + "):\n" + modelOutput));
                                 effectiveSessionService.appendMessage(session.getId(),
                                         MessageRole.TOOL, toolName + ": " + output);
+                                appendToolImages(messages, session.getId(), toolName,
+                                        imageAttachmentsFrom(multiCall.resultJson()), services,
+                                        effectiveSessionService, providerId, modelId);
                                 boolean mutationSucceeded = multiCall.errorMessage() == null
                                         && !tool.get().definition().readOnly()
                                         && !tool.get().supportsReadOnlyExecution();
@@ -489,14 +542,20 @@ public final class ToolCallingAgentLoop {
                 Map<String, Object> arguments = toArguments(action.get("arguments"));
                 messages.add(ChatMessage.assistant(text));
 
+                if (isFinalizationSentinel(toolName, arguments)) {
+                    String diagnostic = "Finalization requested via delegate_task(task='final'); "
+                            + "delegate_task is for bounded subtasks. Return a final message "
+                            + "instead.";
+                    effectiveSessionService.appendMessage(session.getId(), MessageRole.SYSTEM,
+                            diagnostic);
+                    return new Outcome(false, "FINALIZATION_REQUESTED: " + diagnostic,
+                            iteration + 1, toolCalls, "FINALIZATION_REQUESTED");
+                }
                 if (blockedTools.contains(toolName)) {
-                    // Approval policy: no source mutation may execute before approval.
-                    // The model must produce a reviewable proposal instead.
+                    // Approval policy: no persistent/destructive action may execute before
+                    // approval. The model must surface the pending action for review.
                     toolErrors++;
-                    String diagnostic = "Tool '" + toolName + "' is blocked by the "
-                            + "approval policy. Call eclipse_propose_edit with the path, "
-                            + "oldText, newText and a reason, then answer with a final "
-                            + "message; the user must approve before any edit is applied.";
+                    String diagnostic = blockedToolDiagnostic(toolName);
                     messages.add(ChatMessage.user("Tool error: " + diagnostic));
                     effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
                             toolName + ": ERROR: " + diagnostic);
@@ -523,6 +582,26 @@ public final class ToolCallingAgentLoop {
                                 diagnostic);
                     }
                     continue;
+                }
+                ToolArgumentRepair.Result repair = ToolArgumentRepair.repairMap(toolName,
+                        arguments, registeredTool.get().definition().parametersJson());
+                if (repair.failed()) {
+                    toolErrors++;
+                    String diagnostic = repair.error();
+                    messages.add(ChatMessage.user("Tool error: " + diagnostic
+                            + " Provide a valid JSON argument object."));
+                    effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
+                            toolName + ": ERROR: " + diagnostic);
+                    if (toolErrors > MAX_PROTOCOL_ERRORS) {
+                        return new Outcome(false, "Invalid tool arguments repeated "
+                                + toolErrors + " times: " + diagnostic, iteration + 1,
+                                toolCalls, diagnostic);
+                    }
+                    continue;
+                }
+                arguments = repair.arguments();
+                if (repair.repaired()) {
+                    publishArgumentRepair(session.getId(), services, toolName, repair.notes());
                 }
 
                 ToolContext toolContext = new ToolContext(session, workspace,
@@ -574,6 +653,9 @@ public final class ToolCallingAgentLoop {
                         + modelOutput));
                 effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
                         toolName + ": " + toolOutput);
+                appendToolImages(messages, session.getId(), toolName,
+                        imageAttachmentsFrom(call.resultJson()), services,
+                        effectiveSessionService, providerId, modelId);
                 boolean mutationSucceeded = call.errorMessage() == null
                         && !registeredTool.get().definition().readOnly()
                         && !registeredTool.get().supportsReadOnlyExecution();
@@ -625,7 +707,8 @@ public final class ToolCallingAgentLoop {
             Workspace workspace, Session session, Map<String, Object> services,
             List<ChatMessage> messages, SessionService effectiveSessionService,
             java.util.Set<String> blockedTools, BooleanSupplier cancellationRequested,
-            int toolOutputTokenBudget, ToolLoopGuard loopGuard) {
+            int toolOutputTokenBudget, ToolLoopGuard loopGuard, String providerId,
+            String modelId) {
         final boolean readOnlyRole = Boolean.TRUE.equals(services.get("readOnly"));
         final int delegationDepth = intSetting(services, "delegationDepth", 0);
         final boolean delegationAllowed = !Boolean.FALSE.equals(
@@ -643,20 +726,46 @@ public final class ToolCallingAgentLoop {
         boolean mutatingFailed = false;
         for (ToolCallSpec call : calls) {
             String output;
+            String resultJson = null;
             Map<String, Object> arguments = toArguments(call.argumentsJson());
             boolean mutationSucceeded = false;
             boolean recordProgress = false;
+            if (isFinalizationSentinel(call.name(), call.argumentsJson())) {
+                effectiveSessionService.appendMessage(session.getId(), MessageRole.SYSTEM,
+                        "Finalization requested by delegate_task(task='final'); "
+                                + "delegate_task is for bounded subtasks. Return a final "
+                                + "message instead.");
+                return new NativeResult(executed, mutatingFailed,
+                        "FINALIZATION_REQUESTED: model requested finalization via "
+                                + "delegate_task(task='final') instead of a final message");
+            }
+            var preTool = toolRegistry.find(call.name());
+            String argumentRepairError = null;
+            if (preTool.isPresent()) {
+                ToolArgumentRepair.Result repair = ToolArgumentRepair.repairJson(call.name(),
+                        call.argumentsJson(), preTool.get().definition().parametersJson());
+                if (repair.failed()) {
+                    argumentRepairError = repair.error();
+                } else {
+                    arguments = repair.arguments();
+                    if (repair.repaired()) {
+                        publishArgumentRepair(session.getId(), services, call.name(),
+                                repair.notes());
+                    }
+                }
+            }
             if (blockedTools.contains(call.name())) {
-                String diagnostic = "Tool '" + call.name() + "' is blocked by the "
-                        + "approval policy. Call eclipse_propose_edit.";
+                String diagnostic = blockedToolDiagnostic(call.name());
                 output = "ERROR: " + diagnostic;
             } else {
-                var tool = toolRegistry.find(call.name());
+                var tool = preTool;
                 if (tool.isEmpty()) {
                     output = "ERROR: Unknown tool '" + call.name() + "'. Available tools: "
                             + toolRegistry.definitions().stream()
                                     .map(eu.kalafatic.dcode.harness.tool.ToolDefinition::name)
                                     .sorted().toList();
+                } else if (argumentRepairError != null) {
+                    output = "ERROR: " + argumentRepairError;
                 } else {
                     try {
                         ToolContext context = new ToolContext(session, workspace,
@@ -671,6 +780,7 @@ public final class ToolCallingAgentLoop {
                                 null, (String) services.get("agentRunId"),
                                 readOnlyRole, delegationDepth, delegationAllowed);
                         var toolCall = toolEngine.execute(context, call.name(), arguments);
+                        resultJson = toolCall.resultJson();
                         executed++;
                         recordProgress = true;
                         output = toolCall.errorMessage() != null
@@ -699,6 +809,9 @@ public final class ToolCallingAgentLoop {
                     contextEngine.truncateToTokens(output, toolOutputTokenBudget)));
             effectiveSessionService.appendMessage(session.getId(), MessageRole.TOOL,
                     call.name() + ": " + output);
+            appendToolImages(messages, session.getId(), call.name(),
+                    imageAttachmentsFrom(resultJson), services,
+                    effectiveSessionService, providerId, modelId);
             if (recordProgress) {
                 String loopSignal = loopGuard.record(call.name(), arguments,
                         mutationSucceeded);
@@ -715,6 +828,68 @@ public final class ToolCallingAgentLoop {
             }
         }
         return new NativeResult(executed, mutatingFailed);
+    }
+
+    private static String blockedToolDiagnostic(String toolName) {
+        if (toolName != null && toolName.startsWith("desktop_")) {
+            return "Tool '" + toolName + "' is blocked by the approval policy. "
+                    + "Request explicit user approval before performing persistent/"
+                    + "destructive desktop actions; use desktop_inspect read-only inspection "
+                    + "meanwhile.";
+        }
+        return "Tool '" + toolName + "' is blocked by the approval policy. "
+                + "Call eclipse_propose_edit with the path, oldText, newText and a reason, "
+                + "then answer with a final message; the user must approve before any edit "
+                + "is applied.";
+    }
+
+    /** True when a parsed delegate_task call is a misused finalization sentinel. */
+    private boolean isFinalizationSentinel(String toolName, Map<String, Object> arguments) {
+        if (!"delegate_task".equals(toolName) || arguments == null) {
+            return false;
+        }
+        String task = String.valueOf(arguments.get("task") == null ? ""
+                : arguments.get("task")).strip().toLowerCase(java.util.Locale.ROOT);
+        return task.equals("final") || task.equals("finish") || task.equals("done")
+                || task.equals("complete");
+    }
+
+    /** True when a native delegate_task call is a misused finalization sentinel. */
+    private boolean isFinalizationSentinel(String toolName, String argumentsJson) {
+        if (!"delegate_task".equals(toolName)) {
+            return false;
+        }
+        try {
+            JsonNode node = mapper.readTree(argumentsJson == null || argumentsJson.isBlank()
+                    ? "{}" : argumentsJson);
+            String task = node.path("task").asText("").strip().toLowerCase(
+                    java.util.Locale.ROOT);
+            return task.equals("final") || task.equals("finish") || task.equals("done")
+                    || task.equals("complete");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Publishes a bounded diagnostic when schema-driven argument repair changed a tool call. */
+    private void publishArgumentRepair(String sessionId, Map<String, Object> services,
+                                       String toolName, List<String> notes) {
+        EventBus eventBus = services == null ? null : (EventBus) services.get("eventBus");
+        if (eventBus == null) {
+            return;
+        }
+        try {
+            com.fasterxml.jackson.databind.node.ObjectNode data = mapper.createObjectNode();
+            data.put("tool", toolName);
+            com.fasterxml.jackson.databind.node.ArrayNode list = data.putArray("repairs");
+            if (notes != null) {
+                notes.forEach(list::add);
+            }
+            eventBus.publish(StandardEvent.of(DCodeEventType.SYSTEM_INFO, sessionId,
+                    data.toString()));
+        } catch (RuntimeException ignored) {
+            // diagnostics must never fail execution
+        }
     }
 
     /** Parses a JSON-arguments string into an argument map (never null). */
@@ -904,10 +1079,12 @@ public final class ToolCallingAgentLoop {
                 return null;
             }
             String signature = canonicalCall(toolName, arguments);
-            if (mutationSucceeded) {
+            if (mutationSucceeded && !recent.contains(signature)) {
+                // A new, distinct successful mutation is progress. Repeating the exact same
+                // successful call (e.g. write_file with identical content) is NOT progress
+                // and must be detected; previously any successful mutation cleared history,
+                // allowing unbounded no-op write loops.
                 recent.clear();
-                warnings.remove(signature);
-                return null;
             }
             recent.addLast(signature);
             while (recent.size() > windowSize) {
@@ -978,11 +1155,117 @@ public final class ToolCallingAgentLoop {
         return node.toString();
     }
 
+    private ContextEngine.Accounting initialAccounting(SessionService sessionService,
+            Session session, String providerId, String modelId) {
+        double initial = 1.0;
+        try {
+            Session current = sessionService.getSession(session.getId()).orElse(session);
+            String stored = current.getMetadata().get(calibrationKey(providerId, modelId));
+            if (stored != null && !stored.isBlank()) {
+                double parsed = Double.parseDouble(stored.strip());
+                if (Double.isFinite(parsed) && parsed > 0) {
+                    initial = parsed;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // calibration is best-effort; defaults are always safe
+        }
+        return new ContextEngine.Accounting(initial);
+    }
+
+    private static String calibrationKey(String providerId, String modelId) {
+        return "context.calibration." + (providerId == null ? "" : providerId)
+                + "." + (modelId == null ? "" : modelId);
+    }
+
+    private void recordProviderUsage(ContextEngine.Accounting accounting,
+                                     SessionService sessionService, String sessionId,
+                                     String providerId, String modelId,
+                                     int actualPromptTokens, int estimatedPromptTokens) {
+        int beforeSamples = accounting.samples();
+        double beforeFactor = accounting.safetyFactor();
+        accounting.recordProviderUsage(actualPromptTokens, estimatedPromptTokens);
+        if (accounting.samples() == beforeSamples
+                || Math.abs(accounting.safetyFactor() - beforeFactor) < 0.0001) {
+            return;
+        }
+        try {
+            sessionService.updateMetadata(sessionId, Map.of(
+                    calibrationKey(providerId, modelId),
+                    String.format(java.util.Locale.ROOT, "%.4f",
+                            accounting.safetyFactor())));
+        } catch (RuntimeException ignored) {
+            // persisted calibration is an optimization; never fail the run
+        }
+    }
+
     /** Publishes per-iteration token/context telemetry for benchmark and diagnostics. */
+    /** Result of a bounded provider completion attempt sequence. */
+    private record Completion(ChatResponse response, int retries) {
+    }
+
+    /**
+     * Runs one model completion with bounded retry for retryable provider failures
+     * (unavailable/rate-limited/timeout/stream interrupted). Non-retryable failures fail
+     * fast; cancellation interrupts sleeping/retry immediately. Every retry is auditable.
+     */
+    private Completion completeWithRetry(java.util.function.Supplier<ChatResponse> complete,
+                                         int maxRetries, String sessionId,
+                                         Map<String, Object> services,
+                                         SessionService effectiveSessionService,
+                                         BooleanSupplier cancellationRequested,
+                                         int iteration) {
+        int retries = 0;
+        while (true) {
+            try {
+                return new Completion(complete.get(), retries);
+            } catch (ProviderException error) {
+                if (!error.isRetryable() || retries >= maxRetries
+                        || cancellationRequested.getAsBoolean()) {
+                    throw error;
+                }
+                retries++;
+                long delay = Math.min(2000L, 200L * (1L << Math.min(4, retries - 1)));
+                String diagnostic = "Provider error (" + error.category() + ") on iteration "
+                        + iteration + ": " + error.getMessage() + "; retry " + retries
+                        + "/" + maxRetries + " after " + delay + "ms";
+                try {
+                    if (effectiveSessionService != null) {
+                        effectiveSessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                                diagnostic);
+                    }
+                } catch (RuntimeException ignored) {
+                    // diagnostics must never block recovery
+                }
+                EventBus eventBus = services == null ? null : (EventBus) services.get("eventBus");
+                if (eventBus != null) {
+                    try {
+                        eventBus.publish(StandardEvent.of(
+                                DCodeEventType.SYSTEM_INFO, sessionId,
+                                "{\"source\":\"provider_retry\",\"category\":\""
+                                        + error.category() + "\",\"retry\":" + retries
+                                        + ",\"maxRetries\":" + maxRetries
+                                        + ",\"delayMs\":" + delay + "}"));
+                    } catch (RuntimeException ignored) {
+                        // telemetry best effort
+                    }
+                }
+                try {
+                    Thread.sleep(delay);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw error;
+                }
+            }
+        }
+    }
+
     private void publishUsage(Map<String, Object> services, String sessionId,
                               String providerId, String modelId, int iteration,
                               ChatResponse response, ContextEngine.ContextFit fit,
-                              ContextEngine.ContextBudget budget) {
+                              ContextEngine.ContextBudget budget,
+                              ContextEngine.Accounting accounting, int toolSchemaTokens,
+                              int retryAttempts) {
         EventBus eventBus = services == null ? null : (EventBus) services.get("eventBus");
         if (eventBus == null || response == null) {
             return;
@@ -992,10 +1275,18 @@ public final class ToolCallingAgentLoop {
             data.put("providerId", providerId == null ? "" : providerId);
             data.put("modelId", modelId == null ? "" : modelId);
             data.put("iteration", iteration);
+            data.put("providerRetryAttempts", retryAttempts);
             data.put("promptTokens", response.promptTokens());
             data.put("completionTokens", response.completionTokens());
             data.put("reasoningTokens", response.reasoningTokens());
-            data.put("estimatedPromptTokens", fit.estimatedTokens());
+            data.put("estimatedMessagesPromptTokens", fit.estimatedTokens());
+            data.put("toolSchemaTokens", toolSchemaTokens);
+            data.put("estimatedPromptTokens", fit.estimatedTokens() + toolSchemaTokens);
+            data.put("calibrationFactor", accounting == null ? 1.0
+                    : accounting.safetyFactor());
+            data.put("calibrationSamples", accounting == null ? 0
+                    : accounting.samples());
+            data.put("providerPromptTokens", response.promptTokens());
             data.put("contextWindowTokens", budget.contextWindowTokens());
             data.put("maxPromptTokens", budget.maxPromptTokens());
             data.put("maxOutputTokens", budget.maxOutputTokens());
@@ -1377,6 +1668,159 @@ public final class ToolCallingAgentLoop {
             return node.asBoolean();
         }
         return node.toString();
+    }
+
+    /** Reads bounded image attachment ids from a ToolEngine result wrapper. */
+    private java.util.List<String> imageAttachmentsFrom(String resultJson) {
+        if (resultJson == null || resultJson.isBlank()) {
+            return java.util.List.of();
+        }
+        try {
+            JsonNode node = mapper.readTree(resultJson);
+            JsonNode images = node.path("imageAttachments");
+            if (!images.isArray() || images.isEmpty()) {
+                return java.util.List.of();
+            }
+            java.util.List<String> ids = new java.util.ArrayList<>();
+            for (JsonNode id : images) {
+                if (id.isTextual() && !id.asText().isBlank()) {
+                    ids.add(id.asText());
+                    if (ids.size() >= 4) {
+                        break;
+                    }
+                }
+            }
+            return ids;
+        } catch (Exception e) {
+            return java.util.List.of();
+        }
+    }
+
+    /**
+     * Delivers screenshot attachments to vision-capable models using the existing
+     * ChatMessage.images provider contract. When the selected model does not declare
+     * image/vision input (or the attachment cannot be resolved), the limitation is
+     * reported explicitly in the conversation instead of silently dropping the image.
+     */
+    private void appendToolImages(java.util.List<ChatMessage> messages, String sessionId,
+                                  String toolName, java.util.List<String> attachmentIds,
+                                  Map<String, Object> services,
+                                  SessionService effectiveSessionService,
+                                  String providerId, String modelId) {
+        if (attachmentIds == null || attachmentIds.isEmpty()) {
+            return;
+        }
+        String limitation;
+        if (!supportsVision(providerId, modelId)) {
+            limitation = "Image attachment(s) " + attachmentIds + " captured by " + toolName
+                    + " but the selected model '" + modelId + "' on runtime '" + providerId
+                    + "' does not declare image/vision input. Use semantic accessibility "
+                    + "information or the reported coordinates; visual reasoning is "
+                    + "unavailable for this model.";
+            messages.add(ChatMessage.user(limitation));
+            try {
+                effectiveSessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        limitation);
+            } catch (RuntimeException ignored) {
+                // diagnostics best effort
+            }
+            return;
+        }
+        AttachmentService attachments = resolveAttachmentService(services);
+        if (attachments == null) {
+            limitation = "Image attachment(s) " + attachmentIds + " captured by " + toolName
+                    + " but no attachment service is available to load them for the model.";
+            messages.add(ChatMessage.user(limitation));
+            return;
+        }
+        java.util.List<String> dataUrls = new java.util.ArrayList<>();
+        for (String id : attachmentIds) {
+            try {
+                var found = attachments.findForSession(id, sessionId)
+                        .or(() -> attachments.find(id));
+                if (found.isEmpty()) {
+                    continue;
+                }
+                ContentAttachment attachment = found.get();
+                if (attachment.sessionId() != null && sessionId != null
+                        && !attachment.sessionId().equals(sessionId)) {
+                    continue; // never expose another session's screenshot
+                }
+                if (!attachment.available() || attachment.mimeType() == null
+                        || !attachment.mimeType().startsWith("image/")
+                        || attachment.storageRef().isBlank()) {
+                    continue;
+                }
+                java.nio.file.Path path = java.nio.file.Path.of(attachment.storageRef());
+                if (!java.nio.file.Files.isRegularFile(path)
+                        || java.nio.file.Files.size(path) > 8L * 1024L * 1024L) {
+                    continue;
+                }
+                byte[] bytes = java.nio.file.Files.readAllBytes(path);
+                dataUrls.add("data:" + attachment.mimeType() + ";base64,"
+                        + java.util.Base64.getEncoder().encodeToString(bytes));
+                if (dataUrls.size() >= 2) {
+                    break;
+                }
+            } catch (Exception ignored) {
+                // unreadable attachment: reported below if none resolved
+            }
+        }
+        if (dataUrls.isEmpty()) {
+            limitation = "Image attachment(s) " + attachmentIds + " captured by " + toolName
+                    + " could not be resolved to image data for the model.";
+            messages.add(ChatMessage.user(limitation));
+            return;
+        }
+        messages.add(ChatMessage.user(
+                "Screenshot image(s) from " + toolName + " (attachments " + attachmentIds
+                        + "). Inspect the image and verify UI state; identify the strategy "
+                        + "and observations honestly.", dataUrls));
+    }
+
+    private boolean supportsVision(String providerId, String modelId) {
+        if (providers == null || providerId == null || modelId == null) {
+            return false;
+        }
+        try {
+            for (ModelDefinition model : providers.listModels(providerId)) {
+                if (modelId.equals(model.id())) {
+                    for (String capability : model.capabilities()) {
+                        if (capability != null && (capability.equalsIgnoreCase("vision")
+                                || capability.equalsIgnoreCase("image")
+                                || capability.equalsIgnoreCase("images"))) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // model discovery unavailable: do not assume image support
+        }
+        return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static AttachmentService resolveAttachmentService(Map<String, Object> services) {
+        if (services == null) {
+            return null;
+        }
+        Object raw = services.get("attachmentService");
+        if (raw instanceof AttachmentService service) {
+            return service;
+        }
+        if (raw instanceof java.util.function.Supplier<?> supplier) {
+            try {
+                Object supplied = supplier.get();
+                if (supplied instanceof AttachmentService service) {
+                    return service;
+                }
+            } catch (RuntimeException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private String extractOutput(String resultJson) {

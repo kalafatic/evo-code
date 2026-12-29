@@ -34,6 +34,11 @@ window.DCodeSessions = (function () {
     async function load(list, filter) {
         list.innerHTML = '';
         const needle = String(filter || '').toLowerCase();
+        const selection = DCodeApp.createMultiSelection({
+            rowSelector: '.list-item.selectable'
+        });
+        selection.setContainer(list);
+        const byId = new Map();
         try {
             const workspaces = await DCodeApi.get('/api/v1/workspaces');
             for (const workspace of workspaces) {
@@ -47,7 +52,9 @@ window.DCodeSessions = (function () {
                         continue;
                     }
                     const li = document.createElement('li');
-                    li.className = 'list-item';
+                    li.className = 'list-item selectable';
+                    li.setAttribute('data-select-key', session.id);
+                    byId.set(session.id, session);
                     const title = document.createElement('div');
                     title.className = 'item-title';
                     title.textContent = session.title || session.id;
@@ -57,8 +64,35 @@ window.DCodeSessions = (function () {
                         + ' · ' + session.agentRole;
                     li.appendChild(title);
                     li.appendChild(sub);
-                    li.onclick = () => DCodeApp.openSession(session);
+                    li.onclick = (event) => {
+                        const clicked = selection.click(event, session.id);
+                        if (clicked.multi) { return; }
+                        DCodeApp.openSession(session);
+                    };
                     li.oncontextmenu = (event) => {
+                        const keys = selection.context(event, session.id);
+                        const selected = keys.map((key) => byId.get(key))
+                            .filter(Boolean);
+                        if (selected.length > 1) {
+                            const items = [{
+                                label: 'Delete ' + selected.length + ' sessions…',
+                                danger: true,
+                                action: () => deleteSessions(selected, list)
+                            }];
+                            if (selected.some((s) => s.state === 'RUNNING')) {
+                                items.push({
+                                    label: 'Cancel execution',
+                                    action: () => cancelSessions(selected, list)
+                                });
+                            }
+                            items.push({
+                                label: 'CLEAN…',
+                                action: () => window.DCodeClean.open('SESSIONS_CHATS',
+                                    () => DCodeApp.refreshWorkspaces())
+                            });
+                            DCodeApp.showContextMenu(event, items);
+                            return;
+                        }
                         DCodeApp.showContextMenu(event, [
                             {
                                 label: 'Open',
@@ -145,6 +179,44 @@ window.DCodeSessions = (function () {
         } catch (e) {
             DCodeApp.reportError('delete session', e);
         }
+    }
+
+    async function deleteSessions(sessions, list) {
+        const names = sessions.map((s) => s.title || s.id);
+        const shown = names.length > 6
+            ? names.slice(0, 6).join(', ') + ' … (+' + (names.length - 6) + ' more)'
+            : names.join(', ');
+        if (!confirm('Delete ' + sessions.length + ' sessions?\n\n' + shown
+            + '\n\nTheir message histories are removed as well.')) {
+            return;
+        }
+        const failures = [];
+        for (const session of sessions) {
+            try {
+                await DCodeApi.del('/api/v1/sessions/' + session.id);
+                DCodeApp.logConsole('system', 'session deleted: ' + session.id);
+            } catch (e) {
+                failures.push((session.title || session.id) + ': ' + (e.message || e));
+            }
+        }
+        if (failures.length) {
+            DCodeApp.reportError('delete sessions', new Error(failures.join('; ')));
+        }
+        load(list);
+    }
+
+    async function cancelSessions(sessions, list) {
+        const running = sessions.filter((s) => s.state === 'RUNNING');
+        for (const session of running) {
+            try {
+                await DCodeApi.post('/api/v1/sessions/' + session.id + '/cancel');
+                DCodeApp.logConsole('system',
+                    'cancellation requested for ' + session.id);
+            } catch (e) {
+                DCodeApp.reportError('cancel session ' + session.id, e);
+            }
+        }
+        load(list);
     }
 
     function copyText(text) {

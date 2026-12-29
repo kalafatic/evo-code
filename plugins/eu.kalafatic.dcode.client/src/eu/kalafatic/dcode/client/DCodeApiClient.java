@@ -136,6 +136,13 @@ public final class DCodeApiClient {
                 .thenApply(this::parseWorkspace);
     }
 
+    /** Removes a repository registration from a workspace (files on disk are untouched). */
+    public CompletableFuture<Workspace> removeRepository(String workspaceId,
+                                                         String repositoryId) {
+        return delete("/api/v1/workspaces/" + workspaceId + "/repositories/"
+                + repositoryId).thenApply(this::parseWorkspace);
+    }
+
     public CompletableFuture<JsonNode> repositoryStatus(String workspaceId, String repositoryId) {
         return get("/api/v1/workspaces/" + workspaceId + "/repositories/"
                 + repositoryId + "/status");
@@ -404,6 +411,38 @@ public final class DCodeApiClient {
 
     public CompletableFuture<JsonNode> tools() {
         return get("/api/v1/tools");
+    }
+
+    /** Read-only desktop automation status for WYSIWYG views. */
+    public CompletableFuture<JsonNode> desktopStatus(String sessionId) {
+        return get("/api/v1/desktop/status"
+                + (sessionId == null || sessionId.isBlank()
+                ? "" : "?sessionId=" + urlEncode(sessionId)));
+    }
+
+    /** Bounded desktop screenshot preview (base64 PNG in JSON). */
+    public CompletableFuture<JsonNode> desktopScreenshot(String sessionId, int maxWidth,
+                                                         int maxHeight) {
+        String query = "?maxWidth=" + Math.max(320, Math.min(1920, maxWidth))
+                + "&maxHeight=" + Math.max(240, Math.min(1200, maxHeight))
+                + (sessionId == null || sessionId.isBlank()
+                ? "" : "&sessionId=" + urlEncode(sessionId));
+        return get("/api/v1/desktop/screenshot" + query);
+    }
+
+    /** Bounded accessibility tree for the active/window/app scope. */
+    public CompletableFuture<JsonNode> desktopTree(String sessionId, String windowId) {
+        StringBuilder query = new StringBuilder();
+        if (sessionId != null && !sessionId.isBlank()) {
+            query.append("sessionId=").append(urlEncode(sessionId));
+        }
+        if (windowId != null && !windowId.isBlank()) {
+            if (query.length() > 0) {
+                query.append('&');
+            }
+            query.append("windowId=").append(urlEncode(windowId));
+        }
+        return get("/api/v1/desktop/tree" + (query.length() > 0 ? "?" + query : ""));
     }
 
     public CompletableFuture<JsonNode> testProvider(String providerId) {

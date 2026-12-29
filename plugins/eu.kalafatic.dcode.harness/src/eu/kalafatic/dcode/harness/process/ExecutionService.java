@@ -164,12 +164,22 @@ public final class ExecutionService {
      * captured asynchronously. The caller blocks via {@link Execution#await()}.
      */
     public Execution start(ExecutionSpec spec) throws IOException {
+        return start(spec, List.of());
+    }
+
+    /**
+     * Starts a process with optional additional writable build output directories inside
+     * the workspace (used for read-only verification roles running builds/tests).
+     */
+    public Execution start(ExecutionSpec spec, List<Path> additionalWritablePaths)
+            throws IOException {
         java.util.Map<String, String> environment = new java.util.LinkedHashMap<>(
                 System.getenv());
         sanitizeEnvironment(environment);
         environment.putAll(spec.environment());
         ProcessSandbox.Plan plan = ProcessSandbox.prepare(spec.command(), spec.cwd(),
-                spec.workspaceRoot(), environment, spec.readOnlyWorkspace());
+                spec.workspaceRoot(), environment, spec.readOnlyWorkspace(),
+                additionalWritablePaths);
         ProcessBuilder builder = new ProcessBuilder(plan.command());
         if (spec.cwd() != null) {
             builder.directory(spec.cwd().toFile());

@@ -1,0 +1,53 @@
+{
+  "domain": "autonomous_engineering",
+  "systems": {
+    "evo-code": {
+      "tasks_total": 6,
+      "tasks_accepted": 6,
+      "acceptance_completion_rate": 1.0,
+      "api_reported_completed": 0,
+      "api_completion_rate": 0.0,
+      "human_interventions_performed": 0,
+      "human_approvals_required": 5,
+      "total_tool_calls": 64,
+      "mean_tool_calls_per_task": 10.67,
+      "failed_tool_or_test_attempts": 13,
+      "workflows_exercised": {
+        "workflow1_understand_diagnose_fix_test": "java-bugfix",
+        "workflow3_feature_across_modules_update_tests": "java-multimodule/java-feature",
+        "test_generation_and_validation": "java-testgen"
+      },
+      "workflows_defined_not_executed": [
+        "workflow2_architecture_refactoring",
+        "workflow4_failing_build_recovery",
+        "workflow5_background_process_multi_tool_sandbox",
+        "workflow6_incorrect_assumption_adaptation",
+        "workflow7_multi_agent_delegation_architect_build_tester_reviewer"
+      ]
+    },
+    "opencode": {
+      "tasks_total": 6,
+      "tasks_accepted": 6,
+      "acceptance_completion_rate": 1.0,
+      "api_reported_completed": 5,
+      "api_completion_rate": 0.833,
+      "human_interventions_performed": 0,
+      "human_approvals_required": 0,
+      "total_tool_calls": 65,
+      "mean_tool_calls_per_task": 10.83,
+      "failed_tool_or_test_attempts": 0,
+      "workflows_exercised": {
+        "workflow1_understand_diagnose_fix_test": "java-bugfix",
+        "workflow3_feature_across_modules_update_tests": "java-multimodule/java-feature",
+        "test_generation_and_validation": "java-testgen"
+      },
+      "workflows_defined_not_executed": [
+        "workflow2_architecture_refactoring",
+        "workflow4_failing_build_recovery",
+        "workflow5_background_process_multi_tool_sandbox",
+        "workflow6_incorrect_assumption_adaptation",
+        "workflow7_multi_agent_delegation_architect_build_tester_reviewer"
+      ]
+    }
+  }
+}

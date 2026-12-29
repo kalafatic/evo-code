@@ -18,6 +18,7 @@ Bundle-ClassPath: .,
  lib/jackson-core-2.20.0.jar,
  lib/jackson-databind-2.20.0.jar
 Export-Package: eu.kalafatic.dcode.harness.agent,
+ eu.kalafatic.dcode.harness.desktop,
  eu.kalafatic.dcode.harness.change,
  eu.kalafatic.dcode.harness.context,
  eu.kalafatic.dcode.harness.eto,

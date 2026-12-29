@@ -73,11 +73,15 @@ def ensure_opencode_config() -> Path:
 
 
 def run_opencode_task(workdir: Path, prompt: str, timeout: float = 240.0,
-                      model_id: str | None = None, evidence_log: Path | None = None) -> dict:
-    config_home = ensure_opencode_config()
+                      model_id: str | None = None, evidence_log: Path | None = None,
+                      config_home_override: Path | None = None,
+                      home_override: Path | None = None) -> dict:
+    config_home = config_home_override or ensure_opencode_config()
     model = model_id or SELECTED_MODEL["benchmark_model_id"]
     env = dict(os.environ)
     env["XDG_CONFIG_HOME"] = str(config_home)
+    if home_override is not None:
+        env["HOME"] = str(home_override)
     env["PWD"] = str(workdir)
     env.pop("OLDPWD", None)
     t0 = time.perf_counter()
@@ -144,3 +148,64 @@ def run_opencode_task(workdir: Path, prompt: str, timeout: float = 240.0,
         "text": final_text,
         "events_count": len(events),
     }
+
+
+# ---------------------------------------------------------------------------
+# Qwen3.8 primary benchmark configuration (clean stock config, isolated XDG)
+# ---------------------------------------------------------------------------
+def ensure_qwen38_config() -> Path:
+    """Writes a clean stock OpenCode config for the Qwen3.8 benchmark model.
+
+    Unlike the legacy MIMO helper this does not inherit user-defined custom agents:
+    the reference system runs its standard/default agent with the same model, same
+    Ollama endpoint, 32K context and output limit as the primary comparison.
+    """
+    from benchmark.core.qwen38_config import (MODEL, OPENCODE_CONFIG_HOME,
+                                              OPENCODE_MODEL, OPENCODE_HOME, OLLAMA_URL)
+    cfg_dir = Path(OPENCODE_CONFIG_HOME) / "opencode"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    cfg_path = cfg_dir / "opencode.jsonc"
+    cfg = {
+        "$schema": "https://opencode.ai/config.json",
+        "model": f"ollama/{OPENCODE_MODEL}",
+        "providers": {
+            "ollama": {
+                "name": "Ollama Local",
+                "package": "@opencode/ai/providers/openai-compatible",
+                "settings": {
+                    "baseURL": OLLAMA_URL + "/v1",
+                    "timeout": 3600000,
+                    "headerTimeout": 3600000,
+                    "chunkTimeout": 3600000,
+                },
+                "models": {
+                    OPENCODE_MODEL: {
+                        "name": "Qwen3.8 27B Dense Q4_K_M (32K)",
+                        "capabilities": {
+                            "tools": True,
+                            "input": ["text"],
+                            "output": ["text"],
+                            "reasoning": {"supported": True},
+                        },
+                        "limit": {
+                            "context": MODEL["context_length"],
+                            "output": MODEL["max_output_tokens"],
+                        },
+                    }
+                },
+            }
+        },
+    }
+    cfg_path.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    return Path(OPENCODE_HOME)
+
+
+def run_qwen38_task(workdir: Path, prompt: str, timeout: float = 900.0,
+                    evidence_log: Path | None = None,
+                    config_home: Path | None = None) -> dict:
+    from benchmark.core.qwen38_config import OPENCODE_MODEL, OPENCODE_HOME
+    opencode_home = Path(config_home) if config_home is not None else ensure_qwen38_config()
+    return run_opencode_task(workdir, prompt, timeout=timeout,
+                             model_id=OPENCODE_MODEL, evidence_log=evidence_log,
+                             config_home_override=opencode_home / ".config",
+                             home_override=opencode_home)

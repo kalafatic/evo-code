@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import eu.kalafatic.dcode.client.BackendIdentity;
 import eu.kalafatic.dcode.client.ConnectionState;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import org.eclipse.jface.action.Action;
 import org.eclipse.jface.action.IMenuListener;
@@ -21,7 +22,9 @@ import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.ui.part.ViewPart;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Runtime &amp; Models: the single navigation panel for inference resources.
@@ -51,7 +54,7 @@ public final class RuntimeExplorerView extends ViewPart implements Ui.Refreshabl
         runtimesLabel.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
 
         runtimesTable = new Table(root, SWT.BORDER | SWT.FULL_SELECTION
-                | SWT.SINGLE | SWT.V_SCROLL);
+                | SWT.MULTI | SWT.V_SCROLL);
         runtimesTable.setHeaderVisible(true);
         runtimesTable.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
         TableColumn nameColumn = new TableColumn(runtimesTable, SWT.LEFT);
@@ -68,7 +71,7 @@ public final class RuntimeExplorerView extends ViewPart implements Ui.Refreshabl
         modelsLabel.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
 
         modelsTable = new Table(root, SWT.BORDER | SWT.FULL_SELECTION
-                | SWT.SINGLE | SWT.V_SCROLL);
+                | SWT.MULTI | SWT.V_SCROLL);
         modelsTable.setHeaderVisible(true);
         modelsTable.setLayoutData(new GridData(GridData.FILL_BOTH));
         TableColumn modelColumn = new TableColumn(modelsTable, SWT.LEFT);
@@ -83,6 +86,9 @@ public final class RuntimeExplorerView extends ViewPart implements Ui.Refreshabl
 
         contributeActions();
         hookRuntimeMenu();
+        hookModelsMenu();
+        SelectionSupport.installRightClickSelection(runtimesTable);
+        SelectionSupport.installRightClickSelection(modelsTable);
         runtimesTable.addListener(SWT.Selection, event -> {
             JsonNode runtime = selectedRuntime();
             if (runtime != null) {
@@ -132,73 +138,81 @@ public final class RuntimeExplorerView extends ViewPart implements Ui.Refreshabl
         manager.addMenuListener(new IMenuListener() {
             @Override
             public void menuAboutToShow(IMenuManager menu) {
-                JsonNode runtime = selectedRuntime();
-                if (runtime == null) {
+                List<JsonNode> selected = selectedRuntimes();
+                if (selected.isEmpty()) {
+                    menu.add(new Action("Refresh") {
+                        @Override
+                        public void run() {
+                            refreshContent();
+                        }
+                    });
                     return;
                 }
-                String id = runtime.path("id").asText("");
-                menu.add(new Action("Test connection") {
+                JsonNode single = selected.size() == 1 ? selected.get(0) : null;
+                String singleId = single == null ? "" : single.path("id").asText("");
+                menu.add(new Action(selected.size() == 1 ? "Test connection"
+                        : "Test " + selected.size() + " Connections") {
                     @Override
                     public void run() {
-                        Ui.run(RuntimeConnection.instance().api().testRuntime(id),
-                                result -> Ui.log(result.path("success").asBoolean()
-                                        ? "success" : "warning", "Runtime " + id
-                                        + ": " + result.path("message").asText()),
-                                "test runtime");
-                        refreshContent();
-                    }
-                });
-                menu.add(new Action("Refresh models") {
-                    @Override
-                    public void run() {
-                        loadModels();
-                    }
-                });
-                menu.add(new Action(runtime.path("enabled").asBoolean()
-                        ? "Disable" : "Enable") {
-                    @Override
-                    public void run() {
-                        Ui.run(RuntimeConnection.instance().api().setRuntimeEnabled(id,
-                                        !runtime.path("enabled").asBoolean()),
-                                json -> refreshContent(),
-                                "toggle runtime");
-                    }
-                });
-                menu.add(new Action("Set as default") {
-                    @Override
-                    public void run() {
-                        Ui.run(RuntimeConnection.instance().api()
-                                        .setDefaultRuntime(id, null),
-                                json -> {
-                                    Ui.log("runtime", id + " is now the default");
-                                    Ui.refreshAll();
-                                }, "set default runtime");
-                    }
-                });
-                menu.add(new Action("Edit…") {
-                    @Override
-                    public void run() {
-                        new RuntimeDialog(getViewSite().getShell(), runtime).open();
-                        refreshContent();
-                    }
-                });
-                menu.add(new Action("Remove") {
-                    @Override
-                    public void run() {
-                        boolean confirmed = org.eclipse.jface.dialogs.MessageDialog
-                                .openConfirm(getViewSite().getShell(), "Remove runtime",
-                                        "Remove the registration '" + id + "'?\n"
-                                                + "Models and data on the external "
-                                                + "runtime are untouched.");
-                        if (!confirmed) {
-                            return;
+                        for (JsonNode runtime : selected) {
+                            String id = runtime.path("id").asText("");
+                            Ui.run(RuntimeConnection.instance().api().testRuntime(id),
+                                    result -> Ui.log(result.path("success").asBoolean()
+                                            ? "success" : "warning", "Runtime " + id
+                                            + ": " + result.path("message").asText()),
+                                    "test runtime " + id);
                         }
-                        Ui.run(RuntimeConnection.instance().api().deleteRuntime(id),
-                                json -> {
-                                    Ui.log("runtime", "Registration " + id
-                                            + " removed (external data untouched)");
-                                    refreshContent();
-                                }, "remove runtime");
+                        refreshContent();
+                    }
+                });
+                if (single != null) {
+                    menu.add(new Action("Refresh models") {
+                        @Override
+                        public void run() {
+                            selectedRuntimeId = singleId;
+                            loadModels();
+                        }
+                    });
+                }
+                boolean allEnabled = selected.stream().allMatch(r -> r.path("enabled").asBoolean());
+                menu.add(new Action(allEnabled ? "Disable" : "Enable") {
+                    @Override
+                    public void run() {
+                        setRuntimesEnabled(selected, !allEnabled);
+                    }
+                });
+                if (single != null) {
+                    menu.add(new Action("Set as default") {
+                        @Override
+                        public void run() {
+                            Ui.run(RuntimeConnection.instance().api()
+                                            .setDefaultRuntime(singleId, null),
+                                    json -> {
+                                        Ui.log("runtime", singleId + " is now the default");
+                                        Ui.refreshAll();
+                                    }, "set default runtime");
+                        }
+                    });
+                    menu.add(new Action("Edit…") {
+                        @Override
+                        public void run() {
+                            new RuntimeDialog(getViewSite().getShell(), single).open();
+                            refreshContent();
+                        }
+                    });
+                }
+                menu.add(new Action(selected.size() == 1 ? "Remove"
+                        : "Remove " + selected.size() + " Runtimes…") {
+                    @Override
+                    public void run() {
+                        removeRuntimes(selected);
+                    }
+                });
+                menu.add(new org.eclipse.jface.action.Separator());
+                menu.add(new Action("Refresh") {
+                    @Override
+                    public void run() {
+                        refreshContent();
                     }
                 });
             }
@@ -207,20 +221,111 @@ public final class RuntimeExplorerView extends ViewPart implements Ui.Refreshabl
         runtimesTable.setMenu(menu);
     }
 
-    private JsonNode selectedRuntime() {
-        int index = runtimesTable.getSelectionIndex();
-        if (index < 0 || index >= runtimes.size()) {
-            return null;
+    private void hookModelsMenu() {
+        MenuManager manager = new MenuManager();
+        manager.setRemoveAllWhenShown(true);
+        manager.addMenuListener(menu -> {
+            List<JsonNode> selected = SelectionSupport.selectedTableData(modelsTable,
+                    JsonNode.class);
+            if (selected.size() == 1) {
+                menu.add(new Action("Set as default") {
+                    @Override
+                    public void run() {
+                        selectModel();
+                    }
+                });
+            }
+            menu.add(new Action("Refresh models") {
+                @Override
+                public void run() {
+                    loadModels();
+                }
+            });
+        });
+        modelsTable.setMenu(manager.createContextMenu(modelsTable));
+    }
+
+    private void setRuntimesEnabled(List<JsonNode> selected, boolean enabled) {
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        for (JsonNode runtime : selected) {
+            String id = runtime.path("id").asText("");
+            operations.add(RuntimeConnection.instance().api()
+                    .setRuntimeEnabled(id, enabled)
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(id + " (" + error.getMessage() + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
         }
-        return runtimes.get(index);
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    if (!failures.isEmpty()) {
+                        Ui.log("error", "Runtime update failed: "
+                                + SelectionSupport.summarize(failures));
+                    }
+                    refreshContent();
+                }));
+    }
+
+    private void removeRuntimes(List<JsonNode> selected) {
+        if (selected.isEmpty()) {
+            return;
+        }
+        List<String> ids = selected.stream().map(r -> r.path("id").asText("")).toList();
+        String title = selected.size() == 1 ? "Remove runtime" : "Remove runtimes";
+        String message = "Remove " + (selected.size() == 1 ? "the registration '"
+                + ids.get(0) + "'" : selected.size() + " runtime registrations")
+                + "?\n\n" + SelectionSupport.summarize(ids)
+                + "\n\nModels and data on the external runtimes are untouched.";
+        if (!org.eclipse.jface.dialogs.MessageDialog.openConfirm(getViewSite().getShell(),
+                title, message)) {
+            return;
+        }
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (String id : ids) {
+            operations.add(RuntimeConnection.instance().api().deleteRuntime(id)
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(id + " (" + error.getMessage() + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = ids.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("runtime", ok + " registration(s) removed "
+                                + "(external data untouched)");
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Runtime removal failed: " + failure);
+                    }
+                    refreshContent();
+                }));
+    }
+
+    private List<JsonNode> selectedRuntimes() {
+        return SelectionSupport.selectedTableData(runtimesTable, JsonNode.class);
+    }
+
+    private JsonNode selectedRuntime() {
+        List<JsonNode> selected = selectedRuntimes();
+        return selected.isEmpty() ? null : selected.get(0);
     }
 
     private void selectModel() {
-        int index = modelsTable.getSelectionIndex();
-        if (index < 0 || index >= models.size() || selectedRuntimeId == null) {
+        List<JsonNode> selected = SelectionSupport.selectedTableData(modelsTable,
+                JsonNode.class);
+        if (selected.size() != 1 || selectedRuntimeId == null) {
             return;
         }
-        JsonNode model = models.get(index);
+        JsonNode model = selected.get(0);
         String modelId = model.path("id").asText("");
         Ui.run(RuntimeConnection.instance().api().setDefaultRuntime(selectedRuntimeId,
                         modelId),

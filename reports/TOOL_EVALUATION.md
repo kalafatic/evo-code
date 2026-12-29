@@ -1,66 +1,95 @@
-# Tool Evaluation
+# Tool Evaluation — EVO-Code with Qwen3.8
 
-Tool catalog: **26 tools** in isolated EVO-Code server.
+Generated: 2026-12-27T20:46:43.294102+00:00
 
-Checks: **15/15 passed** (success rate 1).
+## Summary
 
-Latency median/min/max (s): 0.0424 / 0 / 3.1581.
+| Metric | Value |
+|---|---|
+| Registered tools (catalog) | 26 |
+| Checks passed / total | 15/15 |
+| Success rate | 1 |
+| Median latency (s) | 0.0598 |
+| Min / max latency (s) | 0 / 3.1441 |
+| Multi-tool workflow | PASS |
+| Multi-tool elapsed (s) | 2.041 |
+| EVO-Code domain score | 1 |
+| OpenCode score (observed tool events only) | 1 |
 
-## Catalog
-
-| Tool | Read-only | Scope | Description |
-| --- | --- | --- | --- |
-| delegate_task | False | WORKSPACE | Delegate one or more bounded engineering subtasks to specialist sub-agents with distinct roles (and optionally distinct models). Supply a single 'task' (plus optional 'role') or a 'tasks' array of {"task","role","providerId","modelId","dependencies","ownsFiles"} to run several subtasks concurrently. Returns a structured result (or an array of results). Roles: ANALYZER, ARCHITECT, PLANNER, REVIEWER, TESTER, DOCUMENTER, MAIN. |
-| git_commit | False | REPOSITORY | Commit all working-tree changes of a workspace repository. Requires a writable repository and an explicit commit message. |
-| edit_file | False | WORKSPACE | Replace an exact text block inside a workspace file. Fails when the old text occurs zero or more than once. |
-| run_tests | False | REPOSITORY | Run the test suite of a workspace repository and report success or failure. |
-| write_file | False | WORKSPACE | Create or overwrite a text file inside the workspace. |
-| pde_validate_tycho | True | REPOSITORY | Validate a module's pom.xml for Tycho usage: packaging, tycho-maven-plugin and a target-platform reference. Reports concrete issues. |
-| java_analyze_imports | True | REPOSITORY | Analyze the imports of a Java source file: resolution status and usage counts (unused and unresolved imports are reported). |
-| pde_inspect_bundle | True | REPOSITORY | Inspect an OSGi/Eclipse plugin bundle: manifest headers, imported and exported packages, extension points and extensions. |
-| java_ast_summary | True | REPOSITORY | Parse a Java source file with type resolution and report its types, methods, fields, imports and method calls. |
-| git_status | True | REPOSITORY | Report git state of a workspace repository: branch, cleanliness, changed files. |
-| read_file | True | WORKSPACE | Read a text file inside the workspace (bounded size). |
-| list_files | True | WORKSPACE | List files and directories in the workspace (bounded). |
-| java_resolve_type | True | REPOSITORY | Resolve a type by (fully qualified) name in a repository project and report its kind, superclass, interfaces, source location and methods. |
-| java_rename | False | REPOSITORY | Rename a Java type, method or field with reference updating and verify the result with compiler diagnostics. |
-| java_get_diagnostics | True | REPOSITORY | Compile all sources of a Java module with the Eclipse compiler and report errors and warnings (real dependency checking). |
-| java_type_hierarchy | True | REPOSITORY | Report the supertype and subtype hierarchies of a type. |
-| java_call_hierarchy | True | REPOSITORY | Report the callers of a method in a Java source file. |
-| search_code | True | WORKSPACE | Search file contents in the workspace with a regular expression (bounded). |
-| git_diff | True | REPOSITORY | Unified diff of a repository's uncommitted changes. |
-| java_project_structure | True | REPOSITORY | Discover Java projects (Maven modules, Eclipse projects, OSGi bundles) in a repository and report their structure and classpath. |
-| run_build | False | REPOSITORY | Build a workspace repository with its detected build technology (Maven/Gradle wrapper preferred) and report success or failure with log output. |
-| java_find_implementations | True | REPOSITORY | Find all implementors of an interface type (or a method of it). |
-| shell | False | WORKSPACE | Execute a shell command inside the workspace (bounded, cancellable). Potentially destructive; results are audited. |
-| pde_analyze_dependencies | True | WORKSPACE | Resolve OSGi package imports against all exported packages of the workspace bundles and report unresolved imports per bundle. |
-| java_analyze_dependencies | True | REPOSITORY | Analyze the dependencies of a Java module: Maven dependencies, reactor modules and (for OSGi bundles) manifest imports/exports. |
-| java_find_references | True | REPOSITORY | Find all references to a type or method in a repository project. |
-
-## Checks
+## Live tool checks
 
 | Tool | Category | Expected | Actual | Outcome | Latency (s) | Error |
-| --- | --- | --- | --- | --- | --- | --- |
-| read_file | file | ok | ok | pass | 0.0518 |  |
-| read_file | file/error | error | error | pass | 0.0186 | No such file: does-not-exist.txt |
-| write_file | file | ok | ok | pass | 0.0354 |  |
-| edit_file | file | ok | ok | pass | 0.0284 |  |
-| edit_file | file/error | error | error | pass | 0.0255 | oldText not found in src/notes.txt |
-| search_code | search | ok | ok | pass | 0.0377 |  |
-| list_files | exploration | ok | ok | pass | 0.0239 |  |
-| shell | terminal | ok | ok | pass | 0.0457 |  |
-| shell | terminal/error | error | error | pass | 0.0457 | Command exited with code 7: exit 7  |
-| shell | terminal/timeout | error | error | pass | 1.1059 | Command timed out after 1s: sleep 5 |
-| git_status | git | ok | ok | pass | 3.1581 |  |
-| git_diff | git | ok | ok | pass | 0.0424 |  |
-| run_build | build | ok | ok | pass | 1.8391 |  |
-| run_tests | test | ok | ok | pass | 1.9643 |  |
-| shell | validation | error | error | pass | 0 |  |
+|---|---|---|---|---|---|---|
+| read_file | file | OK | OK | pass | 0.0598 |  |
+| read_file | file/error | ERROR | ERROR | pass | 0.0119 | No such file: does-not-exist.txt |
+| write_file | file | OK | OK | pass | 0.0429 |  |
+| edit_file | file | OK | OK | pass | 0.0474 |  |
+| edit_file | file/error | ERROR | ERROR | pass | 0.0311 | oldText not found in src/notes.txt |
+| search_code | search | OK | OK | pass | 0.0392 |  |
+| list_files | exploration | OK | OK | pass | 0.0214 |  |
+| shell | terminal | OK | OK | pass | 0.3799 |  |
+| shell | terminal/error | ERROR | ERROR | pass | 0.2341 | Command exited with code 7: exit 7  |
+| shell | terminal/timeout | ERROR | ERROR | pass | 1.1699 | Command timed out after 1s: sleep 5 |
+| git_status | git | OK | OK | pass | 3.1441 |  |
+| git_diff | git | OK | OK | pass | 0.0629 |  |
+| run_build | build | OK | OK | pass | 2.0444 |  |
+| run_tests | test | OK | OK | pass | 2.1624 |  |
+| shell | validation | ERROR | ERROR | pass | 0 |  |
+
+## Tool success rate by category
+
+| Category | Passed | Total | Rate |
+|---|---|---|---|
+| build | 1 | 1 | 1 |
+| exploration | 1 | 1 | 1 |
+| file | 5 | 5 | 1 |
+| git | 2 | 2 | 1 |
+| search | 1 | 1 | 1 |
+| terminal | 3 | 3 | 1 |
+| test | 1 | 1 | 1 |
+| validation | 1 | 1 | 1 |
 
 ## Multi-tool workflow
 
-`search_read_edit_build` passed=True in 1.894s.
+`search → read → edit → build`: passed=PASS, elapsed=2.041 s.
+Steps: `[{"ok": true, "error": ""}, {"ok": true, "error": ""}, {"ok": true, "error": ""}, {"ok": true, "error": ""}]`
 
-## Comparison notes
+## Observed agent tool usage
 
-OpenCode was exercised via full agent runs with the same MIMO model; observed tool events: `{"read": {"calls": 27, "completed": 27}, "shell": {"calls": 71, "completed": 71}, "glob": {"calls": 6, "completed": 6}, "execute": {"calls": 3, "completed": 3}, "grep": {"calls": 3, "completed": 3}, "generate_image": {"calls": 1, "completed": 1}, "subagent": {"calls": 1, "completed": 0}}`. A standalone OpenCode tool matrix was not measured, so OpenCode tool domain score is partial-coverage observed event completion rate only; Codex/Claude unavailable; Aider not tested.
+| Agent | Tool | Calls | Failed | Observed in runs |
+|---|---|---|---|---|
+| evo-code | list_files | 15 | 5 | qwen38-evo-code-java-bugfix-r1, qwen38-evo-code-java-bugfix-r3, qwen38-evo-code-java-feature-r1 |
+| evo-code | read_file | 19 | 4 | qwen38-evo-code-java-bugfix-r1, qwen38-evo-code-java-bugfix-r2, qwen38-evo-code-java-bugfix-r3 |
+| evo-code | run_tests | 10 | 4 | qwen38-evo-code-java-bugfix-r1, qwen38-evo-code-java-bugfix-r2, qwen38-evo-code-java-bugfix-r3 |
+| evo-code | edit_file | 6 | 0 | qwen38-evo-code-java-bugfix-r1, qwen38-evo-code-java-bugfix-r2, qwen38-evo-code-java-bugfix-r3 |
+| evo-code | delegate_task | 9 | 0 | qwen38-evo-code-java-bugfix-r1, qwen38-evo-code-java-bugfix-r2, qwen38-evo-code-java-bugfix-r3 |
+| evo-code | search_code | 1 | 0 | qwen38-evo-code-java-bugfix-r2 |
+| evo-code | write_file | 4 | 0 | qwen38-evo-code-java-feature-r1, qwen38-evo-code-java-multimodule-r1, qwen38-evo-code-java-testgen-r1 |
+| opencode | read | 19 | 0 | qwen38-opencode-java-bugfix-r1, qwen38-opencode-java-bugfix-r2, qwen38-opencode-java-bugfix-r3 |
+| opencode | glob | 3 | 0 | qwen38-opencode-java-bugfix-r1, qwen38-opencode-java-bugfix-r3, qwen38-opencode-java-testgen-r1 |
+| opencode | shell | 33 | 0 | qwen38-opencode-java-bugfix-r1, qwen38-opencode-java-bugfix-r2, qwen38-opencode-java-bugfix-r3 |
+| opencode | edit | 6 | 0 | qwen38-opencode-java-bugfix-r1, qwen38-opencode-java-bugfix-r2, qwen38-opencode-java-bugfix-r3 |
+| opencode | write | 4 | 0 | qwen38-opencode-java-feature-r1, qwen38-opencode-java-multimodule-r1, qwen38-opencode-java-testgen-r1 |
+
+## Qwen3.8 tool-calling behavior (direct backend probes)
+
+| Backend | Valid tool call | Continuation after tool result | Structured JSON | Notes |
+|---|---|---|---|---|
+| Ollama | PASS | PASS | PASS |  |
+| ENR native | FAIL | FAIL | FAIL |  |
+| llama.cpp | PASS | PASS | FAIL |  |
+
+## Tool ecosystem assessment
+
+- **Availability:** 26 tools registered in the isolated baseline EVO-Code product; catalog preserved in `benchmark/evidence/qwen38/domains/tools.json`.
+- **Failures:** 0 live checks failed; details in the checks table and diagnostics.
+- **Agent tool behavior:** tool-call validity and continuation are evaluated per backend above. Observed agent tool-event usage is recorded from actual runs; no synthetic tool usage was injected.
+- **Competitor direct matrix:** not executed for OpenCode; OpenCode capabilities are based on observed tool events/acceptance, not a direct tool matrix. Compare with the capability matrix in COMPETITIVE_COMPARISON.md.
+
+## Tool diagnostics
+
+- **D-003 [high] ENR native tool-call generation/continuation failed** — error={"error":"Model 'sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d' does not support tools (local ENR models are text-only)"}
+- **D-007 [low] evo-code produced failed tool calls during programming tasks** — 13 observed failed tool invocation(s): qwen38-evo-code-java-bugfix-r1:list_files=Not a directory: repo; qwen38-evo-code-java-bugfix-r1:read_file=No such file: repo/src/main/java/bench/NumberUtils.java; qwen38-evo-code-java-bugfix-r1:run_tests=Tests FAILED in repo (exit 1)
+Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySi…; qwen38-evo-code-java-bugfix-r2:run_tests=Tests FAILED in repo (exit 1)
+Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySi…; qwen38-evo-code-java-bugfix-r2:read_file=No such file: repo/src/main/java/bench/NumberUtils.java; qwen38-evo-code-java-bugfix-r3:run_tests=Tests FAILED in repo (exit 1)
+Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySi…

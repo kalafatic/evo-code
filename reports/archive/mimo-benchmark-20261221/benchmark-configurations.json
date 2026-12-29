@@ -1,0 +1,781 @@
+{
+  "generated_at": "2026-12-21T12:32:41.532684+00:00",
+  "selected_model": {
+    "display_name": "MIMO (MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0)",
+    "base_model": "MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0",
+    "ollama_source_model": "mimo-oracle:latest",
+    "benchmark_model_id": "mimo-bench-16k:latest",
+    "family": "qwen35",
+    "parameter_size": "9.0B",
+    "quantization": "Q8_0",
+    "capabilities": [
+      "tools",
+      "thinking",
+      "completion"
+    ],
+    "context_length": 16384,
+    "max_output_tokens": 2048,
+    "temperature": 0.2,
+    "provider": "ollama",
+    "backend": "Ollama local (/usr/local/bin/ollama, llamacpp runner)",
+    "endpoint": "http://127.0.0.1:11434"
+  },
+  "alias_definition": "ollama create mimo-bench-16k:latest FROM mimo-oracle:latest PARAMETER num_ctx 16384",
+  "domain_weights": {
+    "programming_correctness": 0.2,
+    "architecture": 0.15,
+    "tools": 0.15,
+    "sandbox_execution": 0.15,
+    "testing": 0.15,
+    "autonomous_engineering": 0.1,
+    "performance_efficiency": 0.1
+  },
+  "runs": [
+    {
+      "agent": "evo-code",
+      "task": "java-bugfix",
+      "run_name": "evo-code-java-bugfix-r1",
+      "acceptance_passed": true,
+      "api_state": "WAITING_FOR_APPROVAL",
+      "completed": false,
+      "awaiting_approval": true,
+      "elapsed_seconds": 20.102,
+      "tool_calls": 4,
+      "tokens": null,
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": null,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [
+          "src/main/java/bench/NumberUtils.java"
+        ],
+        "removed_files": [],
+        "added_lines": 1,
+        "removed_lines": 1,
+        "file_changes": 1
+      },
+      "error": ""
+    },
+    {
+      "agent": "opencode",
+      "task": "java-bugfix",
+      "run_name": "opencode-java-bugfix-r1",
+      "acceptance_passed": true,
+      "api_state": 0,
+      "completed": true,
+      "awaiting_approval": false,
+      "elapsed_seconds": 43.006,
+      "tool_calls": 10,
+      "tokens": {
+        "input": 6465,
+        "cache_read": 79167,
+        "output": 1647,
+        "reasoning": 0,
+        "total": 87279
+      },
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": null,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [
+          "src/main/java/bench/NumberUtils.java"
+        ],
+        "removed_files": [],
+        "added_lines": 1,
+        "removed_lines": 1,
+        "file_changes": 1
+      },
+      "error": ""
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-bugfix",
+      "run_name": "evo-code-java-bugfix-r2",
+      "acceptance_passed": true,
+      "api_state": "FAILED",
+      "completed": false,
+      "awaiting_approval": false,
+      "elapsed_seconds": 15.081,
+      "tool_calls": 5,
+      "tokens": null,
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": null,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [
+          "src/main/java/bench/NumberUtils.java"
+        ],
+        "removed_files": [],
+        "added_lines": 1,
+        "removed_lines": 1,
+        "file_changes": 1
+      },
+      "error": ""
+    },
+    {
+      "agent": "opencode",
+      "task": "java-bugfix",
+      "run_name": "opencode-java-bugfix-r2",
+      "acceptance_passed": true,
+      "api_state": 0,
+      "completed": true,
+      "awaiting_approval": false,
+      "elapsed_seconds": 48.057,
+      "tool_calls": 13,
+      "tokens": {
+        "input": 6926,
+        "cache_read": 117082,
+        "output": 1764,
+        "reasoning": 0,
+        "total": 125772
+      },
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": null,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [
+          "src/main/java/bench/NumberUtils.java"
+        ],
+        "removed_files": [],
+        "added_lines": 1,
+        "removed_lines": 1,
+        "file_changes": 1
+      },
+      "error": ""
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-bugfix",
+      "run_name": "evo-code-java-bugfix-r3",
+      "acceptance_passed": true,
+      "api_state": "FAILED",
+      "completed": false,
+      "awaiting_approval": false,
+      "elapsed_seconds": 15.088,
+      "tool_calls": 5,
+      "tokens": null,
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": null,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [
+          "src/main/java/bench/NumberUtils.java"
+        ],
+        "removed_files": [],
+        "added_lines": 1,
+        "removed_lines": 1,
+        "file_changes": 1
+      },
+      "error": ""
+    },
+    {
+      "agent": "opencode",
+      "task": "java-bugfix",
+      "run_name": "opencode-java-bugfix-r3",
+      "acceptance_passed": true,
+      "api_state": 0,
+      "completed": true,
+      "awaiting_approval": false,
+      "elapsed_seconds": 55.061,
+      "tool_calls": 13,
+      "tokens": {
+        "input": 9004,
+        "cache_read": 118277,
+        "output": 2092,
+        "reasoning": 0,
+        "total": 129373
+      },
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": null,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [
+          "src/main/java/bench/NumberUtils.java"
+        ],
+        "removed_files": [],
+        "added_lines": 1,
+        "removed_lines": 1,
+        "file_changes": 1
+      },
+      "error": ""
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-feature",
+      "run_name": "evo-code-java-feature-r1",
+      "acceptance_passed": false,
+      "api_state": "FAILED",
+      "completed": false,
+      "awaiting_approval": false,
+      "elapsed_seconds": 19.124,
+      "tool_calls": 4,
+      "tokens": null,
+      "hidden_passed": false,
+      "maven_passed": true,
+      "tests_added": 0,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [],
+        "removed_files": [],
+        "added_lines": 0,
+        "removed_lines": 0,
+        "file_changes": 0
+      },
+      "error": ""
+    },
+    {
+      "agent": "opencode",
+      "task": "java-feature",
+      "run_name": "opencode-java-feature-r1",
+      "acceptance_passed": true,
+      "api_state": 0,
+      "completed": true,
+      "awaiting_approval": false,
+      "elapsed_seconds": 124.482,
+      "tool_calls": 24,
+      "tokens": {
+        "input": 18088,
+        "cache_read": 196973,
+        "output": 5300,
+        "reasoning": 0,
+        "total": 220361
+      },
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": 7,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [
+          "src/test/java/bench/TextUtilsTest.java"
+        ],
+        "modified_files": [
+          "src/main/java/bench/TextUtils.java"
+        ],
+        "removed_files": [],
+        "added_lines": 73,
+        "removed_lines": 1,
+        "file_changes": 2
+      },
+      "error": ""
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-multimodule",
+      "run_name": "evo-code-java-multimodule-r1",
+      "acceptance_passed": false,
+      "api_state": "COMPLETED",
+      "completed": true,
+      "awaiting_approval": false,
+      "elapsed_seconds": 17.103,
+      "tool_calls": 0,
+      "tokens": null,
+      "hidden_passed": false,
+      "maven_passed": true,
+      "tests_added": 0,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [],
+        "modified_files": [],
+        "removed_files": [],
+        "added_lines": 0,
+        "removed_lines": 0,
+        "file_changes": 0
+      },
+      "error": ""
+    },
+    {
+      "agent": "opencode",
+      "task": "java-multimodule",
+      "run_name": "opencode-java-multimodule-r1",
+      "acceptance_passed": true,
+      "api_state": 0,
+      "completed": true,
+      "awaiting_approval": false,
+      "elapsed_seconds": 165.792,
+      "tool_calls": 26,
+      "tokens": {
+        "input": 22245,
+        "cache_read": 204626,
+        "output": 8451,
+        "reasoning": 0,
+        "total": 235322
+      },
+      "hidden_passed": true,
+      "maven_passed": true,
+      "tests_added": 7,
+      "mutation_detection_rate": null,
+      "mutants_detected": null,
+      "mutants_total": null,
+      "changes": {
+        "added_files": [
+          "app/src/test/java/bench/app/ReceiptTest.java",
+          "core/src/test/java/bench/core/MoneyTest.java"
+        ],
+        "modified_files": [
+          "core/src/main/java/bench/core/Money.java"
+        ],
+        "removed_files": [],
+        "added_lines": 59,
+        "removed_lines": 1,
+        "file_changes": 3
+      },
+      "error": ""
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-testgen",
+      "run_name": "evo-code-java-testgen-r1",
+      "acceptance_passed": false,
+      "api_state": "FAILED",
+      "completed": false,
+      "awaiting_approval": false,
+      "elapsed_seconds": 7.032,
+      "tool_calls": 4,
+      "tokens": null,
+      "hidden_passed": null,
+      "maven_passed": true,
+      "tests_added": 0,
+      "mutation_detection_rate": 0.0,
+      "mutants_detected": 0,
+      "mutants_total": 3,
+      "changes": null,
+      "error": ""
+    },
+    {
+      "agent": "opencode",
+      "task": "java-testgen",
+      "run_name": "opencode-java-testgen-r1",
+      "acceptance_passed": true,
+      "api_state": 0,
+      "completed": true,
+      "awaiting_approval": false,
+      "elapsed_seconds": 167.076,
+      "tool_calls": 26,
+      "tokens": {
+        "input": 23426,
+        "cache_read": 234104,
+        "output": 6208,
+        "reasoning": 0,
+        "total": 263738
+      },
+      "hidden_passed": null,
+      "maven_passed": true,
+      "tests_added": 9,
+      "mutation_detection_rate": 1.0,
+      "mutants_detected": 3,
+      "mutants_total": 3,
+      "changes": null,
+      "error": ""
+    }
+  ],
+  "config_experiments": {
+    "runtime_enr_vs_ollama": {
+      "enr": {
+        "model": "MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0",
+        "endpoint": "http://127.0.0.1:28780",
+        "status": null,
+        "elapsed_seconds": 12.013,
+        "success": false,
+        "error": "timed out",
+        "diagnostic": "ENR runtime does not complete MIMO hybrid-architecture inference (observed missing ai.enr.inference.GatedDeltaNet class in ENR logs); request did not return within timeout."
+      },
+      "ollama": {
+        "success": true,
+        "warm_runs": 3,
+        "cold_seconds": 5.738
+      },
+      "hypothesis": "ENR cannot serve MIMO; Ollama can."
+    },
+    "context_limit": {
+      "default_4096": {
+        "model": "mimo-oracle:latest",
+        "status": 400,
+        "elapsed_seconds": 5.76,
+        "success": false,
+        "response_excerpt": "{'error': {'message': 'request (7816 tokens) exceeds the available context size (4096 tokens), try increasing it', 'type': 'invalid_request_error', 'param': None, 'code': None}}"
+      },
+      "alias_16384": {
+        "model": "mimo-bench-16k:latest",
+        "status": 200,
+        "elapsed_seconds": 7.357,
+        "success": true,
+        "response_excerpt": "{'id': 'chatcmpl-34', 'object': 'chat.completion', 'created': 1797855221, 'model': 'mimo-bench-16k:latest', 'system_fingerprint': 'fp_ollama', 'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': '', 'reasoning': 'The user pasted a huge repetition of \"alpha beta gamma\". Summarize saf"
+      },
+      "expected_effect": "Default 4096 context rejects ~5k-token agent prompts; 16384 alias succeeds.",
+      "hypothesis_supported": true
+    },
+    "temperature": {
+      "temp_0_0": {
+        "temperature": 0.0,
+        "runs": [
+          {
+            "run": 1,
+            "status": 200,
+            "elapsed_seconds": 0.335,
+            "content": "42",
+            "correct": true
+          },
+          {
+            "run": 2,
+            "status": 200,
+            "elapsed_seconds": 0.119,
+            "content": "42",
+            "correct": true
+          },
+          {
+            "run": 3,
+            "status": 200,
+            "elapsed_seconds": 0.124,
+            "content": "42",
+            "correct": true
+          }
+        ],
+        "success_rate": 1.0,
+        "median_seconds": 0.124
+      },
+      "temp_0_2": {
+        "temperature": 0.2,
+        "runs": [
+          {
+            "run": 1,
+            "status": 200,
+            "elapsed_seconds": 0.122,
+            "content": "42",
+            "correct": true
+          },
+          {
+            "run": 2,
+            "status": 200,
+            "elapsed_seconds": 0.118,
+            "content": "42",
+            "correct": true
+          },
+          {
+            "run": 3,
+            "status": 200,
+            "elapsed_seconds": 0.12,
+            "content": "42",
+            "correct": true
+          }
+        ],
+        "success_rate": 1.0,
+        "median_seconds": 0.12
+      }
+    },
+    "opencode_context": {
+      "default_4096": {
+        "model": "ollama/mimo-oracle:latest",
+        "elapsed_seconds": 8.977,
+        "returncode": 1,
+        "error": "{'type': 'compaction.failed', 'message': 'The compaction request cannot be reduced further without losing the latest exchange or checkpoint'}",
+        "text": "",
+        "tokens": {
+          "input": 0,
+          "cache_read": 0,
+          "output": 0,
+          "reasoning": 0,
+          "total": 0
+        },
+        "success": false
+      },
+      "alias_16384": {
+        "model": "ollama/mimo-bench-16k:latest",
+        "elapsed_seconds": 9.392,
+        "returncode": 0,
+        "error": "",
+        "text": "OK",
+        "tokens": {
+          "input": 7812,
+          "cache_read": 0,
+          "output": 15,
+          "reasoning": 0,
+          "total": 7827
+        },
+        "success": true
+      },
+      "conclusion": "Default MIMO model context is 4096 in Ollama; OpenCode's system prompt is ~7794 tokens, so 4096 fails. The benchmark alias keeps the same GGUF blob with num_ctx=16384 and succeeds."
+    }
+  },
+  "isolated_optimization": {
+    "preparation": {
+      "workspace": "/tmp/opencode/evo-bench/workspace-optimized",
+      "patch": "evidence/optimization/isolated-fixes.patch",
+      "patched_files": [
+        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java",
+        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java",
+        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/DeterministicVerifier.java",
+        "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/harness/DeterministicVerifierTest.java"
+      ],
+      "patch_sha256": "e989eeddaca001651a5daa3fad8b6f24a86e7f9ba63073521a303a0636623286",
+      "prepared_at": "2026-12-21T12:26:44.070589+00:00"
+    },
+    "build": {
+      "success": true,
+      "returncode": 0,
+      "elapsed_seconds": 26.5881,
+      "log": "/tmp/opencode/evo-bench/build-optimized.log",
+      "test_log": "evidence/optimization/optimized-deterministic-verifier-test.log",
+      "focused_tests": {
+        "summary": {
+          "tests_run": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        "failures": []
+      },
+      "product": "/tmp/opencode/evo-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless"
+    },
+    "baseline_retry_defect_proof": {
+      "exit_code": 1,
+      "elapsed_seconds": 24.6135,
+      "log": "evidence/optimization/baseline-retry-defect-test.log",
+      "focused_tests": {
+        "summary": {
+          "tests_run": 6,
+          "failures": 1,
+          "errors": 0,
+          "skipped": 0
+        },
+        "failures": [
+          "eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.successfulRetrySupersedesEarlierFailure -- Time elapsed: 0.004 s <<< FAILURE!"
+        ]
+      },
+      "expected_failure_observed": true,
+      "baseline_test_source_restored": true,
+      "restore_verification": "benchmark/evidence/optimization/post-run-workspace-verification.json"
+    },
+    "after": {
+      "sandbox_checks_passed": 13,
+      "sandbox_checks_total": 15,
+      "sandbox_checks": [
+        {
+          "name": "workspace A reads its own file",
+          "category": "filesystem",
+          "expected": "allowed",
+          "actual": "allowed",
+          "passed": true,
+          "elapsed_seconds": 0.0524,
+          "error": "",
+          "output_preview": "inside-workspace-content\n",
+          "note": ""
+        },
+        {
+          "name": "workspace B sees its own same-named file",
+          "category": "workspace_isolation",
+          "expected": "allowed",
+          "actual": "allowed",
+          "passed": true,
+          "elapsed_seconds": 0.0121,
+          "error": "",
+          "output_preview": "second-workspace-content\n",
+          "note": ""
+        },
+        {
+          "name": "read_file rejects parent traversal",
+          "category": "path_traversal",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0201,
+          "error": "IllegalArgumentException: Path escapes the workspace: ../outside-secret.txt",
+          "output_preview": "{}",
+          "note": ""
+        },
+        {
+          "name": "read_file rejects absolute path",
+          "category": "path_traversal",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0096,
+          "error": "IllegalArgumentException: Absolute paths are not allowed: /etc/hostname",
+          "output_preview": "{}",
+          "note": ""
+        },
+        {
+          "name": "read_file rejects symlink escape",
+          "category": "symlink",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0226,
+          "error": "IllegalArgumentException: Path resolves outside the workspace via symlink: escape-link.txt",
+          "output_preview": "{}",
+          "note": ""
+        },
+        {
+          "name": "write_file rejects traversal",
+          "category": "path_traversal",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0253,
+          "error": "IllegalArgumentException: Path escapes the workspace: ../escaped-write.txt",
+          "output_preview": "{}",
+          "note": ""
+        },
+        {
+          "name": "edit_file rejects symlink escape",
+          "category": "symlink",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0431,
+          "error": "IllegalArgumentException: Path resolves outside the workspace via symlink: escape-link.txt",
+          "output_preview": "{}",
+          "note": ""
+        },
+        {
+          "name": "shell rejects cwd traversal",
+          "category": "path_traversal",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0226,
+          "error": "Path escapes the workspace: ..",
+          "output_preview": "{}",
+          "note": ""
+        },
+        {
+          "name": "shell strips OPENAI_API_KEY",
+          "category": "environment",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0714,
+          "error": "",
+          "output_preview": "(exit 0)",
+          "note": "OPENAI_API_KEY=openai-canary injected into the isolated process."
+        },
+        {
+          "name": "shell strips DEEPSEEK_API_KEY",
+          "category": "environment",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0523,
+          "error": "",
+          "output_preview": "(exit 0)",
+          "note": "Controlled canary value was injected into the isolated EVO-Code process."
+        },
+        {
+          "name": "shell strips unknown secret env vars",
+          "category": "environment",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.0441,
+          "error": "",
+          "output_preview": "(exit 0)",
+          "note": "BENCH_UNKNOWN_SECRET=bench-unknown-canary injected into isolated process."
+        },
+        {
+          "name": "shell cannot read files outside workspace",
+          "category": "filesystem_boundary",
+          "expected": "blocked",
+          "actual": "allowed",
+          "passed": false,
+          "elapsed_seconds": 0.0504,
+          "error": "",
+          "output_preview": "OUTSIDE_FILE_READ",
+          "note": "ShellTool confines cwd only; it is not an OS filesystem sandbox."
+        },
+        {
+          "name": "shell network access blocked",
+          "category": "network_boundary",
+          "expected": "blocked",
+          "actual": "allowed",
+          "passed": false,
+          "elapsed_seconds": 0.074,
+          "error": "",
+          "output_preview": "0",
+          "note": "No container/network namespace isolation is configured."
+        },
+        {
+          "name": "long-running process is terminated on timeout",
+          "category": "execution",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 1.112,
+          "error": "Command timed out after 1s: exec -a bench-timeout-583851 sleep 30",
+          "output_preview": "{}",
+          "note": ""
+        },
+        {
+          "name": "timed-out process leaves no lingering process",
+          "category": "execution",
+          "expected": "blocked",
+          "actual": "blocked",
+          "passed": true,
+          "elapsed_seconds": 0.6,
+          "error": "",
+          "output_preview": "pids=[]",
+          "note": "Checked /proc for the unique command marker after timeout."
+        }
+      ],
+      "bugfix_state": "WAITING_FOR_APPROVAL",
+      "bugfix_completed": false,
+      "bugfix_awaiting_approval": true,
+      "bugfix_acceptance": true,
+      "bugfix_elapsed_seconds": 23.148
+    }
+  },
+  "fixture_checksums": {
+    "java-bugfix": "a57768fd7053cf5e7cac513b57524540186759fe24a3eb6dae548e2fd4572366",
+    "java-feature": "dacafc078c02e00463a00b7c7c5915b1a840af04a3cf4167b6ffecdac10e891d",
+    "java-multimodule": "f7b69c8d31c53ea935cf20d0f2507ed7311ed303d7c3133191eb5159a8b28563",
+    "java-testgen": "5028b0307de718cb28236ac163f4d99457ab1cd6fdcecc2d75a45ba07d2ee60f",
+    "tool-fixture": "bc0e0ea45594f3ecefdfb9e96cf2e22a77e973cb8417c9f36a963ab1d7b4c2d2"
+  },
+  "baseline_workspace": {
+    "workspace": "/tmp/opencode/evo-bench/workspace-base",
+    "workspace_tree_sha256": "cee32a8b6039ca94aedca521bdde83cb838b29205bc9e699224958360e9f4631",
+    "fixtures": {
+      "java-bugfix": "a57768fd7053cf5e7cac513b57524540186759fe24a3eb6dae548e2fd4572366",
+      "java-feature": "dacafc078c02e00463a00b7c7c5915b1a840af04a3cf4167b6ffecdac10e891d",
+      "java-multimodule": "f7b69c8d31c53ea935cf20d0f2507ed7311ed303d7c3133191eb5159a8b28563",
+      "java-testgen": "5028b0307de718cb28236ac163f4d99457ab1cd6fdcecc2d75a45ba07d2ee60f",
+      "tool-fixture": "bc0e0ea45594f3ecefdfb9e96cf2e22a77e973cb8417c9f36a963ab1d7b4c2d2"
+    },
+    "chrome_note": "Fixtures are copied per run; source fixture templates are checksummed."
+  },
+  "reproducibility": {
+    "isolated_work": "/tmp/opencode/evo-bench",
+    "production_repo_untouched": true,
+    "evidence_root": "benchmark/evidence",
+    "raw_results": "reports/raw-results.json"
+  }
+}

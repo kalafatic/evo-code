@@ -1,0 +1,387 @@
+{
+  "domain": "performance",
+  "task_rows": [
+    {
+      "agent": "evo-code",
+      "task": "java-bugfix",
+      "run_name": "qwen38-evo-code-java-bugfix-r1",
+      "elapsed_seconds": 183.934,
+      "tool_calls": 11,
+      "tokens": {
+        "iterations": 10,
+        "prompt_tokens_reported": 64361,
+        "completion_tokens_reported": 939,
+        "reasoning_tokens_reported": 180,
+        "estimated_prompt_tokens_total": 35006,
+        "estimated_prompt_tokens_max": 5406,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 8700
+      },
+      "server_stats_before": {
+        "pid": 2273496,
+        "rss_kb": 2412,
+        "cpu_ticks": 0,
+        "threads": 1
+      },
+      "server_stats_after": {
+        "pid": 2273496,
+        "rss_kb": 2412,
+        "cpu_ticks": 0,
+        "threads": 1
+      }
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-bugfix",
+      "run_name": "qwen38-evo-code-java-bugfix-r2",
+      "elapsed_seconds": 146.448,
+      "tool_calls": 12,
+      "tokens": {
+        "iterations": 12,
+        "prompt_tokens_reported": 89612,
+        "completion_tokens_reported": 877,
+        "reasoning_tokens_reported": 256,
+        "estimated_prompt_tokens_total": 52971,
+        "estimated_prompt_tokens_max": 5895,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 9305
+      },
+      "server_stats_before": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      },
+      "server_stats_after": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      }
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-bugfix",
+      "run_name": "qwen38-evo-code-java-bugfix-r3",
+      "elapsed_seconds": 151.468,
+      "tool_calls": 9,
+      "tokens": {
+        "iterations": 9,
+        "prompt_tokens_reported": 61795,
+        "completion_tokens_reported": 908,
+        "reasoning_tokens_reported": 217,
+        "estimated_prompt_tokens_total": 35445,
+        "estimated_prompt_tokens_max": 5286,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 8485
+      },
+      "server_stats_before": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      },
+      "server_stats_after": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      }
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-feature",
+      "run_name": "qwen38-evo-code-java-feature-r1",
+      "elapsed_seconds": 169.685,
+      "tool_calls": 8,
+      "tokens": {
+        "iterations": 8,
+        "prompt_tokens_reported": 43370,
+        "completion_tokens_reported": 1326,
+        "reasoning_tokens_reported": 325,
+        "estimated_prompt_tokens_total": 21553,
+        "estimated_prompt_tokens_max": 4107,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 6983
+      },
+      "server_stats_before": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      },
+      "server_stats_after": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      }
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-multimodule",
+      "run_name": "qwen38-evo-code-java-multimodule-r1",
+      "elapsed_seconds": 525.819,
+      "tool_calls": 16,
+      "tokens": {
+        "iterations": 11,
+        "prompt_tokens_reported": 84785,
+        "completion_tokens_reported": 3550,
+        "reasoning_tokens_reported": 1462,
+        "estimated_prompt_tokens_total": 49204,
+        "estimated_prompt_tokens_max": 7780,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 11538
+      },
+      "server_stats_before": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      },
+      "server_stats_after": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      }
+    },
+    {
+      "agent": "evo-code",
+      "task": "java-testgen",
+      "run_name": "qwen38-evo-code-java-testgen-r1",
+      "elapsed_seconds": 371.367,
+      "tool_calls": 8,
+      "tokens": {
+        "iterations": 8,
+        "prompt_tokens_reported": 49023,
+        "completion_tokens_reported": 2816,
+        "reasoning_tokens_reported": 520,
+        "estimated_prompt_tokens_total": 26234,
+        "estimated_prompt_tokens_max": 5508,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 8649
+      },
+      "server_stats_before": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      },
+      "server_stats_after": {
+        "pid": 2284800,
+        "rss_kb": 2416,
+        "cpu_ticks": 0,
+        "threads": 1
+      }
+    },
+    {
+      "agent": "opencode",
+      "task": "java-bugfix",
+      "run_name": "qwen38-opencode-java-bugfix-r1",
+      "elapsed_seconds": 459.08,
+      "tool_calls": 12,
+      "tokens": {
+        "input": 11711,
+        "cache_read": 89666,
+        "output": 1671,
+        "reasoning": 0,
+        "total": 103048
+      },
+      "server_stats_before": null,
+      "server_stats_after": null
+    },
+    {
+      "agent": "opencode",
+      "task": "java-bugfix",
+      "run_name": "qwen38-opencode-java-bugfix-r2",
+      "elapsed_seconds": 279.194,
+      "tool_calls": 10,
+      "tokens": {
+        "input": 3696,
+        "cache_read": 87030,
+        "output": 1672,
+        "reasoning": 0,
+        "total": 92398
+      },
+      "server_stats_before": null,
+      "server_stats_after": null
+    },
+    {
+      "agent": "opencode",
+      "task": "java-bugfix",
+      "run_name": "qwen38-opencode-java-bugfix-r3",
+      "elapsed_seconds": 242.37,
+      "tool_calls": 11,
+      "tokens": {
+        "input": 3515,
+        "cache_read": 85733,
+        "output": 1477,
+        "reasoning": 0,
+        "total": 90725
+      },
+      "server_stats_before": null,
+      "server_stats_after": null
+    },
+    {
+      "agent": "opencode",
+      "task": "java-feature",
+      "run_name": "qwen38-opencode-java-feature-r1",
+      "elapsed_seconds": 305.068,
+      "tool_calls": 8,
+      "tokens": {
+        "input": 2228,
+        "cache_read": 82502,
+        "output": 1992,
+        "reasoning": 0,
+        "total": 86722
+      },
+      "server_stats_before": null,
+      "server_stats_after": null
+    },
+    {
+      "agent": "opencode",
+      "task": "java-multimodule",
+      "run_name": "qwen38-opencode-java-multimodule-r1",
+      "elapsed_seconds": 724.119,
+      "tool_calls": 14,
+      "tokens": {
+        "input": 6184,
+        "cache_read": 89457,
+        "output": 2280,
+        "reasoning": 0,
+        "total": 97921
+      },
+      "server_stats_before": null,
+      "server_stats_after": null
+    },
+    {
+      "agent": "opencode",
+      "task": "java-testgen",
+      "run_name": "qwen38-opencode-java-testgen-r1",
+      "elapsed_seconds": 900.065,
+      "tool_calls": 10,
+      "tokens": {
+        "input": 2405,
+        "cache_read": 81093,
+        "output": 3379,
+        "reasoning": 0,
+        "total": 86877
+      },
+      "server_stats_before": null,
+      "server_stats_after": null
+    }
+  ],
+  "tools": {
+    "median_latency_seconds": 0.0598,
+    "min_latency_seconds": 0,
+    "max_latency_seconds": 3.1441
+  },
+  "sandbox_performance": {
+    "workspace_create_seconds": 0.0248,
+    "shell_startup_seconds": 0.243,
+    "file_read_20_seconds": 0.4513,
+    "file_write_10_seconds": 0.3435,
+    "concurrent_shell_5_seconds": 0.2391,
+    "concurrent_shell_success": 5,
+    "concurrent_shell_results": [
+      {
+        "index": 0,
+        "ok": true,
+        "output": "job0",
+        "error": "",
+        "elapsed_seconds": 0.2214
+      },
+      {
+        "index": 1,
+        "ok": true,
+        "output": "job1",
+        "error": "",
+        "elapsed_seconds": 0.209
+      },
+      {
+        "index": 2,
+        "ok": true,
+        "output": "job2",
+        "error": "",
+        "elapsed_seconds": 0.2191
+      },
+      {
+        "index": 3,
+        "ok": true,
+        "output": "job3",
+        "error": "",
+        "elapsed_seconds": 0.2338
+      },
+      {
+        "index": 4,
+        "ok": true,
+        "output": "job4",
+        "error": "",
+        "elapsed_seconds": 0.2219
+      }
+    ],
+    "evo_launcher_stats": {
+      "pid": 2438493,
+      "rss_kb": 2412,
+      "cpu_ticks": 0,
+      "threads": 1
+    },
+    "evo_server_stats": {
+      "pid": 2438494,
+      "rss_kb": 315084,
+      "cpu_ticks": 1300,
+      "threads": 99
+    },
+    "evo_server_children": [
+      {
+        "pid": 2438494,
+        "rss_kb": 315084,
+        "cpu_ticks": 1300,
+        "threads": 99
+      }
+    ],
+    "ollama_pids": [
+      6861
+    ],
+    "ollama_stats": [
+      {
+        "pid": 6861,
+        "rss_kb": 48064,
+        "cpu_ticks": 1490877,
+        "threads": 41
+      }
+    ],
+    "server_startup_seconds": 2.547
+  },
+  "backends_measured": [
+    "enr",
+    "llamacpp",
+    "ollama"
+  ],
+  "notes": "Agent tasks run on Qwen3.8 via Ollama qwen3.8-bench-32k:latest (same weights); OpenCode uses clean stock config; EVO-Code uses isolated baseline product."
+}

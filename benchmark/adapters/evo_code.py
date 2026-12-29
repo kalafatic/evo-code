@@ -17,7 +17,8 @@ class EvoCodeServer:
     def __init__(self, product_path: Path, home: Path, port: int,
                  runtime_id: str = "ollama", runtime_type: str = "ollama",
                  endpoint: str = OLLAMA_URL, model_id: str | None = None,
-                 extra_env: dict | None = None, log_path: Path | None = None):
+                 extra_env: dict | None = None, log_path: Path | None = None,
+                 runtime_configuration: dict | None = None):
         self.product_path = Path(product_path)
         self.home = Path(home)
         self.port = port
@@ -26,6 +27,7 @@ class EvoCodeServer:
         self.endpoint = endpoint
         self.model_id = model_id or SELECTED_MODEL["benchmark_model_id"]
         self.extra_env = extra_env or {}
+        self.runtime_configuration = runtime_configuration or {}
         self.log_path = Path(log_path) if log_path else self.home.parent / "evo-code.log"
         self.base_url = f"http://127.0.0.1:{port}"
         self.proc: subprocess.Popen | None = None
@@ -64,7 +66,7 @@ class EvoCodeServer:
                 "endpoint": self.endpoint,
                 "enabled": True,
                 "default": True,
-                "configuration": {},
+                "configuration": self.runtime_configuration,
             }],
         }
         (data_dir / "runtimes.json").write_text(json.dumps(runtimes, indent=2), encoding="utf-8")

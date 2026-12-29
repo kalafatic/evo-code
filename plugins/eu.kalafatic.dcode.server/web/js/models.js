@@ -167,9 +167,16 @@ window.DCodeModelManager = (function () {
             }
             const list = document.createElement('ul');
             list.className = 'list';
+            const selection = DCodeApp.createMultiSelection({
+                rowSelector: '.list-item.selectable'
+            });
+            selection.setContainer(list);
+            const byId = new Map();
             for (const model of models) {
+                byId.set(model.id, model);
                 const item = document.createElement('li');
-                item.className = 'list-item model-row';
+                item.className = 'list-item model-row selectable';
+                item.setAttribute('data-select-key', model.id);
                 const title = document.createElement('div');
                 title.className = 'item-title';
                 const size = model.size_bytes > 0
@@ -181,7 +188,8 @@ window.DCodeModelManager = (function () {
                 const remove = document.createElement('button');
                 remove.className = 'btn small';
                 remove.textContent = 'Remove';
-                remove.onclick = async () => {
+                remove.onclick = async (event) => {
+                    if (event) { event.stopPropagation(); }
                     if (!confirm('Remove ' + model.id + ' from ' + provider + '?')) {
                         return;
                     }
@@ -196,10 +204,25 @@ window.DCodeModelManager = (function () {
                     }
                 };
                 item.appendChild(remove);
+                item.onclick = (event) => selection.click(event, model.id);
                 item.oncontextmenu = (event) => {
                     if (window.DCodeApp && DCodeApp.showContextMenu) {
                         event.preventDefault();
                         event.stopPropagation();
+                        const keys = selection.context(event, model.id);
+                        const selected = keys.map((key) => byId.get(key))
+                            .filter(Boolean);
+                        if (selected.length > 1) {
+                            DCodeApp.showContextMenu(event, [
+                                {
+                                    label: 'Remove ' + selected.length + ' models…',
+                                    danger: true,
+                                    action: () => removeModels(provider, selected)
+                                },
+                                { label: 'CLEAN…', action: () => window.DCodeClean.open('EVO_MODELS', () => refreshInstalled()) }
+                            ]);
+                            return;
+                        }
                         DCodeApp.showContextMenu(event, [
                             { label: 'CLEAN…', action: () => window.DCodeClean.open('EVO_MODELS', () => refreshInstalled()) },
                             { label: 'Remove', danger: true, action: () => remove.click() }
@@ -212,6 +235,31 @@ window.DCodeModelManager = (function () {
         } catch (e) {
             box.appendChild(empty('Installed models unavailable: ' + e.message));
         }
+    }
+
+    async function removeModels(provider, models) {
+        const ids = models.map((model) => model.id);
+        const shown = ids.length > 6
+            ? ids.slice(0, 6).join(', ') + ' … (+' + (ids.length - 6) + ' more)'
+            : ids.join(', ');
+        if (!confirm('Remove ' + ids.length + ' models from ' + provider + '?\n\n'
+            + shown)) {
+            return;
+        }
+        const failures = [];
+        for (const id of ids) {
+            try {
+                await DCodeApi.del('/api/v1/models/' + encodeURIComponent(provider)
+                    + '/' + encodeURIComponent(id));
+                DCodeApp.logConsole('system', 'removed ' + provider + '/' + id);
+            } catch (e) {
+                failures.push(id + ': ' + (e.message || e));
+            }
+        }
+        if (failures.length) {
+            DCodeApp.reportError('remove models', new Error(failures.join('; ')));
+        }
+        refreshInstalled();
     }
 
     function renderDownloadsBox(box, data) {

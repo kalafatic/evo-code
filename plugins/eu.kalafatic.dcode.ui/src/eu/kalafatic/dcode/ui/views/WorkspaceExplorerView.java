@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import eu.kalafatic.dcode.core.model.Workspace;
 import eu.kalafatic.dcode.ui.DesktopActions;
 import eu.kalafatic.dcode.ui.RuntimeConnection;
+import eu.kalafatic.dcode.ui.SelectionSupport;
 import eu.kalafatic.dcode.ui.Ui;
 import eu.kalafatic.dcode.ui.editors.DCodeFileEditorInput;
 import org.eclipse.jface.action.Action;
@@ -23,6 +24,9 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.part.ViewPart;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -35,6 +39,7 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
 
     private Tree tree;
     private org.eclipse.swt.widgets.Label status;
+    private int workspaceCount;
 
     @Override
     public void createPartControl(Composite parent) {
@@ -43,7 +48,7 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
         status = new org.eclipse.swt.widgets.Label(root, SWT.WRAP);
         status.setLayoutData(new org.eclipse.swt.layout.GridData(
                 org.eclipse.swt.layout.GridData.FILL_HORIZONTAL));
-        tree = new Tree(root, SWT.BORDER | SWT.V_SCROLL | SWT.H_SCROLL);
+        tree = new Tree(root, SWT.BORDER | SWT.V_SCROLL | SWT.H_SCROLL | SWT.MULTI);
         tree.setLayoutData(new org.eclipse.swt.layout.GridData(
                 org.eclipse.swt.layout.GridData.FILL_BOTH));
         getViewSite().getActionBars().getToolBarManager().add(new Action("Refresh") {
@@ -83,6 +88,8 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
         });
         hookContextMenu();
         hookDoubleClick();
+        SelectionSupport.installRightClickSelection(tree);
+        tree.addListener(SWT.Selection, event -> updateSelectionStatus());
         refreshContent();
     }
 
@@ -176,6 +183,18 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
                 }, "open folder as workspace", error -> refreshContent());
     }
 
+    private void updateSelectionStatus() {
+        if (status == null || status.isDisposed()) {
+            return;
+        }
+        int selected = tree.getSelection().length;
+        if (selected > 1) {
+            status.setText(selected + " items selected — right-click for bulk actions");
+        } else if (workspaceCount > 0) {
+            status.setText(workspaceCount + " workspace(s)");
+        }
+    }
+
     private void hookContextMenu() {
         MenuManager manager = new MenuManager();
         manager.setRemoveAllWhenShown(true);
@@ -184,16 +203,30 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
             public void menuAboutToShow(IMenuManager menu) {
                 TreeItem[] selection = tree.getSelection();
                 if (selection.length == 0) {
+                    fillBackgroundMenu(menu);
                     return;
                 }
-                TreeItem item = selection[0];
-                Object data = item.getData();
-                if (data instanceof Workspace workspace) {
-                    fillWorkspaceMenu(menu, workspace);
-                } else if (data instanceof RepoNode repoNode) {
-                    fillRepositoryMenu(menu, repoNode);
-                } else if (data instanceof FileNode fileNode) {
-                    fillFileMenu(menu, fileNode);
+                List<Workspace> workspaces =
+                        SelectionSupport.selectedTreeData(tree, Workspace.class);
+                List<RepoNode> repositories =
+                        SelectionSupport.selectedTreeData(tree, RepoNode.class);
+                List<FileNode> files =
+                        SelectionSupport.selectedTreeData(tree, FileNode.class);
+                int kinds = (workspaces.isEmpty() ? 0 : 1)
+                        + (repositories.isEmpty() ? 0 : 1)
+                        + (files.isEmpty() ? 0 : 1);
+                if (kinds == 1) {
+                    if (!workspaces.isEmpty()) {
+                        fillWorkspaceMenu(menu, workspaces);
+                    } else if (!repositories.isEmpty()) {
+                        fillRepositoryMenu(menu, repositories);
+                    } else {
+                        fillFileMenu(menu, files);
+                    }
+                } else if (kinds == 0) {
+                    fillBackgroundMenu(menu);
+                } else {
+                    fillMixedMenu(menu, workspaces, repositories, files);
                 }
             }
         });
@@ -201,23 +234,75 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
         tree.setMenu(menu);
     }
 
-    private void fillWorkspaceMenu(IMenuManager menu, Workspace workspace) {
+    private void fillBackgroundMenu(IMenuManager menu) {
         menu.add(new Action("New Workspace…") {
             @Override
             public void run() {
                 openNewWorkspaceDialog();
             }
         });
-        menu.add(new Action("Edit Workspace…") {
+        menu.add(new Action("Refresh") {
             @Override
             public void run() {
-                editWorkspace(workspace);
+                refreshContent();
             }
         });
-        menu.add(new Action("Remove Workspace…") {
+    }
+
+    private void fillMixedMenu(IMenuManager menu, List<Workspace> workspaces,
+                               List<RepoNode> repositories, List<FileNode> files) {
+        if (!workspaces.isEmpty()) {
+            addWorkspaceBulkActions(menu, workspaces);
+        }
+        if (!repositories.isEmpty()) {
+            menu.add(new Action(repositories.size() == 1 ? "Remove Repository…"
+                    : "Remove " + repositories.size() + " Repositories…") {
+                @Override
+                public void run() {
+                    removeRepositories(repositories);
+                }
+            });
+        }
+        if (!files.isEmpty()) {
+            addFileBulkActions(menu, files);
+        }
+        menu.add(new Separator());
+        menu.add(new Action("Refresh") {
             @Override
             public void run() {
-                removeWorkspace(workspace);
+                refreshContent();
+            }
+        });
+        menu.add(new Action("CLEAN…") {
+            @Override
+            public void run() {
+                eu.kalafatic.dcode.ui.clean.CleanSupport.run(tree.getShell(),
+                        "PROJECTS");
+            }
+        });
+    }
+
+    private void fillWorkspaceMenu(IMenuManager menu, List<Workspace> selected) {
+        Workspace workspace = selected.size() == 1 ? selected.get(0) : null;
+        menu.add(new Action("New Workspace…") {
+            @Override
+            public void run() {
+                openNewWorkspaceDialog();
+            }
+        });
+        if (workspace != null) {
+            menu.add(new Action("Edit Workspace…") {
+                @Override
+                public void run() {
+                    editWorkspace(workspace);
+                }
+            });
+        }
+        menu.add(new Action(selected.size() == 1 ? "Remove Workspace…"
+                : "Remove " + selected.size() + " Workspaces…") {
+            @Override
+            public void run() {
+                removeWorkspaces(selected);
             }
         });
         menu.add(new Separator());
@@ -227,23 +312,58 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
                 refreshContent();
             }
         });
-        menu.add(new Action("Copy Path") {
+        menu.add(new Action(selected.size() == 1 ? "Copy Path" : "Copy Paths") {
             @Override
             public void run() {
-                copyToClipboard(workspace.rootPath());
+                copyPaths(selected.stream().map(Workspace::rootPath)
+                        .filter(p -> p != null && !p.isBlank()).toList());
             }
         });
-        menu.add(new Action("Open Terminal") {
-            @Override
-            public void run() {
-                DesktopActions.openTerminalIn(workspace.rootPath());
-            }
-        });
+        if (selected.size() == 1) {
+            menu.add(new Action("Open Terminal") {
+                @Override
+                public void run() {
+                    DesktopActions.openTerminalIn(workspace.rootPath());
+                }
+            });
+        }
         menu.add(new Separator());
         menu.add(new Action("CLEAN…") {
             @Override
             public void run() {
                 eu.kalafatic.dcode.ui.clean.CleanSupport.run(tree.getShell(), "PROJECTS");
+            }
+        });
+    }
+
+    private void addWorkspaceBulkActions(IMenuManager menu, List<Workspace> selected) {
+        Workspace workspace = selected.size() == 1 ? selected.get(0) : null;
+        menu.add(new Action("New Workspace…") {
+            @Override
+            public void run() {
+                openNewWorkspaceDialog();
+            }
+        });
+        if (workspace != null) {
+            menu.add(new Action("Edit Workspace…") {
+                @Override
+                public void run() {
+                    editWorkspace(workspace);
+                }
+            });
+        }
+        menu.add(new Action(selected.size() == 1 ? "Remove Workspace…"
+                : "Remove " + selected.size() + " Workspaces…") {
+            @Override
+            public void run() {
+                removeWorkspaces(selected);
+            }
+        });
+        menu.add(new Action(selected.size() == 1 ? "Copy Path" : "Copy Paths") {
+            @Override
+            public void run() {
+                copyPaths(selected.stream().map(Workspace::rootPath)
+                        .filter(p -> p != null && !p.isBlank()).toList());
             }
         });
     }
@@ -295,82 +415,145 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
         }, "edit workspace", error -> refreshContent());
     }
 
-    private void removeWorkspace(Workspace workspace) {
-        String root = workspace.rootPath() == null || workspace.rootPath().isBlank()
-                ? "(no root folder)" : workspace.rootPath();
-        if (!MessageDialog.openQuestion(tree.getShell(), "Remove workspace",
-                "Remove workspace '" + workspace.name() + "'?\n\n"
-                        + "Root: " + root + "\n\n"
-                        + "Repository registrations and session history for this "
-                        + "workspace will be deleted. Files on disk are NOT deleted.")) {
+    private void removeWorkspaces(List<Workspace> selected) {
+        if (selected.isEmpty()) {
             return;
         }
-        Ui.run(RuntimeConnection.instance().api().deleteWorkspace(workspace.id()),
-                json -> {
-                    Ui.log("success", "Workspace '" + workspace.name() + "' removed");
+        List<String> names = selected.stream().map(Workspace::name).toList();
+        String title = selected.size() == 1 ? "Remove workspace" : "Remove workspaces";
+        String message = selected.size() == 1
+                ? "Remove workspace '" + names.get(0) + "'?\n\nRoot: "
+                + (selected.get(0).rootPath() == null || selected.get(0).rootPath().isBlank()
+                ? "(no root folder)" : selected.get(0).rootPath())
+                + "\n\nRepository registrations and session history for this workspace "
+                + "will be deleted. Files on disk are NOT deleted."
+                : "Remove " + selected.size() + " workspaces?\n\n"
+                + SelectionSupport.summarize(names)
+                + "\n\nRepository registrations and session history for the selected "
+                + "workspaces will be deleted. Files on disk are NOT deleted.";
+        if (!MessageDialog.openQuestion(tree.getShell(), title, message)) {
+            return;
+        }
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (Workspace workspace : selected) {
+            String name = workspace.name();
+            operations.add(RuntimeConnection.instance().api()
+                    .deleteWorkspace(workspace.id())
+                    .handle((json, error) -> {
+                        if (error != null) {
+                            failures.add(name + " (" + rootCause(error) + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = selected.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("success", ok + " workspace(s) removed");
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Workspace removal failed: " + failure);
+                    }
                     refreshContent();
-                }, "remove workspace", error -> refreshContent());
+                }));
     }
 
-    private void fillRepositoryMenu(IMenuManager menu, RepoNode repoNode) {
-        menu.add(new Action("Git status") {
-            @Override
-            public void run() {
-                Ui.run(RuntimeConnection.instance().api().repositoryStatus(
-                                repoNode.workspace().id(), repoNode.repositoryId()),
-                        WorkspaceExplorerView.this::showJson,
-                        "git status");
-            }
-        });
-        menu.add(new Action("Diff") {
-            @Override
-            public void run() {
-                Ui.run(RuntimeConnection.instance().api().repositoryDiff(
-                                repoNode.workspace().id(), repoNode.repositoryId()),
-                        WorkspaceExplorerView.this::showJson,
-                        "git diff");
-            }
-        });
-        menu.add(new Action("Commit…") {
-            @Override
-            public void run() {
-                InputDialog dialog = new InputDialog(tree.getShell(), "Commit",
-                        "Commit message:", "", null);
-                if (dialog.open() == org.eclipse.jface.dialogs.Dialog.OK) {
-                    Ui.run(RuntimeConnection.instance().api().repositoryCommit(
-                                    repoNode.workspace().id(), repoNode.repositoryId(),
-                                    dialog.getValue(), null),
-                            json -> Ui.log("Commit: " + json.path("commit").asText()),
-                            "commit");
+    private static String rootCause(Throwable error) {
+        Throwable cursor = error;
+        while (cursor.getCause() != null && cursor.getCause() != cursor) {
+            cursor = cursor.getCause();
+        }
+        String message = cursor.getMessage();
+        return message == null || message.isBlank()
+                ? cursor.getClass().getSimpleName() : message;
+    }
+
+    private void fillRepositoryMenu(IMenuManager menu, List<RepoNode> selected) {
+        if (selected.size() == 1) {
+            RepoNode repoNode = selected.get(0);
+            menu.add(new Action("Git status") {
+                @Override
+                public void run() {
+                    Ui.run(RuntimeConnection.instance().api().repositoryStatus(
+                                    repoNode.workspace().id(), repoNode.repositoryId()),
+                            WorkspaceExplorerView.this::showJson,
+                            "git status");
                 }
-            }
-        });
-        menu.add(new Action("Pull") {
+            });
+            menu.add(new Action("Diff") {
+                @Override
+                public void run() {
+                    Ui.run(RuntimeConnection.instance().api().repositoryDiff(
+                                    repoNode.workspace().id(), repoNode.repositoryId()),
+                            WorkspaceExplorerView.this::showJson,
+                            "git diff");
+                }
+            });
+            menu.add(new Action("Commit…") {
+                @Override
+                public void run() {
+                    InputDialog dialog = new InputDialog(tree.getShell(), "Commit",
+                            "Commit message:", "", null);
+                    if (dialog.open() == org.eclipse.jface.dialogs.Dialog.OK) {
+                        Ui.run(RuntimeConnection.instance().api().repositoryCommit(
+                                        repoNode.workspace().id(), repoNode.repositoryId(),
+                                        dialog.getValue(), null),
+                                json -> Ui.log("Commit: " + json.path("commit").asText()),
+                                "commit");
+                    }
+                }
+            });
+            menu.add(new Action("Pull") {
+                @Override
+                public void run() {
+                    Ui.run(RuntimeConnection.instance().api().repositoryPull(
+                                    repoNode.workspace().id(), repoNode.repositoryId()),
+                            json -> Ui.log("Pull done"),
+                            "pull");
+                }
+            });
+            menu.add(new Action("Push") {
+                @Override
+                public void run() {
+                    Ui.run(RuntimeConnection.instance().api().repositoryPush(
+                                    repoNode.workspace().id(), repoNode.repositoryId()),
+                            json -> Ui.log("Push done"),
+                            "push");
+                }
+            });
+            menu.add(new Action("Java project structure") {
+                @Override
+                public void run() {
+                    Ui.run(RuntimeConnection.instance().api().executeTool(
+                                    "java_project_structure", activeSessionId(),
+                                    args("repository", repoNode.repositoryName())),
+                            json -> Ui.log("Java tooling: " + json.toString()),
+                            "java_project_structure");
+                }
+            });
+            menu.add(new Separator());
+        }
+        addRepositoryBulkActions(menu, selected);
+    }
+
+    private void addRepositoryBulkActions(IMenuManager menu, List<RepoNode> selected) {
+        if (selected.isEmpty()) {
+            return;
+        }
+        menu.add(new Action(selected.size() == 1 ? "Remove Repository…"
+                : "Remove " + selected.size() + " Repositories…") {
             @Override
             public void run() {
-                Ui.run(RuntimeConnection.instance().api().repositoryPull(
-                                repoNode.workspace().id(), repoNode.repositoryId()),
-                        json -> Ui.log("Pull done"),
-                        "pull");
+                removeRepositories(selected);
             }
         });
-        menu.add(new Action("Push") {
+        menu.add(new Action("Refresh") {
             @Override
             public void run() {
-                Ui.run(RuntimeConnection.instance().api().repositoryPush(
-                                repoNode.workspace().id(), repoNode.repositoryId()),
-                        json -> Ui.log("Push done"),
-                        "push");
-            }
-        });
-        menu.add(new Action("Java project structure") {
-            @Override
-            public void run() {
-                Ui.run(RuntimeConnection.instance().api().executeTool(
-                                "java_project_structure", activeSessionId(),
-                                args("repository", repoNode.repositoryName())),
-                        json -> Ui.log("Java tooling: " + json.toString()),
-                        "java_project_structure");
+                refreshContent();
             }
         });
         menu.add(new Separator());
@@ -383,59 +566,135 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
         });
     }
 
-    private void fillFileMenu(IMenuManager menu, FileNode fileNode) {
-        menu.add(new Action("Open") {
-            @Override
-            public void run() {
-                openFile(fileNode);
-            }
-        });
-        menu.add(new Action("Copy Path") {
-            @Override
-            public void run() {
-                copyToClipboard(fileNode.workspace().rootPath() + "/" + fileNode.path());
-            }
-        });
-        if (fileNode.directory()) {
-            menu.add(new Action("Open Terminal") {
+    private void removeRepositories(List<RepoNode> selected) {
+        if (selected.isEmpty()) {
+            return;
+        }
+        List<String> names = selected.stream()
+                .map(r -> r.repositoryName() + " (" + r.workspace().name() + ")")
+                .toList();
+        String title = selected.size() == 1 ? "Remove repository"
+                : "Remove repositories";
+        String message = "Remove " + (selected.size() == 1 ? "repository '"
+                + selected.get(0).repositoryName() + "'" : selected.size() + " repositories")
+                + "?\n\n" + SelectionSupport.summarize(names)
+                + "\n\nOnly repository registrations are removed. Files on disk are "
+                + "NOT deleted.";
+        if (!MessageDialog.openQuestion(tree.getShell(), title, message)) {
+            return;
+        }
+        List<String> failures = Collections.synchronizedList(new ArrayList<>());
+        List<CompletableFuture<Boolean>> operations = new ArrayList<>();
+        for (RepoNode node : selected) {
+            String label = node.repositoryName() + " (" + node.workspace().name() + ")";
+            operations.add(RuntimeConnection.instance().api()
+                    .removeRepository(node.workspace().id(), node.repositoryId())
+                    .handle((workspace, error) -> {
+                        if (error != null) {
+                            failures.add(label + " (" + rootCause(error) + ")");
+                            return false;
+                        }
+                        return true;
+                    }));
+        }
+        CompletableFuture.allOf(operations.toArray(new CompletableFuture[0]))
+                .whenComplete((ignored, error) -> Ui.async(() -> {
+                    int ok = selected.size() - failures.size();
+                    if (ok > 0) {
+                        Ui.log("success", ok + " repository registration(s) removed");
+                    }
+                    for (String failure : failures) {
+                        Ui.log("error", "Repository removal failed: " + failure);
+                    }
+                    refreshContent();
+                }));
+    }
+
+    private void fillFileMenu(IMenuManager menu, List<FileNode> selected) {
+        if (selected.size() == 1) {
+            FileNode fileNode = selected.get(0);
+            menu.add(new Action("Open") {
                 @Override
                 public void run() {
-                    DesktopActions.openTerminalIn(fileNode.workspace().rootPath()
-                            + "/" + fileNode.path());
+                    openFile(fileNode);
                 }
             });
         }
-        if (fileNode.path().endsWith(".java")) {
-            menu.add(new Action("AST summary") {
-                @Override
-                public void run() {
-                    Ui.run(RuntimeConnection.instance().api().executeTool("java_ast_summary",
-                                    activeSessionId(), args("path", fileNode.path())),
-                            json -> Ui.log("AST: " + json.toString()),
-                            "java_ast_summary");
-                }
-            });
-            menu.add(new Action("Analyze imports") {
-                @Override
-                public void run() {
-                    Ui.run(RuntimeConnection.instance().api().executeTool(
-                                    "java_analyze_imports", activeSessionId(),
-                                    args("path", fileNode.path())),
-                            json -> Ui.log("Imports: " + json.toString()),
-                            "java_analyze_imports");
-                }
-            });
+        menu.add(new Action(selected.size() == 1 ? "Copy Path" : "Copy Paths") {
+            @Override
+            public void run() {
+                copyPaths(selected.stream()
+                        .map(f -> f.workspace().rootPath() + "/" + f.path())
+                        .toList());
+            }
+        });
+        if (selected.size() == 1) {
+            FileNode fileNode = selected.get(0);
+            if (fileNode.directory()) {
+                menu.add(new Action("Open Terminal") {
+                    @Override
+                    public void run() {
+                        DesktopActions.openTerminalIn(fileNode.workspace().rootPath()
+                                + "/" + fileNode.path());
+                    }
+                });
+            }
+            if (fileNode.path().endsWith(".java")) {
+                menu.add(new Action("AST summary") {
+                    @Override
+                    public void run() {
+                        Ui.run(RuntimeConnection.instance().api().executeTool(
+                                        "java_ast_summary", activeSessionId(),
+                                        args("path", fileNode.path())),
+                                json -> Ui.log("AST: " + json.toString()),
+                                "java_ast_summary");
+                    }
+                });
+                menu.add(new Action("Analyze imports") {
+                    @Override
+                    public void run() {
+                        Ui.run(RuntimeConnection.instance().api().executeTool(
+                                        "java_analyze_imports", activeSessionId(),
+                                        args("path", fileNode.path())),
+                                json -> Ui.log("Imports: " + json.toString()),
+                                "java_analyze_imports");
+                    }
+                });
+            }
+            if (fileNode.path().endsWith("MANIFEST.MF")) {
+                menu.add(new Action("Inspect bundle") {
+                    @Override
+                    public void run() {
+                        String bundleDir = fileNode.path()
+                                .replace("/META-INF/MANIFEST.MF", "");
+                        Ui.run(RuntimeConnection.instance().api().executeTool(
+                                        "pde_inspect_bundle", activeSessionId(),
+                                        args("path", bundleDir)),
+                                json -> Ui.log("Bundle: " + json.toString()),
+                                "pde_inspect_bundle");
+                    }
+                });
+            }
         }
-        if (fileNode.path().endsWith("MANIFEST.MF")) {
-            menu.add(new Action("Inspect bundle") {
+    }
+
+    private void addFileBulkActions(IMenuManager menu, List<FileNode> selected) {
+        if (selected.isEmpty()) {
+            return;
+        }
+        menu.add(new Action(selected.size() == 1 ? "Copy Path" : "Copy Paths") {
+            @Override
+            public void run() {
+                copyPaths(selected.stream()
+                        .map(f -> f.workspace().rootPath() + "/" + f.path()).toList());
+            }
+        });
+        if (selected.size() == 1) {
+            FileNode fileNode = selected.get(0);
+            menu.add(new Action("Open") {
                 @Override
                 public void run() {
-                    String bundleDir = fileNode.path().replace("/META-INF/MANIFEST.MF", "");
-                    Ui.run(RuntimeConnection.instance().api().executeTool(
-                                    "pde_inspect_bundle", activeSessionId(),
-                                    args("path", bundleDir)),
-                            json -> Ui.log("Bundle: " + json.toString()),
-                            "pde_inspect_bundle");
+                    openFile(fileNode);
                 }
             });
         }
@@ -452,20 +711,25 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
         }
     }
 
-    /** Copies a path to the clipboard (single implementation for all explorer nodes). */
-    private void copyToClipboard(String path) {
-        if (path == null || path.isBlank()) {
+    /** Copies one or more paths to the clipboard (single implementation for all nodes). */
+    private void copyPaths(List<String> paths) {
+        List<String> valid = paths == null ? List.of()
+                : paths.stream().filter(p -> p != null && !p.isBlank()).toList();
+        if (valid.isEmpty()) {
             Ui.log("error", "No local path known for the selection (server-side entry)");
             return;
         }
         try {
+            String text = String.join("\n", valid);
             org.eclipse.swt.dnd.Clipboard clipboard =
                     new org.eclipse.swt.dnd.Clipboard(tree.getDisplay());
-            clipboard.setContents(new Object[]{path},
+            clipboard.setContents(new Object[]{text},
                     new org.eclipse.swt.dnd.Transfer[]{
                             org.eclipse.swt.dnd.TextTransfer.getInstance()});
             clipboard.dispose();
-            Ui.log("info", "Path copied: " + path);
+            Ui.log("info", valid.size() == 1
+                    ? "Path copied: " + valid.get(0)
+                    : valid.size() + " paths copied");
         } catch (Exception e) {
             Ui.log("error", "Copy path failed: " + e.getMessage());
         }
@@ -504,6 +768,7 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
     public void refreshContent() {
         Ui.async(() -> {
             tree.removeAll();
+            workspaceCount = 0;
             if (!RuntimeConnection.instance().isUsableForRequests()) {
                 renderErrorState("Backend connection is " + RuntimeConnection.instance()
                         .state().name() + ".", "Reconnect or fix the endpoint from the "
@@ -513,6 +778,7 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
             status.setText("Loading workspaces…");
             tree.setRedraw(false);
             Ui.run(RuntimeConnection.instance().api().listWorkspaces(), workspaces -> {
+                workspaceCount = workspaces.size();
                 if (workspaces.isEmpty()) {
                     status.setText("No workspaces yet — use \"New workspace…\" to "
                             + "create one from a folder, \"Open folder…\" to select a "
@@ -520,7 +786,7 @@ public final class WorkspaceExplorerView extends ViewPart implements Ui.Refresha
                             + "repository to the first workspace.");
                     return;
                 }
-                status.setText(workspaces.size() + " workspace(s)");
+                status.setText(workspaceCount + " workspace(s)");
                 for (Workspace workspace : workspaces) {
                     TreeItem item = new TreeItem(tree, SWT.NONE);
                     item.setText(workspace.name() + "  (" + workspace.repositories().size()

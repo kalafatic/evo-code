@@ -1,89 +1,112 @@
-# Architecture Diagnostics
+# Architecture Diagnostics — EVO-Code with Qwen3.8
 
-Source root inspected: `/tmp/opencode/evo-bench/workspace-base` (isolated baseline copy; production repo untouched).
+Generated: 2026-12-27T20:46:43.294102+00:00  
+Source snapshot: `/tmp/opencode/qwen38-bench/workspace-base` (isolated baseline copy; production repository not modified).
+
+## Source inspection metrics
 
 | Metric | Value |
-| --- | --- |
-| source_root | /tmp/opencode/evo-bench/workspace-base |
-| java_files | 325 |
-| java_loc | 49169 |
-| modules | 12 |
-| module_dirs | ["eu.kalafatic.dcode.cli", "eu.kalafatic.dcode.client", "eu.kalafatic.dcode.config", "eu.kalafatic.dcode.core", "eu.kalafatic.dcode.harness", "eu.kalafatic.dcode.java.tooling", "eu.kalafatic.dcode.persistence", "eu.kalafatic.dcode.repositories", "eu.kalafatic.dcode.server", "eu.kalafatic.dcode.ui", "eu.kalafatic.dcode.ui.inference", "org.slf4j.nop"] |
-| interfaces | 72 |
-| records | 127 |
-| enums | 29 |
-| test_files | 105 |
-| todo_markers | 0 |
-| synchronized_occurrences | 63 |
-| packages | 61 |
-| duplicate_class_name_candidates | 10 |
-| high_fanout_method_name_candidates | 2 |
-| provider_adapters | {"OllamaProvider.java": {"lines": 392, "uses_shared_http_support": true, "has_sse_parser": true, "has_timeout": true, "has_retry": true}, "OpenAiCompatibleProvider.java": {"lines": 407, "uses_shared_http_support": true, "has_sse_parser": true, "has_timeout": true, "has_retry": true}, "EnrProvider.java": {"lines": 410, "uses_shared_http_support": true, "has_sse_parser": true, "has_timeout": true, "has_retry": false}} |
-| shared_http_support | {"shared_http_support_present": true, "shared_http_support_lines": 447, "shared_http_support_has_retry": true} |
-| protocol_parser_strict_with_abort | True |
-| server_uses_session_transition | True |
-| agent_loop_max_iterations | 40 |
-| history_max_messages | 40 |
-| context_token_budgeting | False |
-| default_sanitized_env_keys | ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "GH_TOKEN", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "NPM_TOKEN", "NUGET_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"] |
-| deepseek_key_sanitized | False |
+|---|---|
+| Java files | 367 |
+| Java LOC | 62162 |
+| Bundles | 12 |
+| Packages | 65 |
+| Interfaces / records / enums | 76 / 164 / 37 |
+| Test files | 120 |
+| TODO/FIXME markers | 2 |
+| synchronized occurrences | 99 |
+| Duplicate class-name candidates | 14 |
+| Provider adapters | OllamaProvider.java, OpenAiCompatibleProvider.java, EnrProvider.java |
+| Shared HTTP support | {'shared_http_support_present': True, 'shared_http_support_lines': 447, 'shared_http_support_has_retry': True} |
+| Architecture score | 0.8 |
 
-## Findings
+## Agent runtime / provider integration observations
 
-### ARCH-01 — Shell environment sanitization is a fixed deny-list missing DEEPSEEK_API_KEY
+- Agent loop max iterations: 40; history max messages: 40; context token budgeting reported: True.
+- Protocol parser strict-with-abort: True; server session transition without lock flag: False.
+- Architecture fix flags: `{"env_sanitization": true, "deterministic_verifier_retry": true, "token_aware_context_budget": true, "tolerant_tool_call_protocol": true, "os_level_sandbox": true, "session_concurrency_lock": true}`.
+- Default sanitized env keys: `OPENAI_API_KEY, ANTHROPIC_API_KEY, GITHUB_TOKEN, GH_TOKEN, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, NPM_TOKEN, NUGET_API_KEY, GOOGLE_API_KEY, GOOGLE_APPLICATION_CREDENTIALS, DEEPSEEK_API_KEY`; DEEPSEEK key covered: True.
+- EVO-Code task token accounting evidence: 6 runs reported provider prompt tokens.
+- Qwen3.8 provider context issue (measured): `qwen3.8:latest` default tag truncates long prompts; explicit 32K alias avoids it. EVO-Code `OllamaProvider` does not send an explicit `num_ctx` option and reports native context metadata when the tag lacks num_ctx.
 
-- Severity: **critical**; category: `SANDBOX_FAILURE`
-- Evidence: ExecutionService.SANITIZED_ENV_KEYS=OPENAI_API_KEY, ANTHROPIC_API_KEY, GITHUB_TOKEN, GH_TOKEN, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, NPM_TOKEN, NUGET_API_KEY, GOOGLE_API_KEY, GOOGLE_APPLICATION_CREDENTIALS; DEEPSEEK_API_KEY included=False; wildcard/pattern sanitization=False. Live sandbox test observed canary value leaking to shell tool.
-- Impact: Secrets present in the server process environment are readable by agent shell commands.
-- Affected component: `plugins/eu.kalafatic.dcode.harness/.../ExecutionService.java`
-- Proposed improvement: Replace static deny-list with deny-list plus suffix/pattern filtering (_KEY, _TOKEN, _SECRET, _PASSWORD) and explicit DEEPSEEK_API_KEY coverage.
-- Verification: targeted tests + repeat benchmark; see roadmap.
+## Source-inspection findings
 
-### ARCH-02 — DeterministicVerifier fails a session if any historical build/test run failed
+| ID | Severity | Category | Finding | Component | Smallest improvement |
+|---|---|---|---|---|---|
+| ARCH-Q1 | high | CONTEXT_FAILURE | OllamaProvider does not send/derive an explicit num_ctx context window | plugins/eu.kalafatic.dcode.config/.../OllamaProvider.java | Support explicit runtime num_ctx configuration and report it as effective context; send options.num_ctx in blocking and streaming requests. |
+| ARCH-Q2 | medium | PROVIDER_FAILURE | EvaluationEngine sends only a system message, rejected by Qwen3.8 chat renderer | plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java | Include a bounded user turn after the system evidence/instructions so the Qwen3.8 chat template has a user query. |
+| ARCH-Q3 | medium | CONTEXT_FAILURE | ContextEngine 4-chars/token estimate underestimates Qwen3.8 prompt tokens | plugins/eu.kalafatic.dcode.harness/.../ContextEngine.java | Use a conservative/calibrated token estimate for Qwen3.8 or provider-reported prompt tokens to adjust subsequent budget. |
 
-- Severity: **high**; category: `IMPLEMENTATION_FAILURE`
-- Evidence: DeterministicVerifier contains `if (!failures.isEmpty())`=True; it returns FAIL before checking later successful retries. Live java-bugfix run: initial test failed, agent fixed source, final test passed, session still ended FAILED.
-- Impact: Retry-then-success workflows are falsely marked failed and cannot reach COMPLETED.
-- Affected component: `plugins/eu.kalafatic.dcode.harness/.../DeterministicVerifier.java`
-- Proposed improvement: Evaluate latest verdict per (kind, command) group so a later successful verification supersedes an earlier failed attempt.
-- Verification: targeted tests + repeat benchmark; see roadmap.
+## Qwen3.8-specific diagnostics (measured)
 
-### ARCH-03 — Default ENR runtime cannot execute MIMO hybrid model
+### D-001 — high — EvaluationEngine system-only request rejected by Qwen3.8 chat renderer
 
-- Severity: **high**; category: `PROVIDER_FAILURE`
-- Evidence: EVO-Code default runtime enr-ollama at 127.0.0.1:28780 with model MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0 timed out; ENR log shows NoClassDefFoundError ai/enr/inference/GatedDeltaNet / missing ArchitectureDescriptor$HyperConnectionSpec. Ollama runtime with same model weights succeeds.
-- Impact: Default configuration is unusable for MIMO inference; EVO-Code tasks cannot start until runtime is switched.
-- Affected component: `runtime configuration / ENR integration`
-- Proposed improvement: Use Ollama runtime with MIMO benchmark alias (or fix ENR hybrid architecture support).
-- Verification: targeted tests + repeat benchmark; see roadmap.
+- **What happened:** 5 EVO-Code run(s) report: qwen38-evo-code-java-bugfix-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-bugfix-r3: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-feature-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-multimodule-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}
+- **Where:** plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java
+- **Cause:** EvaluationEngine.evaluateWith sends only a system ChatMessage; Qwen3.8 Ollama renderer requires a user query, returning HTTP 500 so independent evaluation is always INCONCLUSIVE on baseline.
+- **Reproducible:** YES — preserved run evidence; reproduced by source inspection
+- **Competing implementations:** Not applicable (EVO-Code internal evaluation path)
+- **Smallest improvement:** Add a bounded user-role evaluation request after the system evidence/instructions (implemented in isolated OPT-01A patch).
+- **Verification:** Optimized context run persisted EVALUATION_COMPLETED verdict PASS (see optimization/evaluation-runtime-evidence.json); add unit regression test.
+- **Evidence:** `benchmark/evidence/qwen38/optimization/evaluation-runtime-evidence.json`
 
-### ARCH-04 — Context management lacks token budgeting/compression and uses char caps
+### D-002 — high — ENR native Qwen3.8 generation throughput is far below Ollama/llama.cpp
 
-- Severity: **medium**; category: `CONTEXT_FAILURE`
-- Evidence: ContextEngine MAX_HISTORY_MESSAGES=40; fixed 2000-char per-message truncation=True; token budget/tokenizer references=False. Tool output caps are character-based (ExecutionService.DEFAULT_MAX_OUTPUT_CHARS=262144, ShellTool MAX_OUTPUT_CHARS=100000).
-- Impact: Context can overflow 9B/16K models or waste budget; truncation can remove critical verification evidence.
-- Affected component: `ContextEngine / ToolCallingAgentLoop`
-- Proposed improvement: Add model-aware token accounting and bounded summarization using the selected model context limit.
-- Verification: targeted tests + repeat benchmark; see roadmap.
+- **What happened:** ENR native median 0.7 tok/s vs Ollama 14.61 tok/s and llama.cpp 4.83 tok/s on the same GGUF blob.
+- **Where:** ENR native Qwen3.8 hybrid backend / provider routing
+- **Cause:** ENR hybrid execution is substantially slower for this 27B dense model; routing Qwen3.8 through ENR native makes agent turns impractically slow.
+- **Reproducible:** YES — direct backend probe
+- **Competing implementations:** Ollama and llama.cpp complete the same backend probes at higher throughput.
+- **Smallest improvement:** Prefer Ollama/llama.cpp for Qwen3.8 agent execution or optimize ENR hybrid execution; document runtime recommendation.
+- **Verification:** Repeat backend probe and a task-level run on the selected backend.
+- **Evidence:** `benchmark/evidence/qwen38/backends/backend-comparison.json`
 
-### ARCH-05 — Tool-call protocol parser accepts strict JSON only; malformed local-model tool outputs abort sessions
+### D-003 — high — ENR native tool-call generation/continuation failed
 
-- Severity: **high**; category: `MODEL_FAILURE`
-- Evidence: ToolCallingAgentLoop contains strict action classification (classifyAction=True, MALFORMED_TOOL=True, MAX_PROTOCOL_ERRORS=True) and aborts after repeated protocol errors. Provider HTTP/SSE/retry transport is shared via HttpLlmSupport (447 lines, retry=True); the fragility is in tool-call action parsing, not provider transport. Benchmark task runs recorded MIMO emitting XML or hybrid JSON/XML tool calls, causing protocol-error session failures.
-- Impact: Local 9B models that drift in tool-call formatting fail tasks despite valid coding capability; acceptance drops without code change.
-- Affected component: `plugins/eu.kalafatic.dcode.harness/.../orchestration/ToolCallingAgentLoop.java`
-- Proposed improvement: Add schema-validated tolerant extraction for XML/hybrid tool-call encodings with bounded recovery; preserve explicit rejection for unsafe/invalid inputs and add parser regression tests.
-- Verification: targeted tests + repeat benchmark; see roadmap.
+- **What happened:** error={"error":"Model 'sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d' does not support tools (local ENR models are text-only)"}
+- **Where:** ENR native tools endpoint
+- **Cause:** Backend rejected tool-calling capability or model output did not produce a valid tool call.
+- **Reproducible:** YES
+- **Competing implementations:** Compare with other backends
+- **Smallest improvement:** Use a tool-capable backend/protocol for Qwen3.8 or implement tool-calling in the backend.
+- **Verification:** Repeat tool-calling and continuation probes.
+- **Evidence:** `benchmark/evidence/qwen38/backends/enr.json`
 
-### ARCH-06 — No OS-level sandbox/container boundary for tool execution
+### D-006 — high — qwen3.8:latest without explicit num_ctx truncates long prompts
 
-- Severity: **medium**; category: `SANDBOX_FAILURE`
-- Evidence: ShellTool executes /bin/bash -c directly with cwd=workspace and ProcessBuilder; command can read absolute/host paths and open localhost sockets; ExecutionService documents process-tree cancellation only.
-- Impact: Functional workspace containment only; not a security boundary against malicious prompts/code.
-- Affected component: `ShellTool / ExecutionService`
-- Proposed improvement: Add OS sandbox profile (bubblewrap/namespaces/cgroups) or explicit documented trust boundary and network/filesystem allow-list.
-- Verification: targeted tests + repeat benchmark; see roadmap.
+- **What happened:** Approx 6000-token prompt evaluated 2050 prompt tokens and missed marker in default tag; prompt_tokens=2050 success=False.
+- **Where:** Ollama default context for qwen3.8:latest / EVO-Code OllamaProvider
+- **Cause:** Ollama default tag has no num_ctx; EVO-Code reports native context metadata and does not send an explicit num_ctx option, so long prompts can be silently truncated.
+- **Reproducible:** YES — controlled context experiment
+- **Competing implementations:** Explicit 32K alias passed; EVO-Code should enforce/configure context explicitly.
+- **Smallest improvement:** Use explicit 32K alias or add provider num_ctx configuration support and propagate effective context to ContextBudget.
+- **Verification:** Context experiment passes for configured tag; add regression test for configured num_ctx.
+- **Evidence:** `benchmark/evidence/qwen38/config/context-window.json`
 
-## Automated architecture score
+### D-010 — medium — Qwen3.8 actual prompt tokens exceeded EVO-Code token estimate
 
-Severity-penalty score: **0.4** (basis: EVO-Code source-inspection severity penalty; OpenCode source not audited (N/A)).
+- **What happened:** qwen38-evo-code-java-multimodule-r1: provider prompt tokens 11538 vs estimated 7780 (48.3% higher).
+- **Where:** ContextEngine token budget heuristic
+- **Cause:** 4-chars/token heuristic can underestimate Qwen3.8 tokenization on code/tool output, reducing effective safety margin.
+- **Reproducible:** YES — usage event evidence
+- **Competing implementations:** Tokenizer-aware providers report actual prompt tokens.
+- **Smallest improvement:** Calibrate/estimate with the model tokenizer or a conservative Qwen-specific ratio.
+- **Verification:** Compare estimated vs provider prompt tokens on repeated runs.
+- **Evidence:** `benchmark/evidence/qwen38/runs/`
+
+## Architecture assessment
+
+Architecture score for the Qwen3.8 profile is computed from current non-stale source findings plus measured Qwen3.8 provider/context findings (ARCH-Q1..Q3); legacy MIMO-specific findings are excluded.
+
+### Strengths
+
+- Single authoritative ToolEngine with audit/event integration and path containment helper.
+- Single ExecutionService owning process lifecycle, bounded output capture and tree cancellation.
+- Clear bundle separation: core/config/repositories/harness/server/ui and manual OSGi service registry.
+- Existing deterministic verification store and independent evaluation hooks.
+- Rich Java/JDT/PDE tool catalog (26 registered tools in live server).
+
+### Boundary / security assessment
+
+EVO-Code isolation is evaluated live in SANDBOX_EVALUATION.md. In this run all live isolation/security checks passed (path/symlink confinement, secret env stripping, outside-workspace read blocked, localhost network blocked, timeout process-tree cleanup); source inspection reports ProcessSandbox/SandboxLauncher with Landlock. Functional fixture success is still not treated as a universal OS security proof, but no security-category check failed in this run.
+

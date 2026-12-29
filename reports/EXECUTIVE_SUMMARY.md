@@ -1,84 +1,109 @@
-# EVO-Code Engineering Benchmark — Executive Summary
+# Executive Summary — EVO-Code Engineering Benchmark (Qwen3.8 27B Dense)
 
-Generated: 2026-12-21T12:32:41.532684+00:00
-Selected LLM: **MIMO (MiMo-V2.6-Distill-Qwen-9B-heretic-Q8_0)** (`mimo-bench-16k:latest`, Ollama backend `http://127.0.0.1:11434`, context 16384)
+Generated: 2026-12-27T20:46:43.294102+00:00
 
-## Scores
+## Model identity and comparison types
 
-| System | Weighted score | Domain coverage | Note |
-| --- | --- | --- | --- |
-| EVO-Code | 0.519 | 100% | Baseline product; compared configuration uses Ollama MIMO runtime (default ENR runtime failed) |
-| OpenCode | 0.904 | 70% | Same MIMO model/backend via temporary OpenCode config; measured domains only |
-| Aider | N/A | 0% | CLI 0.86.2 present, not benchmarked |
-| Claude Code | N/A | 0% | CLI not installed |
-| Codex | N/A | 0% | CLI not installed |
+| Property | Value |
+|---|---|
+| Display name | Qwen3.8 27B Dense (Qwen3.8-27B Q4_K_M) |
+| Base model | qwen3.8:latest |
+| Benchmark alias | qwen3.8-bench-32k:latest |
+| Artifact path | /usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d |
+| SHA-256 | f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d |
+| SHA-256 verified | True |
+| Size bytes | 16810714464 |
+| Architecture | qwen35 |
+| Parameters | 27320697856 (27.3B) |
+| Quantization | Q4_K_M |
+| Context (configured alias) | 32768 |
+| Context (native GGUF) | 262144 |
+| Temperature / top_p / top_k | 0.2 / 0.95 / 20 |
+| Reasoning | default (medium, model default; not disabled) |
+| Alias definition | FROM qwen3.8:latest; PARAMETER num_ctx 32768; PARAMETER temperature 0.2; all other defaults inherited (same model layer sha256-f5f1dd89...) |
 
-## Domain scores
+**Comparison types kept separate:**
+
+- **Same-model / same-backend primary:** EVO-Code vs OpenCode, exact Qwen3.8 GGUF blob via Ollama `qwen3.8-bench-32k:latest` (num_ctx 32768, temperature 0.2; OpenCode clean stock config).
+- **Same-model / different-backend:** Ollama vs ENR native vs llama.cpp on the exact same blob (direct functional and performance probes).
+- **Reference systems:** Aider CLI present but not benchmarked with Qwen3.8; Claude Code and Codex CLI unavailable. No fabricated scores.
+
+## Scores (measured only; raw values alongside)
 
 | Domain | Weight | EVO-Code | OpenCode | Basis |
-| --- | --- | --- | --- | --- |
-| programming_correctness | 20% | 0.333 | 1 | mean hidden-acceptance pass rate over java-bugfix(3), java-feature(1), java-multimodule(1) |
-| architecture | 15% | 0.4 | N/A | EVO-Code source-inspection severity penalty; OpenCode source not audited (N/A) |
-| tools | 15% | 1 | 0.991 | EVO-Code 15-check tool matrix success; OpenCode observed tool-event completion rate (partial coverage) |
-| sandbox_execution | 15% | 0.68 | N/A | EVO-Code sandbox checks weighted functional/security/execution; OpenCode not independently tested (N/A) |
-| testing | 15% | 0 | 1 | 0.4 (Maven pass on unchanged impl AND production unchanged AND tests-added>0) + 0.4 mutation detection + 0.2 tests added |
-| autonomous_engineering | 10% | 0.4 | 1 | 0.7 acceptance completion + 0.3 API COMPLETED/returncode-0 completion; EVO-Code change sets await explicit human approval |
-| performance_efficiency | 10% | 1 | 0.344 | paired mean duration ratio on tasks where both agents produced accepted runs (java-bugfix); faster=1.0. EVO-Code had no accepted runs for feature/multimodule/testgen, so those timings are not used for a speed score. EVO-Code token accounting unavailable. |
+|---|---|---|---|---|
+| programming_correctness | 0.2 | 1 | 1 | hidden acceptance rate on Java bugfix/feature/multimodule tasks |
+| architecture | 0.15 | 0.8 | N/A | source inspection for EVO-Code; OpenCode not inspected |
+| tools | 0.15 | 1 | 1 | EVO-Code live tool matrix; OpenCode observed tool events only |
+| sandbox_execution | 0.15 | 1 | N/A | EVO-Code live isolation/security/execution checks; OpenCode not tested |
+| testing | 0.15 | 1 | 1 | testgen + mutation detection + tests-added scoring |
+| autonomous_engineering | 0.1 | 0.7 | 0.95 | acceptance completion (0.7) + API completion (0.3); EVO-Code approval state counted |
+| performance_efficiency | 0.1 | 1 | 0.532 | accepted tasks per wall-clock hour (EVO 13.947, OpenCode 7.4229) normalized to best |
+
+- **EVO-Code weighted score:** 0.94 (weight coverage 1.0; missing: none)
+- **OpenCode weighted score (measured domains only):** 0.926 (weight coverage 0.7; missing: architecture, sandbox_execution)
+- Scores are not directly equivalent where coverage differs; missing domains are never counted as passing.
+
+## Key measured results
+
+- **Tools:** 15/15 checks passed (success 1); median latency 0.0598 s; multi-tool workflow PASS.
+- **Sandbox:** 15/15 checks passed; functional workspace boundary PASS.
+- **Architecture:** source inspection score 0.8; 3 findings; 12 bundles, 62162 Java LOC.
+- **Programming:** java-bugfix: EVO-Code 1 (3/3), OpenCode 1 (3/3); java-feature: EVO-Code 1 (1/1), OpenCode 1 (1/1); java-multimodule: EVO-Code 1 (1/1), OpenCode 1 (1/1); java-testgen: EVO-Code 1 (1/1), OpenCode 1 (1/1)
+- **Testing:** EVO-Code testing score 1; OpenCode 1.
+- **Backends:** Ollama: loaded=PASS, warm median 4.066s, 14.61 tok/s, tool-call=PASS, long-context=PASS; ENR native: loaded=PASS, warm median 14.031s, 0.7 tok/s, tool-call=FAIL, long-context=PASS; llama.cpp: loaded=PASS, warm median 11.143s, 4.83 tok/s, tool-call=PASS, long-context=PASS
 
 ## Main strengths
 
-- Native OSGi bundle architecture with clear separation of core, config, repositories, harness, persistence, server and UI.
-- Single ToolEngine with audit/events and a large live tool catalog including Java/JDT/PDE analysis.
-- Single ExecutionService with bounded output, process-tree cancellation and workspace path containment helper.
-- Works with MIMO on the Ollama runtime; hidden acceptance passes are achieved in automated runs once configured.
-- Explicit human approval gate for change sets plus deterministic verification store and independent evaluator hooks.
+- Live tool matrix passes 15/15 checks with median latency 0.0598 s; multi-tool workflow passes.
+- Modular OSGi architecture with explicit services and source-inspection score 0.8.
+- Java programming hidden-acceptance score 1 across bugfix/feature/multi-module tasks.
+- Qwen3.8 native tool-call generation and continuation succeed through Ollama (and were verified on the same artifact).
+- Explicit 32K alias evaluates the full long-context probe (5228 prompt tokens, marker recovered).
 
 ## Main weaknesses
 
-- Default ENR runtime cannot run MIMO hybrid model; requires configuration switch to Ollama.
-- Shell environment sanitization misses DEEPSEEK_API_KEY and arbitrary secret patterns (live canary leak).
-- DeterministicVerifier treats any historical failure as current failure; focused baseline test returns FAIL for failed-then-passed retry (fixed in isolated copy).
-- No OS-level sandbox/namespaces/cgroups/network isolation; shell can read outside workspace and open network sockets.
-- Context management is character-capped without token budgeting/compression; model default 4096 context too small for agent prompts.
-- Code-change sessions stop at WAITING_FOR_APPROVAL and require human approval before API COMPLETED, reducing fully autonomous completion.
-- EVO-Code session API lacks token-usage accounting; provider transport is shared via HttpLlmSupport (no duplication defect found).
-- Strict JSON tool-call parser aborts sessions when MIMO emits XML or hybrid JSON/XML tool calls (measured protocol failures).
-- Concurrent mutating tool calls on one session conflict (measured 1/5 concurrent shell success; HTTP 409 session-transition race).
-- MCP integration missing from EVO-Code live tool catalog.
+- Qwen3.8 generation throughput median: Ollama 14.61 tok/s, llama.cpp 4.83 tok/s, ENR native 0.7 tok/s.
+- EVO-Code sessions that modify files stop at WAITING_FOR_APPROVAL without human approval, reducing autonomous API completion.
+- Default qwen3.8:latest context truncation and token-estimate risk require explicit context configuration/calibration.
+- ENR native local Qwen3.8 models are text-only at the tool interface (tool-calling probe rejected: 'does not support tools'), so ENR cannot serve tool-based EVO-Code agent loops for this model.
+- Strict structured JSON probe failed on ENR native and llama.cpp (JSON wrapped in Markdown fences); Ollama passed.
+- Some EVO-Code sessions ended FAILED despite independent acceptance passing, because Qwen3.8 repeatedly called a tool (delegate_task/shell) or emitted malformed tool format.
+- Baseline EvaluationEngine sends a system-only request that Qwen3.8 rejects (HTTP 500 no user query), making independent LLM evaluation inconclusive; isolated OPT-01A fixes this.
+- ContextEngine's 4-chars/token heuristic underestimates Qwen3.8 prompt tokens by up to ~48-61% in measured runs, shrinking the context safety margin.
+- OpenCode timed out at the harness timeout on java-testgen (rc=124) although its workspace passed independent acceptance; OpenCode token usage was ~87-103K tokens per task.
 
-## Critical and high findings
+## Critical / high findings
 
-- **ARCH-01** (critical): Shell environment sanitization is a fixed deny-list missing DEEPSEEK_API_KEY
-- **ARCH-02** (high): DeterministicVerifier fails a session if any historical build/test run failed
-- **ARCH-03** (high): Default ENR runtime cannot execute MIMO hybrid model
-- **ARCH-05** (high): Tool-call protocol parser accepts strict JSON only; malformed local-model tool outputs abort sessions
-- **DIAG-ENR-01**: ENR default runtime cannot serve MIMO (success=False).
-- **DIAG-CTX-01**: MIMO Ollama default 4096 context rejected >4K prompts; 16384 alias succeeded=True.
+- **D-001 [high/PROVIDER_FAILURE] EvaluationEngine system-only request rejected by Qwen3.8 chat renderer** — 5 EVO-Code run(s) report: qwen38-evo-code-java-bugfix-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-bugfix-r3: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-feature-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-multimodule-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"} Improvement: Add a bounded user-role evaluation request after the system evidence/instructions (implemented in isolated OPT-01A patch).
+- **D-002 [high/INFERENCE_BACKEND_FAILURE] ENR native Qwen3.8 generation throughput is far below Ollama/llama.cpp** — ENR native median 0.7 tok/s vs Ollama 14.61 tok/s and llama.cpp 4.83 tok/s on the same GGUF blob. Improvement: Prefer Ollama/llama.cpp for Qwen3.8 agent execution or optimize ENR hybrid execution; document runtime recommendation.
+- **D-003 [high/TOOL_CALL_FORMAT_FAILURE] ENR native tool-call generation/continuation failed** — error={"error":"Model 'sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d' does not support tools (local ENR models are text-only)"} Improvement: Use a tool-capable backend/protocol for Qwen3.8 or implement tool-calling in the backend.
+- **D-006 [high/CONTEXT_FAILURE] qwen3.8:latest without explicit num_ctx truncates long prompts** — Approx 6000-token prompt evaluated 2050 prompt tokens and missed marker in default tag; prompt_tokens=2050 success=False. Improvement: Use explicit 32K alias or add provider num_ctx configuration support and propagate effective context to ContextBudget.
+- **D-009 [high/RECOVERY_FAILURE] EVO-Code session ended FAILED although independent acceptance passed (qwen38-evo-code-java-bugfix-r2)** — state=FAILED, acceptance=True, hidden=True, maven=True; loop evidence='Repeated equivalent tool call detected (delegate_task called 3 times without progress). Change the arguments or approach, or provide a final answer; repeating the same call will terminate the task.' Improvement: Clarify final-answer vs delegation protocol, treat terminal no-progress delegation as a recoverable final/INCOMPLETE outcome instead of FAILED when independent verification passed, or improve Qwen3.8 tool-choice prompting; add regression test for repeated delegate_task.
 
 ## Optimization progress
 
-| ID | Priority | Status | Problem | Before → After (if measured) |
-| --- | --- | --- | --- | --- |
-| OPT-01 | P0 | IMPLEMENTED_AND_MEASURED_ISOLATED | Shell env sanitization leaks DEEPSEEK_API_KEY and unknown *_SECRET env vars. | environment checks 1/3; DEEPSEEK_API_KEY leaked → environment checks 3/3; canary leak absent |
-| OPT-02 | P0 | IMPLEMENTED_AND_VERIFIED_ISOLATED | DeterministicVerifier marks session FAILED if any historical build/test attempt failed, even after a later successful retry. | focused baseline tests: {'tests_run': 6, 'failures': 1, 'errors': 0, 'skipped': 0} with failed-then-passed retry returning FAIL; baseline java-bugfix API states: FAILED, WAITING_FOR_APPROVAL (COMPLETED 0/3) → focused optimized tests: {'tests_run': 6, 'failures': 0, 'errors': 0, 'skipped': 0}; optimized java-bugfix acceptance=True state=WAITING_FOR_APPROVAL (EVO-Code requires human approval for change sets) |
-| OPT-03 | P0 | MEASURED_CONFIGURATION | Default EVO-Code runtime enr-ollama cannot execute MIMO; tasks cannot start. | ENR default fails/timeouts on MIMO → Ollama warm mean 0.745s; EVO-Code tasks run |
-| OPT-04 | P1 | MEASURED_CONFIGURATION | MIMO Ollama default num_ctx=4096 cannot fit coding-agent system prompt (OpenCode ~7794 tokens; EVO-Code tool prompt also large). | 4096 fails → 16384 succeeds |
-| OPT-05 | P1 | PROPOSED_NOT_IMPLEMENTED | No OS-level sandbox/container boundary; shell can read outside workspace and open network sockets; no CPU/memory limits. | NOT_IMPLEMENTED / no measured delta |
-| OPT-06 | P1 | PROPOSED_NOT_IMPLEMENTED | Context management uses fixed character caps (40 messages, 2000 chars/message, 256KiB tool output) without token budgeting or compression. | NOT_IMPLEMENTED / no measured delta |
-| OPT-07 | P1 | PROPOSED_NOT_IMPLEMENTED | Concurrent mutating tool executions on one session conflict because session RUNNING/SUSPENDED transitions are not atomic. | NOT_IMPLEMENTED / no measured delta |
-| OPT-08 | P2 | PROPOSED_NOT_IMPLEMENTED | EVO-Code session API does not expose model token usage, preventing fair token-efficiency comparison. | NOT_IMPLEMENTED / no measured delta |
-| OPT-09 | P1 | PROPOSED_NOT_IMPLEMENTED | Every EVO-Code change set stops at WAITING_FOR_APPROVAL, so no coding task completes autonomously without a human reviewer. | NOT_IMPLEMENTED / no measured delta |
-| OPT-10 | P1 | PROPOSED_NOT_IMPLEMENTED | EVO-Code fails or ignores valid coding actions when a local model emits XML or hybrid JSON/XML tool-call responses. | NOT_IMPLEMENTED / no measured delta |
+- **OPT-01 — HIGH — IMPLEMENTED_ISOLATED_MEASURED:** OllamaProvider ignores explicit context configuration and budgets against native context metadata even when the Ollama server uses a smaller default context.
+- **OPT-01A — HIGH — IMPLEMENTED_ISOLATED_MEASURED:** EvaluationEngine sends only a system message; Qwen3.8 Ollama chat renderer rejects the request with HTTP 500 'no user query found in messages', making independent evaluation inconclusive.
+- **OPT-02 — HIGH — MEASURED_CONFIGURATION:** Qwen3.8 reasoning mode changes correctness/latency trade-off for EVO-Code coding tasks.
+- **OPT-03 — HIGH — MEASURED_CONFIGURATION:** Inference backend performance for Qwen3.8 differs dramatically; default ENR native routing is not optimal for this 27B dense model.
+- **OPT-08 — HIGH — PROPOSED:** EVO-Code sessions can end FAILED after Qwen3.8 repeatedly invokes delegate_task (e.g. task 'final'), even when independent hidden acceptance and tests pass.
+- **OPT-06 — MEDIUM — PROPOSED:** Accepted EVO-Code sessions that modify source stop at WAITING_FOR_APPROVAL, reducing autonomous API completion.
+- **OPT-07 — MEDIUM — PLANNED_BENCHMARK_COVERAGE:** Several requested autonomous workflow scenarios are defined but not yet executed in this pass (architecture refactoring, failing-build recovery, background-process sandbox workflow, incorrect-assumption adaptation, multi-agent ARCHITECT→BUILD→TESTER→REVIEWER→ARCHITECT).
 
-## What EVO-Code is doing well / weaker
+Implemented/measured items: 4/7.
 
-EVO-Code has a strong modular OSGi architecture, rich Java tooling, single-authority ToolEngine/ExecutionService primitives and works with MIMO when configured to Ollama. It is weaker on runtime readiness (ENR MIMO failure), security isolation (secret env leak/no OS sandbox), retry completion correctness (DeterministicVerifier), human-approval gating of every change set, token/context management and token-usage telemetry. Exact measured evidence is in `raw-results.json` and per-domain reports.
+## Final answers
 
-## Methodology, limitations and evidence status
+1. **What is EVO-Code doing well with Qwen3.8?** Live tool matrix passes 15/15 checks with median latency 0.0598 s; multi-tool workflow passes. Modular OSGi architecture with explicit services and source-inspection score 0.8. Java programming hidden-acceptance score 1 across bugfix/feature/multi-module tasks. Qwen3.8 native tool-call generation and continuation succeed through Ollama (and were verified on the same artifact).
+2. **Where is it weaker than leading alternatives?** Qwen3.8 generation throughput median: Ollama 14.61 tok/s, llama.cpp 4.83 tok/s, ENR native 0.7 tok/s. EVO-Code sessions that modify files stop at WAITING_FOR_APPROVAL without human approval, reducing autonomous API completion. Default qwen3.8:latest context truncation and token-estimate risk require explicit context configuration/calibration. ENR native local Qwen3.8 models are text-only at the tool interface (tool-calling probe rejected: 'does not support tools'), so ENR cannot serve tool-based EVO-Code agent loops for this model. Strict structured JSON probe failed on ENR native and llama.cpp (JSON wrapped in Markdown fences); Ollama passed.
+3. **Why is it weaker?** Measured root causes are: Ollama context/default-tag mismatch and missing explicit num_ctx support (OPT-01); EvaluationEngine system-only request rejected by Qwen3.8 (OPT-01A); Qwen3.8 tool-loop/tool-format instability causing false FAILED states (OPT-08); context token-estimate underestimation (ARCH-Q3); and ENR native throughput/tool-support limitations (OPT-03). Live sandbox checks all passed in this run; sandbox is not a measured weakness here.
+4. **Which model/backend/provider/implementation/configuration is responsible?** Direct probes isolate backend performance (Ollama vs ENR native vs llama.cpp) from harness effects; task failures are classified in diagnostic records. No failure is attributed to Qwen3.8 without evidence.
+5. **What should be improved first?** OPT-01 — OllamaProvider ignores explicit context configuration and budgets against native context metadata even when the Ollama server uses a smaller default context.
+6. **Optimal EVO-Code configuration for Qwen3.8 (measured):** explicit 32K context alias (`qwen3.8-bench-32k:latest`, same blob) or explicit provider num_ctx support; default medium reasoning unless experiment proves reduced mode acceptable; backend selection per OPT-03.
+7. **Best inference backend overall (measured):** Ollama (14.61 tok/s, tool-call PASS, long-context PASS, strict JSON PASS) is the best overall backend for tool-using EVO-Code agent work on this hardware; llama.cpp (4.83 tok/s) passes tool-call/long-context but returned fenced JSON in the strict structured probe. ENR native is functionally limited (tool interface unsupported, 0.7 tok/s) and not recommended for agent loops.
+8. **How much improvement was actually measured?** reported_context=262144, request_num_ctx=not sent, long_task_success=False, prompt_tokens=None -> reported_context=16384, request_num_ctx=16384, long_task_success=True, prompt_tokens=9480
 
-- One model (MIMO 9B Q8_0) on one local Ollama backend; path/cold-warm/repetition details are recorded in `raw-results.json` and `benchmark-configurations.json`.
-- java-bugfix executed 3 repetitions per agent; java-feature, java-multimodule and java-testgen executed 1 repetition per agent. Small sample sizes limit statistical claims.
-- OpenCode architecture and sandbox domains were not independently audited/tested; these are `N/A` for OpenCode, and its overall score is renormalized over measured domains with coverage disclosed.
-- Aider was not benchmarked; Claude Code and Codex CLIs are unavailable. No best-available comparison is claimed; only the same-model comparison is complete for the measured domains.
-- ENR runtime failure is recorded as an infrastructure/provider failure; Ollama was used for both agents to keep the model and backend identical.
-- Visible failures, timeouts and pending human approvals are preserved in raw run evidence and diagnostics; they are never converted to PASS.
+## Status
+
+`COMPLETED_WITH_LIMITATIONS` — all executed checks are preserved as raw evidence; unexecuted workflow scenarios and unavailable competitors are explicitly marked NOT_TESTED/PARTIAL.

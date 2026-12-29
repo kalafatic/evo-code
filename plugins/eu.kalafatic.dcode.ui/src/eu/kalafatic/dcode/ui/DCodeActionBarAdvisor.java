@@ -158,6 +158,8 @@ public final class DCodeActionBarAdvisor extends ActionBarAdvisor {
                 "eu.kalafatic.dcode.ui.views.sessionnavigator"));
         navigateMenu.add(showViewAction("&Connection",
                 "eu.kalafatic.dcode.ui.views.connection"));
+        navigateMenu.add(showViewAction("&Desktop Automation",
+                "eu.kalafatic.dcode.ui.views.desktop"));
         menuBar.add(navigateMenu);
 
         MenuManager searchMenu = new MenuManager("&Search", "search");

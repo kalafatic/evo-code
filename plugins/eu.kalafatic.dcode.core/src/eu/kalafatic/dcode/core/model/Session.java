@@ -84,6 +84,23 @@ public final class Session {
         return metadata;
     }
 
+    /** Persisted engineering outcome (metadata-backed; defaults to NOT_STARTED). */
+    public EngineeringOutcome getEngineeringOutcome() {
+        return EngineeringOutcome.parse(metadata.get(EngineeringOutcome.KEY));
+    }
+
+    /** Orchestration view derived from the authoritative session state. */
+    public OrchestrationOutcome getOrchestrationOutcome() {
+        return OrchestrationOutcome.from(state);
+    }
+
+    /** Returns a copy with replaced metadata and updated timestamp. */
+    public Session withMetadata(Map<String, String> newMetadata) {
+        return new Session(id, title, workspaceId, state, createdAt, Instant.now(),
+                providerId, modelId, agentRole,
+                newMetadata == null ? Map.of() : newMetadata);
+    }
+
     /**
      * Returns a copy of this session in the given state with an updated timestamp.
      * Callers must validate the transition with

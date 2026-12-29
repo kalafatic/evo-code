@@ -1,0 +1,1952 @@
+{
+  "captured_at": "2026-12-27T19:15:25.052922+00:00",
+  "model": {
+    "display_name": "Qwen3.8 27B Dense (Qwen3.8-27B Q4_K_M)",
+    "base_model": "qwen3.8:latest",
+    "benchmark_model_id": "qwen3.8-bench-32k:latest",
+    "artifact_path": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "sha256": "f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "size_bytes": 16810714464,
+    "architecture": "qwen35",
+    "parameter_count": 27320697856,
+    "quantization": "Q4_K_M",
+    "context_length": 32768,
+    "native_context_length": 262144,
+    "temperature": 0.2,
+    "top_p": 0.95,
+    "top_k": 20,
+    "reasoning": "default (medium, model default; not disabled)",
+    "benchmark_alias_definition": "FROM qwen3.8:latest; PARAMETER num_ctx 32768; PARAMETER temperature 0.2; all other defaults inherited (same model layer sha256-f5f1dd89...)"
+  },
+  "baseline_gpu_used_mib": 271.0,
+  "artifact_sha256_verified": "f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+  "artifact_sha256_matches": true,
+  "ollama": {
+    "backend": "ollama",
+    "version": "0.40.16",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "qwen3.8-bench-32k:latest",
+    "model_info": {
+      "show": {
+        "thinking": {
+          "values": [
+            false,
+            "low",
+            "medium",
+            "xhigh"
+          ],
+          "default": "medium"
+        },
+        "license": "\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright 2026 Alibaba Cloud\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n",
+        "modelfile": "# Modelfile generated by \"ollama show\"\n# To build a new Modelfile based on this, replace FROM with:\n# FROM qwen3.8-bench-32k:latest\n\nFROM /usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d\nFROM /usr/share/ollama/.ollama/models/blobs/sha256-ac3714bfdddeca31351f2752bf1a63f266f4df87c0b68c895e44945ca704448e\nTEMPLATE {{ .Prompt }}\nRENDERER qwen3.8\nPARSER qwen3.5\nPARAMETER presence_penalty 0\nPARAMETER repeat_penalty 1\nPARAMETER temperature 0.2\nPARAMETER top_k 20\nPARAMETER top_p 0.95\nPARAMETER draft_num_predict 4\nPARAMETER min_p 0\nPARAMETER num_ctx 32768\nLICENSE \"\"\"\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright 2026 Alibaba Cloud\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\"\"\"\n",
+        "parameters": "draft_num_predict              4\nmin_p                          0\nnum_ctx                        32768\npresence_penalty               0\nrepeat_penalty                 1\ntemperature                    0.2\ntop_k                          20\ntop_p                          0.95",
+        "template": "{{ .Prompt }}",
+        "renderer": "qwen3.8",
+        "parser": "qwen3.5",
+        "template_source": "renderer_parser",
+        "details": {
+          "parent_model": "qwen3.8:latest",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "27.3B",
+          "quantization_level": "Q4_K_M",
+          "runner": "llamacpp"
+        },
+        "model_info": {
+          "general.architecture": "qwen35",
+          "general.basename": "Qwen3.8",
+          "general.file_type": 15,
+          "general.license": "apache-2.0",
+          "general.parameter_count": 27320697856,
+          "general.quantization_version": 2,
+          "general.sampling.temp": 1,
+          "general.sampling.top_k": 20,
+          "general.sampling.top_p": 0.95,
+          "general.size_label": "27B",
+          "general.tags": [
+            "image-text-to-text"
+          ],
+          "general.type": "model",
+          "general.version": "0814",
+          "qwen35.attention.head_count": 24,
+          "qwen35.attention.head_count_kv": 4,
+          "qwen35.attention.key_length": 256,
+          "qwen35.attention.layer_norm_rms_epsilon": 1e-06,
+          "qwen35.attention.value_length": 256,
+          "qwen35.block_count": 65,
+          "qwen35.context_length": 262144,
+          "qwen35.embedding_length": 5120,
+          "qwen35.feed_forward_length": 17408,
+          "qwen35.full_attention_interval": 4,
+          "qwen35.nextn_predict_layers": 1,
+          "qwen35.rope.dimension_count": 64,
+          "qwen35.rope.dimension_sections": [
+            11,
+            11,
+            10,
+            0
+          ],
+          "qwen35.rope.freq_base": 10000000,
+          "qwen35.ssm.conv_kernel": 4,
+          "qwen35.ssm.group_count": 16,
+          "qwen35.ssm.inner_size": 6144,
+          "qwen35.ssm.state_size": 128,
+          "qwen35.ssm.time_step_rank": 48,
+          "tokenizer.ggml.add_bos_token": false,
+          "tokenizer.ggml.bos_token_id": 248044,
+          "tokenizer.ggml.eos_token_id": 248046,
+          "tokenizer.ggml.merges": [],
+          "tokenizer.ggml.model": "gpt2",
+          "tokenizer.ggml.padding_token_id": 248044,
+          "tokenizer.ggml.pre": "qwen35",
+          "tokenizer.ggml.token_type": [],
+          "tokenizer.ggml.tokens": []
+        },
+        "projector_info": {
+          "clip.has_vision_encoder": true,
+          "clip.projector_type": "qwen3vl_merger",
+          "clip.use_gelu": true,
+          "clip.vision.attention.head_count": 16,
+          "clip.vision.attention.layer_norm_epsilon": 1e-06,
+          "clip.vision.block_count": 27,
+          "clip.vision.embedding_length": 1152,
+          "clip.vision.feed_forward_length": 4304,
+          "clip.vision.image_mean": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "clip.vision.image_size": 768,
+          "clip.vision.image_std": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "clip.vision.is_deepstack_layers": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ],
+          "clip.vision.patch_size": 16,
+          "clip.vision.projection_dim": 5120,
+          "clip.vision.spatial_merge_size": 2,
+          "general.architecture": "clip",
+          "general.basename": "Qwen3.8",
+          "general.file_type": 32,
+          "general.finetune": "27b",
+          "general.license": "apache-2.0",
+          "general.name": "Qwen3.8 27B 0814",
+          "general.parameter_count": 460730096,
+          "general.quantization_version": 2,
+          "general.sampling.temp": 1,
+          "general.sampling.top_k": 20,
+          "general.sampling.top_p": 0.95,
+          "general.size_label": "461M",
+          "general.tags": [
+            "image-text-to-text"
+          ],
+          "general.type": "mmproj",
+          "general.version": "0814"
+        },
+        "capabilities": [
+          "completion",
+          "vision",
+          "tools",
+          "thinking"
+        ],
+        "modified_at": "2026-12-27T19:44:10.751745719+01:00",
+        "requires": "0.32.12"
+      },
+      "loaded_after_cold": {
+        "models": [
+          {
+            "name": "qwen3.8-bench-32k:latest",
+            "model": "qwen3.8-bench-32k:latest",
+            "size": 19022699557,
+            "digest": "d5313ab385b6c58a871a44710ef7bf9ffea37de75a0878500109db7619d4b85b",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "qwen35",
+              "families": [
+                "qwen35"
+              ],
+              "parameter_size": "27.3B",
+              "quantization_level": "Q4_K_M"
+            },
+            "expires_at": "2026-12-27T19:57:07.403226122+01:00",
+            "size_vram": 12603401173,
+            "context_length": 32768,
+            "runner": "llamacpp"
+          }
+        ]
+      }
+    },
+    "cold": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 11.1571,
+      "error": null,
+      "content": "OK",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 16,
+      "completion_tokens": 2,
+      "total_duration_ms": 11155.59,
+      "load_duration_ms": 9649.61,
+      "prompt_eval_duration_ms": 1114.63,
+      "eval_duration_ms": 386.14,
+      "tokens_per_second": 5.18,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    "warm": [
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.7076,
+        "error": null,
+        "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 51,
+        "total_duration_ms": 4706.67,
+        "load_duration_ms": 1.69,
+        "prompt_eval_duration_ms": 1084.73,
+        "eval_duration_ms": 3491.71,
+        "tokens_per_second": 14.61,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.0664,
+        "error": null,
+        "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 51,
+        "total_duration_ms": 4065.4,
+        "load_duration_ms": 1.33,
+        "prompt_eval_duration_ms": 451.38,
+        "eval_duration_ms": 3494.86,
+        "tokens_per_second": 14.59,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 3.9588,
+        "error": null,
+        "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 51,
+        "total_duration_ms": 3957.61,
+        "load_duration_ms": 1.23,
+        "prompt_eval_duration_ms": 472.46,
+        "eval_duration_ms": 3479.35,
+        "tokens_per_second": 14.66,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      }
+    ],
+    "speed": {
+      "runs": 3,
+      "elapsed_seconds": {
+        "min": 3.9588,
+        "median": 4.066,
+        "max": 4.7076
+      },
+      "tokens_per_second": {
+        "min": 14.59,
+        "median": 14.61,
+        "max": 14.66
+      }
+    },
+    "streaming": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 3.4508,
+      "ttft_seconds": 0.9785,
+      "chunks": 16,
+      "finish_reason": "stop",
+      "prompt_tokens": 29,
+      "completion_tokens": 27,
+      "content_preview": "1 2 3 4 5 6 7 8 9 10 11 12",
+      "reasoning_present": false,
+      "error": null
+    },
+    "native_chat": {
+      "api": "ollama",
+      "model": "qwen3.8-bench-32k:latest",
+      "basic": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 1.4333,
+        "error": null,
+        "content": "ok",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 2,
+        "total_duration_ms": 1432.18,
+        "load_duration_ms": 1.14,
+        "prompt_eval_duration_ms": 952.51,
+        "eval_duration_ms": 345.26,
+        "tokens_per_second": 5.79,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "system_obeyed_lowercase": true
+      },
+      "reasoning": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.8831,
+        "error": null,
+        "content": "51",
+        "reasoning_present": true,
+        "reasoning_preview": "The user asks for 17 * 3. Let me compute: 17 * 3 = 51. They want the number only.",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 38,
+        "total_duration_ms": 4881.98,
+        "load_duration_ms": 1.97,
+        "prompt_eval_duration_ms": 982.33,
+        "eval_duration_ms": 3786.04,
+        "tokens_per_second": 10.04,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "correct_answer": true
+      },
+      "deterministic": {
+        "runs": [
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 1.4051,
+            "error": null,
+            "content": "40",
+            "reasoning_present": false,
+            "reasoning_preview": "",
+            "done": true,
+            "done_reason": "stop",
+            "prompt_tokens": 28,
+            "completion_tokens": 3,
+            "total_duration_ms": 1404.3,
+            "load_duration_ms": 1.26,
+            "prompt_eval_duration_ms": 942.92,
+            "eval_duration_ms": 344.65,
+            "tokens_per_second": 8.7,
+            "backend": null,
+            "provider": null,
+            "routing_reason": null
+          },
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 0.8263,
+            "error": null,
+            "content": "40",
+            "reasoning_present": false,
+            "reasoning_preview": "",
+            "done": true,
+            "done_reason": "stop",
+            "prompt_tokens": 28,
+            "completion_tokens": 3,
+            "total_duration_ms": 825.24,
+            "load_duration_ms": 1.15,
+            "prompt_eval_duration_ms": 480.1,
+            "eval_duration_ms": 340.61,
+            "tokens_per_second": 8.81,
+            "backend": null,
+            "provider": null,
+            "routing_reason": null
+          }
+        ],
+        "identical_content": true
+      },
+      "termination": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 1.5204,
+        "error": null,
+        "content": "391",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 22,
+        "completion_tokens": 4,
+        "total_duration_ms": 1519.51,
+        "load_duration_ms": 1.12,
+        "prompt_eval_duration_ms": 973.54,
+        "eval_duration_ms": 346.41,
+        "tokens_per_second": 11.55,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      },
+      "structured_json": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 2.5602,
+        "error": null,
+        "content": "{\n  \"status\": \"ok\",\n  \"count\": 3\n}",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 35,
+        "completion_tokens": 19,
+        "total_duration_ms": 2558.44,
+        "load_duration_ms": 0.86,
+        "prompt_eval_duration_ms": 1065.08,
+        "eval_duration_ms": 1374.49,
+        "tokens_per_second": 13.82,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "parsed_json": {
+          "status": "ok",
+          "count": 3
+        },
+        "valid_json": true
+      },
+      "tool_calling": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.8123,
+        "error": null,
+        "content": "",
+        "reasoning_present": true,
+        "reasoning_preview": "The user wants me to call the get_weather tool for Prague. Let me do that.",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 289,
+        "completion_tokens": 48,
+        "total_duration_ms": 4811.35,
+        "load_duration_ms": 1.59,
+        "prompt_eval_duration_ms": 1244.51,
+        "eval_duration_ms": 3448.82,
+        "tokens_per_second": 13.92,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "tool_calls": [
+          {
+            "id": "call_rmmzvbh9",
+            "function": {
+              "index": 0,
+              "name": "get_weather",
+              "arguments": {
+                "city": "Prague"
+              }
+            }
+          }
+        ],
+        "valid_call": true
+      },
+      "tool_continuation": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 5.9658,
+        "error": null,
+        "content": "It is 15 \u00b0C and sunny in Prague.",
+        "reasoning_present": true,
+        "reasoning_preview": "The user wants me to state the temperature and condition from the tool result in one short sentence. The result was: temperature 15\u00b0C, condition sunny.",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 368,
+        "completion_tokens": 48,
+        "total_duration_ms": 5964.88,
+        "load_duration_ms": 1.34,
+        "prompt_eval_duration_ms": 1367.07,
+        "eval_duration_ms": 4588.87,
+        "tokens_per_second": 10.46,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "continued_correctly": true
+      }
+    },
+    "openai_chat": {
+      "api": "openai",
+      "model": "qwen3.8-bench-32k:latest",
+      "basic": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 3.4004,
+        "error": null,
+        "content": "",
+        "reasoning_present": true,
+        "reasoning_preview": "The user wants me to reply with exactly \"OK\". But my system prompt says I should reply in lowercase. So I should reply with \"ok\" instead of",
+        "finish_reason": "length",
+        "prompt_tokens": 27,
+        "completion_tokens": 32,
+        "usage": {
+          "prompt_tokens": 27,
+          "prompt_tokens_details": {
+            "cached_tokens": 25
+          },
+          "completion_tokens": 32,
+          "total_tokens": 59
+        },
+        "timings": {},
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "system_obeyed_lowercase": false
+      },
+      "reasoning": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.5438,
+        "error": null,
+        "content": "51",
+        "reasoning_present": true,
+        "reasoning_preview": "The user asks for 17 * 3. Let me compute: 17 * 3 = 51. They want the number only.",
+        "finish_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 38,
+        "usage": {
+          "prompt_tokens": 29,
+          "prompt_tokens_details": {
+            "cached_tokens": 25
+          },
+          "completion_tokens": 38,
+          "total_tokens": 67
+        },
+        "timings": {},
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "correct_answer": true
+      },
+      "deterministic": {
+        "runs": [
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 3.105,
+            "error": null,
+            "content": "",
+            "reasoning_present": true,
+            "reasoning_preview": "The user is asking me to calculate 17 + 23 and reply with the number only.\n\n17 + 23 = 40",
+            "finish_reason": "length",
+            "prompt_tokens": 26,
+            "completion_tokens": 32,
+            "usage": {
+              "prompt_tokens": 26,
+              "prompt_tokens_details": {
+                "cached_tokens": 24
+              },
+              "completion_tokens": 32,
+              "total_tokens": 58
+            },
+            "timings": {},
+            "backend": null,
+            "provider": null,
+            "routing_reason": null
+          },
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 3.0164,
+            "error": null,
+            "content": "",
+            "reasoning_present": true,
+            "reasoning_preview": "The user is asking me to calculate 17 + 23 and reply with the number only.\n\n17 + 23 = 40",
+            "finish_reason": "length",
+            "prompt_tokens": 26,
+            "completion_tokens": 32,
+            "usage": {
+              "prompt_tokens": 26,
+              "prompt_tokens_details": {
+                "cached_tokens": 24
+              },
+              "completion_tokens": 32,
+              "total_tokens": 58
+            },
+            "timings": {},
+            "backend": null,
+            "provider": null,
+            "routing_reason": null
+          }
+        ],
+        "identical_content": true
+      },
+      "termination": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.8589,
+        "error": null,
+        "content": "391",
+        "reasoning_present": true,
+        "reasoning_preview": "The user is asking me to reply with \"391\" and nothing else. This is a straightforward request - I should respond with exactly \"391\" and no other text.",
+        "finish_reason": "stop",
+        "prompt_tokens": 20,
+        "completion_tokens": 45,
+        "usage": {
+          "prompt_tokens": 20,
+          "prompt_tokens_details": {
+            "cached_tokens": 18
+          },
+          "completion_tokens": 45,
+          "total_tokens": 65
+        },
+        "timings": {},
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      },
+      "structured_json": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 6.9626,
+        "error": null,
+        "content": "{\"status\": \"ok\", \"count\": 3}",
+        "reasoning_present": true,
+        "reasoning_preview": "The user wants me to return a JSON object with two fields:\n- status: string, set to \"ok\"\n- count: integer, set to 3\n\nThis is straightforward. I'll provide the JSON object.",
+        "finish_reason": "stop",
+        "prompt_tokens": 33,
+        "completion_tokens": 61,
+        "usage": {
+          "prompt_tokens": 33,
+          "prompt_tokens_details": {
+            "cached_tokens": 31
+          },
+          "completion_tokens": 61,
+          "total_tokens": 94
+        },
+        "timings": {},
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "parsed_json": {
+          "status": "ok",
+          "count": 3
+        },
+        "valid_json": true
+      },
+      "tool_calling": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.5414,
+        "error": null,
+        "content": "",
+        "reasoning_present": true,
+        "reasoning_preview": "The user wants me to call the get_weather tool for Prague. Let me do that.",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 289,
+        "completion_tokens": 48,
+        "usage": {
+          "prompt_tokens": 289,
+          "prompt_tokens_details": {
+            "cached_tokens": 285
+          },
+          "completion_tokens": 48,
+          "total_tokens": 337
+        },
+        "timings": {},
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "tool_calls": [
+          {
+            "id": "call_gvs3k5zj",
+            "index": 0,
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Prague\"}"
+            }
+          }
+        ],
+        "valid_call": true
+      },
+      "tool_continuation": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 6.2396,
+        "error": null,
+        "content": "It is 15 \u00b0C and sunny in Prague.",
+        "reasoning_present": true,
+        "reasoning_preview": "The user wants me to state the temperature and condition from the tool result in one short sentence. The tool returned: temperature_c: 15, condition: sunny.",
+        "finish_reason": "stop",
+        "prompt_tokens": 368,
+        "completion_tokens": 50,
+        "usage": {
+          "prompt_tokens": 368,
+          "prompt_tokens_details": {
+            "cached_tokens": 285
+          },
+          "completion_tokens": 50,
+          "total_tokens": 418
+        },
+        "timings": {},
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "continued_correctly": true
+      }
+    },
+    "long_context_4k": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 14.2778,
+      "error": null,
+      "content": "ARCHIVE-KEY-7381",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 5228,
+      "completion_tokens": 10,
+      "total_duration_ms": 14276.18,
+      "load_duration_ms": 2.1,
+      "prompt_eval_duration_ms": 12913.94,
+      "eval_duration_ms": 1149.45,
+      "tokens_per_second": 8.7,
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "target_tokens_approx": 4096,
+      "prompt_chars": 33365,
+      "answer_contains_marker": true,
+      "prompt_tokens_evaluated": 5228
+    },
+    "memory": {
+      "gpu_used_after_load_mib": 14993.0,
+      "ps_after_probe": {
+        "models": [
+          {
+            "name": "qwen3.8-bench-32k:latest",
+            "model": "qwen3.8-bench-32k:latest",
+            "size": 19022699557,
+            "digest": "d5313ab385b6c58a871a44710ef7bf9ffea37de75a0878500109db7619d4b85b",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "qwen35",
+              "families": [
+                "qwen35"
+              ],
+              "parameter_size": "27.3B",
+              "quantization_level": "Q4_K_M"
+            },
+            "expires_at": "2026-12-27T19:58:37.978039634+01:00",
+            "size_vram": 12603401173,
+            "context_length": 32768,
+            "runner": "llamacpp"
+          }
+        ]
+      }
+    }
+  },
+  "enr": {
+    "backend": "enr",
+    "endpoint": "http://127.0.0.1:28791",
+    "model": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "startup": {
+      "ready": true,
+      "startup_seconds": 0.482,
+      "log": "/tmp/opencode/qwen38-bench/enr-probe-server.log"
+    },
+    "load": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 0.8986,
+      "raw": "{\"model\":{\"id\":\"sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d\",\"path\":\"/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d\",\"state\":\"ready\",\"architecture\":\"qwen35\",\"vocab_size\":248320,\"d_model\":5120,\"num_heads\":24,\"num_kv_heads\":4,\"num_blocks\":65,\"dff\":17408,\"max_seq_len\":262144,\"positional_encoding\":\"rope\",\"parameters\":27320697856,\"weight_bytes\":109282791424,\"backend\":\"cuda\",\"active_sessions\":0,\"total_requests\":0,\"loaded_at\":1798398193362,\"planned\":{\"kv_placement\":\"HOST_RESIDENT\",\"kv_gpu_layers\":0},\"actual\":{\"backend\":\"cuda\",\"vram_bytes\":0,\"peak_vram_bytes\":0,\"weight_bytes_loaded\":0,\"transformer_cpu_fallbacks\":{},\"backend_metrics\":{\"host_to_device_bytes\":0,\"host_to_device_transfers\":0,\"host_to_device_nanos\":0,\"device_to_host_bytes\":0,\"device_to_host_transfers\":0,\"device_to_host_nanos\":0,\"quantized_weight_cache_hits\":0,\"quantized_weight_cache_misses\":0,\"quantized_weight_cache_evictions\":0,\"quantized_weight_cache_leases\":0,\"quantized_weight_cache_entries\":0,\"quantized_weight_cache_bytes\":0,\"quantized_weight_cache_budget_bytes\":0,\"weight_slab_physical_bytes\":0,\"weight_slab_free_bytes\":0,\"allocated_vram_bytes\":0,\"peak_allocated_vram_bytes\":0,\"active_allocations\":0,\"allocation_failures\":0,\"device_kv_allocations\":0,\"device_kv_frees\":0,\"device_kv_uploads\":0,\"device_kv_upload_bytes\":0,\"device_kv_copies\":0,\"device_kv_copy_bytes\":0,\"device_kv_active_buffers\":0,\"device_kv_active_bytes\":0,\"host_to_device_failures\":0,\"device_to_host_failures\":0,\"device_to_device_failures\":0,\"transfer_failures\":0,\"host_to_device_bytes_per_second\":0,\"async_weight_uploads\":0,\"async_weight_upload_fallbacks\":0,\"weight_prefetch_uploads\":0,\"weight_prefetch_fallbacks\":0,\"device_to_host_bytes_per_second\":0}}}}",
+      "json": {
+        "model": {
+          "id": "sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+          "path": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+          "state": "ready",
+          "architecture": "qwen35",
+          "vocab_size": 248320,
+          "d_model": 5120,
+          "num_heads": 24,
+          "num_kv_heads": 4,
+          "num_blocks": 65,
+          "dff": 17408,
+          "max_seq_len": 262144,
+          "positional_encoding": "rope",
+          "parameters": 27320697856,
+          "weight_bytes": 109282791424,
+          "backend": "cuda",
+          "active_sessions": 0,
+          "total_requests": 0,
+          "loaded_at": 1798398193362,
+          "planned": {
+            "kv_placement": "HOST_RESIDENT",
+            "kv_gpu_layers": 0
+          },
+          "actual": {
+            "backend": "cuda",
+            "vram_bytes": 0,
+            "peak_vram_bytes": 0,
+            "weight_bytes_loaded": 0,
+            "transformer_cpu_fallbacks": {},
+            "backend_metrics": {
+              "host_to_device_bytes": 0,
+              "host_to_device_transfers": 0,
+              "host_to_device_nanos": 0,
+              "device_to_host_bytes": 0,
+              "device_to_host_transfers": 0,
+              "device_to_host_nanos": 0,
+              "quantized_weight_cache_hits": 0,
+              "quantized_weight_cache_misses": 0,
+              "quantized_weight_cache_evictions": 0,
+              "quantized_weight_cache_leases": 0,
+              "quantized_weight_cache_entries": 0,
+              "quantized_weight_cache_bytes": 0,
+              "quantized_weight_cache_budget_bytes": 0,
+              "weight_slab_physical_bytes": 0,
+              "weight_slab_free_bytes": 0,
+              "allocated_vram_bytes": 0,
+              "peak_allocated_vram_bytes": 0,
+              "active_allocations": 0,
+              "allocation_failures": 0,
+              "device_kv_allocations": 0,
+              "device_kv_frees": 0,
+              "device_kv_uploads": 0,
+              "device_kv_upload_bytes": 0,
+              "device_kv_copies": 0,
+              "device_kv_copy_bytes": 0,
+              "device_kv_active_buffers": 0,
+              "device_kv_active_bytes": 0,
+              "host_to_device_failures": 0,
+              "device_to_host_failures": 0,
+              "device_to_device_failures": 0,
+              "transfer_failures": 0,
+              "host_to_device_bytes_per_second": 0,
+              "async_weight_uploads": 0,
+              "async_weight_upload_fallbacks": 0,
+              "weight_prefetch_uploads": 0,
+              "weight_prefetch_fallbacks": 0,
+              "device_to_host_bytes_per_second": 0
+            }
+          }
+        }
+      }
+    },
+    "model_id": "sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "models_after_load": {
+      "models": [
+        {
+          "id": "sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+          "path": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+          "state": "ready",
+          "architecture": "qwen35",
+          "vocab_size": 248320,
+          "d_model": 5120,
+          "num_heads": 24,
+          "num_kv_heads": 4,
+          "num_blocks": 65,
+          "dff": 17408,
+          "max_seq_len": 262144,
+          "positional_encoding": "rope",
+          "parameters": 27320697856,
+          "weight_bytes": 109282791424,
+          "backend": "cuda",
+          "active_sessions": 0,
+          "total_requests": 0,
+          "loaded_at": 1798398193362,
+          "planned": {
+            "kv_placement": "HOST_RESIDENT",
+            "kv_gpu_layers": 0
+          },
+          "actual": {
+            "backend": "cuda",
+            "vram_bytes": 0,
+            "peak_vram_bytes": 0,
+            "weight_bytes_loaded": 0,
+            "transformer_cpu_fallbacks": {},
+            "backend_metrics": {
+              "host_to_device_bytes": 0,
+              "host_to_device_transfers": 0,
+              "host_to_device_nanos": 0,
+              "device_to_host_bytes": 0,
+              "device_to_host_transfers": 0,
+              "device_to_host_nanos": 0,
+              "quantized_weight_cache_hits": 0,
+              "quantized_weight_cache_misses": 0,
+              "quantized_weight_cache_evictions": 0,
+              "quantized_weight_cache_leases": 0,
+              "quantized_weight_cache_entries": 0,
+              "quantized_weight_cache_bytes": 0,
+              "quantized_weight_cache_budget_bytes": 0,
+              "weight_slab_physical_bytes": 0,
+              "weight_slab_free_bytes": 0,
+              "allocated_vram_bytes": 0,
+              "peak_allocated_vram_bytes": 0,
+              "active_allocations": 0,
+              "allocation_failures": 0,
+              "device_kv_allocations": 0,
+              "device_kv_frees": 0,
+              "device_kv_uploads": 0,
+              "device_kv_upload_bytes": 0,
+              "device_kv_copies": 0,
+              "device_kv_copy_bytes": 0,
+              "device_kv_active_buffers": 0,
+              "device_kv_active_bytes": 0,
+              "host_to_device_failures": 0,
+              "device_to_host_failures": 0,
+              "device_to_device_failures": 0,
+              "transfer_failures": 0,
+              "host_to_device_bytes_per_second": 0,
+              "async_weight_uploads": 0,
+              "async_weight_upload_fallbacks": 0,
+              "weight_prefetch_uploads": 0,
+              "weight_prefetch_fallbacks": 0,
+              "device_to_host_bytes_per_second": 0
+            }
+          }
+        }
+      ]
+    },
+    "cold": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 6.9281,
+      "error": null,
+      "content": "OK",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 16,
+      "completion_tokens": 2,
+      "total_duration_ms": 6924.0,
+      "load_duration_ms": 0.0,
+      "prompt_eval_duration_ms": 5349.53,
+      "eval_duration_ms": 1435.78,
+      "tokens_per_second": 1.39,
+      "backend": "ENR_NATIVE",
+      "provider": "enr-native",
+      "routing_reason": "model is loaded in the ENR native runtime"
+    },
+    "warm": [
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 14.2471,
+        "error": null,
+        "content": "1 2 3 4 ",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "length",
+        "prompt_tokens": 28,
+        "completion_tokens": 8,
+        "total_duration_ms": 14242.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 2585.08,
+        "eval_duration_ms": 11572.33,
+        "tokens_per_second": 0.69,
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime"
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 14.0313,
+        "error": null,
+        "content": "1 2 3 4 ",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "length",
+        "prompt_tokens": 28,
+        "completion_tokens": 8,
+        "total_duration_ms": 14028.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 2532.72,
+        "eval_duration_ms": 11402.74,
+        "tokens_per_second": 0.7,
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime"
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 13.9466,
+        "error": null,
+        "content": "1 2 3 4 ",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "length",
+        "prompt_tokens": 28,
+        "completion_tokens": 8,
+        "total_duration_ms": 13943.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 2617.9,
+        "eval_duration_ms": 11261.3,
+        "tokens_per_second": 0.71,
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime"
+      }
+    ],
+    "speed": {
+      "runs": 3,
+      "elapsed_seconds": {
+        "min": 13.9466,
+        "median": 14.031,
+        "max": 14.2471
+      },
+      "tokens_per_second": {
+        "min": 0.69,
+        "median": 0.7,
+        "max": 0.71
+      }
+    },
+    "streaming": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 13.7497,
+      "ttft_seconds": 2.4693,
+      "chunks": 9,
+      "finish_reason": "length",
+      "prompt_tokens": 28,
+      "completion_tokens": 8,
+      "content_preview": "1 2 3 4 ",
+      "reasoning_present": false,
+      "error": null
+    },
+    "native_chat": {
+      "api": "ollama-native-light",
+      "model": "sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+      "basic": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 4.2201,
+        "error": null,
+        "content": "ok",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 2,
+        "total_duration_ms": 4218.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 2606.82,
+        "eval_duration_ms": 1584.99,
+        "tokens_per_second": 1.26,
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime",
+        "system_obeyed_lowercase": true
+      },
+      "reasoning": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 52.1908,
+        "error": null,
+        "content": "",
+        "reasoning_present": true,
+        "reasoning_preview": "We need answer user's request: \"What is 17 * 3? Think briefly and answer with the number only.\" Need final number only. Compute",
+        "done": true,
+        "done_reason": "length",
+        "prompt_tokens": 70,
+        "completion_tokens": 32,
+        "total_duration_ms": 52188.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 3557.32,
+        "eval_duration_ms": 48598.8,
+        "tokens_per_second": 0.66,
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime",
+        "correct_answer": false
+      },
+      "deterministic": {
+        "runs": [
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 5.7193,
+            "error": null,
+            "content": "40",
+            "reasoning_present": false,
+            "reasoning_preview": "",
+            "done": true,
+            "done_reason": "stop",
+            "prompt_tokens": 28,
+            "completion_tokens": 3,
+            "total_duration_ms": 5716.0,
+            "load_duration_ms": 0.0,
+            "prompt_eval_duration_ms": 2568.86,
+            "eval_duration_ms": 3091.08,
+            "tokens_per_second": 0.97,
+            "backend": "ENR_NATIVE",
+            "provider": "enr-native",
+            "routing_reason": "model is loaded in the ENR native runtime"
+          },
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 5.4147,
+            "error": null,
+            "content": "40",
+            "reasoning_present": false,
+            "reasoning_preview": "",
+            "done": true,
+            "done_reason": "stop",
+            "prompt_tokens": 28,
+            "completion_tokens": 3,
+            "total_duration_ms": 5412.0,
+            "load_duration_ms": 0.0,
+            "prompt_eval_duration_ms": 2386.73,
+            "eval_duration_ms": 3015.15,
+            "tokens_per_second": 0.99,
+            "backend": "ENR_NATIVE",
+            "provider": "enr-native",
+            "routing_reason": "model is loaded in the ENR native runtime"
+          }
+        ],
+        "identical_content": true
+      },
+      "termination": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 6.6848,
+        "error": null,
+        "content": "391",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 22,
+        "completion_tokens": 4,
+        "total_duration_ms": 6682.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 2249.1,
+        "eval_duration_ms": 4421.27,
+        "tokens_per_second": 0.9,
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime"
+      },
+      "structured_json": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 39.6325,
+        "error": null,
+        "content": "```json\n{\n  \"status\": \"ok\",\n  \"count\": 3\n}\n```",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": true,
+        "done_reason": "stop",
+        "prompt_tokens": 35,
+        "completion_tokens": 24,
+        "total_duration_ms": 39630.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 2895.19,
+        "eval_duration_ms": 36712.54,
+        "tokens_per_second": 0.65,
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime",
+        "valid_json": false
+      },
+      "tool_calling": {
+        "ok": false,
+        "status": 400,
+        "elapsed_seconds": 0.0047,
+        "error": "{\"error\":\"Model 'sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d' does not support tools (local ENR models are text-only)\"}",
+        "content": null,
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "done": null,
+        "done_reason": null,
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "total_duration_ms": 0.0,
+        "load_duration_ms": 0.0,
+        "prompt_eval_duration_ms": 0.0,
+        "eval_duration_ms": 0.0,
+        "tokens_per_second": null,
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "tool_calls": []
+      }
+    },
+    "openai_basic": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 3.7079,
+      "tokens_per_second": 0.54,
+      "error": null,
+      "content": "OK",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 16,
+      "completion_tokens": 2,
+      "usage": {
+        "prompt_tokens": 16,
+        "completion_tokens": 2,
+        "total_tokens": 18
+      },
+      "timings": {},
+      "backend": "ENR_NATIVE",
+      "provider": "enr-native",
+      "routing_reason": "model is loaded in the ENR native runtime"
+    },
+    "openai_chat": {
+      "basic": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 3.7079,
+        "tokens_per_second": 0.54,
+        "error": null,
+        "content": "OK",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "finish_reason": "stop",
+        "prompt_tokens": 16,
+        "completion_tokens": 2,
+        "usage": {
+          "prompt_tokens": 16,
+          "completion_tokens": 2,
+          "total_tokens": 18
+        },
+        "timings": {},
+        "backend": "ENR_NATIVE",
+        "provider": "enr-native",
+        "routing_reason": "model is loaded in the ENR native runtime"
+      }
+    },
+    "long_context_4k": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 25.4123,
+      "error": null,
+      "content": "ARCHIVE-KEY-7381",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "done": true,
+      "done_reason": "stop",
+      "prompt_tokens": 368,
+      "completion_tokens": 10,
+      "total_duration_ms": 25410.0,
+      "load_duration_ms": 0.0,
+      "prompt_eval_duration_ms": 10801.17,
+      "eval_duration_ms": 14588.39,
+      "tokens_per_second": 0.69,
+      "backend": "ENR_NATIVE",
+      "provider": "enr-native",
+      "routing_reason": "model is loaded in the ENR native runtime",
+      "target_tokens_approx": 256,
+      "prompt_chars": 2180,
+      "answer_contains_marker": true,
+      "prompt_tokens_evaluated": 368
+    },
+    "memory": {
+      "rss_mib_server": 4146.9,
+      "gpu_used_mib": 13063.0,
+      "status": {
+        "running": true,
+        "version": "2.6.12",
+        "uptime_ms": 207005,
+        "models_loaded": 1,
+        "sessions_active": 0,
+        "total_requests": 13,
+        "total_generated_tokens": 114,
+        "tokens_per_second": 0.55
+      }
+    }
+  },
+  "llamacpp": {
+    "backend": "llamacpp",
+    "endpoint": "http://127.0.0.1:28910",
+    "model": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "startup": {
+      "ready": true,
+      "cmd": [
+        "/tmp/opencode/llama-cuda-build/bin/llama-server",
+        "-m",
+        "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "28910",
+        "--ctx-size",
+        "32768",
+        "--parallel",
+        "1",
+        "--cache-ram",
+        "0",
+        "--jinja",
+        "-lv",
+        "4"
+      ],
+      "startup_seconds": 9.765,
+      "log": "/tmp/opencode/qwen38-bench/llama-probe-server.log"
+    },
+    "props": {
+      "default_generation_settings": {
+        "params": {
+          "seed": 4294967295,
+          "temperature": 1.0,
+          "dynatemp_range": 0.0,
+          "dynatemp_exponent": 1.0,
+          "top_k": 20,
+          "top_p": 0.949999988079071,
+          "min_p": 0.05000000074505806,
+          "top_n_sigma": -1.0,
+          "xtc_probability": 0.0,
+          "xtc_threshold": 0.10000000149011612,
+          "typical_p": 1.0,
+          "repeat_last_n": 64,
+          "repeat_penalty": 1.0,
+          "presence_penalty": 0.0,
+          "frequency_penalty": 0.0,
+          "dry_multiplier": 0.0,
+          "dry_base": 1.75,
+          "dry_allowed_length": 2,
+          "dry_penalty_last_n": 64,
+          "mirostat": 0,
+          "mirostat_tau": 5.0,
+          "mirostat_eta": 0.10000000149011612,
+          "adaptive_target": -1.0,
+          "adaptive_decay": 0.8999999761581421,
+          "max_tokens": -1,
+          "n_predict": -1,
+          "n_keep": 0,
+          "n_discard": 0,
+          "ignore_eos": false,
+          "stream": false,
+          "n_probs": 0,
+          "min_keep": 0,
+          "chat_format": "Content-only",
+          "reasoning_format": "none",
+          "reasoning_in_content": false,
+          "generation_prompt": "",
+          "samplers": [
+            "penalties",
+            "dry",
+            "top_n_sigma",
+            "top_k",
+            "typ_p",
+            "top_p",
+            "min_p",
+            "xtc",
+            "temperature"
+          ],
+          "speculative.types": "none",
+          "timings_per_token": false,
+          "post_sampling_probs": false,
+          "backend_sampling": false,
+          "lora": []
+        },
+        "n_ctx": 32768
+      },
+      "total_slots": 1,
+      "model_alias": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+      "model_ftype": "Q4_K - Medium",
+      "model_path": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+      "modalities": {
+        "vision": false,
+        "video": false,
+        "audio": false
+      },
+      "media_marker": "<__media_LGUvbkFm37amRqXqeMoUsP1GnLKTVACg__>",
+      "endpoint_slots": true,
+      "endpoint_props": false,
+      "endpoint_metrics": false,
+      "ui": true,
+      "ui_settings": {},
+      "chat_template": "{%- set image_count = namespace(value=0) %}\n{%- set video_count = namespace(value=0) %}\n{%- macro render_content(content, do_vision_count, is_system_content=false) %}\n    {%- if content is string %}\n        {{- content }}\n    {%- elif content is iterable and content is not mapping %}\n        {%- for item in content %}\n            {%- if 'image' in item or 'image_url' in item or item.type == 'image' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain images.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set image_count.value = image_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Picture ' ~ image_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|image_pad|><|vision_end|>' }}\n            {%- elif 'video' in item or item.type == 'video' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain videos.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set video_count.value = video_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Video ' ~ video_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|video_pad|><|vision_end|>' }}\n            {%- elif 'text' in item %}\n                {{- item.text }}\n            {%- else %}\n                {{- raise_exception('Unexpected item type in content.') }}\n            {%- endif %}\n        {%- endfor %}\n    {%- elif content is none or content is undefined %}\n        {{- '' }}\n    {%- else %}\n        {{- raise_exception('Unexpected content type.') }}\n    {%- endif %}\n{%- endmacro %}\n{%- if not messages %}\n    {{- raise_exception('No messages provided.') }}\n{%- endif %}\n{%- set reasoning_instructions = '' %}\n{%- if enable_thinking is undefined or enable_thinking is true %}\n    {%- set resolved_reasoning_effort = reasoning_effort|default('xhigh') %}\n    {%- if resolved_reasoning_effort not in ('xhigh', 'medium', 'low') %}\n        {{- raise_exception('Unexpected reasoning effort ' ~ reasoning_effort ~ '. Supported types are xhigh (default), medium, and low.') }}\n    {%- endif %}\n    {%- if resolved_reasoning_effort == 'xhigh' %}\n        {%- set reasoning_instructions = 'Reasoning effort is set to xhigh. Please think carefully through the task, validate key assumptions, consider plausible alternatives, and prioritize correctness, consistency, and clarity in the final answer.' %}\n    {%- elif resolved_reasoning_effort == 'low' %}\n        {%- set reasoning_instructions = 'Reasoning effort is set to low. Keep your thinking brief and focused, moving directly to the conclusion without unnecessary elaboration.' %}\n    {%- endif %}\n{%- endif %}\n{%- if tools and tools is iterable and tools is not mapping %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if reasoning_instructions %}\n        {{- reasoning_instructions + '\\n\\n' }}\n    {%- endif %}\n    {{- \"# Tools\\n\\nYou have access to the following functions:\\n\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\" }}\n    {{- '\\n\\nIf you choose to call a function ONLY reply in the following format with NO suffix:\\n\\n<tool_call>\\n<function=example_function_name>\\n<parameter=example_parameter_1>\\nvalue_1\\n</parameter>\\n<parameter=example_parameter_2>\\nThis is the value for the second parameter\\nthat can span\\nmultiple lines\\n</parameter>\\n</function>\\n</tool_call>\\n\\n<IMPORTANT>\\nReminder:\\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\\n- Required parameters MUST be specified\\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\\n</IMPORTANT>' }}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '\\n\\n' + content }}\n        {%- endif %}\n    {%- endif %}\n    {{- '<|im_end|>\\n' }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '<|im_start|>system\\n' + (reasoning_instructions + '\\n\\n' if reasoning_instructions else '')  + content + '<|im_end|>\\n' }}\n        {%- elif reasoning_instructions %}\n            {{- '<|im_start|>system\\n' + reasoning_instructions + '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- elif reasoning_instructions %}\n        {{- '<|im_start|>system\\n' + reasoning_instructions + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" %}\n        {%- set content = render_content(message.content, false)|trim %}\n        {%- if not(content.startswith('<tool_response>') and content.endswith('</tool_response>')) %}\n            {%- set ns.multi_step_tool = false %}\n            {%- set ns.last_query_index = index %}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if ns.multi_step_tool %}\n    {{- raise_exception('No user query found in messages.') }}\n{%- endif %}\n{%- for message in messages %}\n    {%- set content = render_content(message.content, true)|trim %}\n    {%- if message.role == \"system\" %}\n        {%- if not loop.first %}\n            {{- raise_exception('System message must be at the beginning.') }}\n        {%- endif %}\n    {%- elif message.role == \"user\" %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- endif %}\n        {%- set reasoning_content = reasoning_content|trim %}\n        {%- if preserve_thinking is undefined or preserve_thinking is true or loop.index0 > ns.last_query_index %}\n            {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content + '\\n</think>\\n\\n' + content }}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls and message.tool_calls is iterable and message.tool_calls is not mapping %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if tool_call.function is defined %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {%- if loop.first %}\n                    {%- if content|trim %}\n                        {{- '\\n\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- else %}\n                        {{- '<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- endif %}\n                {%- else %}\n                    {{- '\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                {%- endif %}\n                {%- if tool_call.arguments is defined and tool_call.arguments != '' %}\n                    {%- for args_name, args_value in tool_call.arguments|items %}\n                        {{- '<parameter=' + args_name + '>\\n' }}\n                        {%- set args_value = args_value | string if args_value is string else args_value | tojson | safe %}\n                        {{- args_value }}\n                        {{- '\\n</parameter>\\n' }}\n                    {%- endfor %}\n                {%- endif %}\n                {{- '</function>\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.previtem and loop.previtem.role != \"tool\" %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if not loop.last and loop.nextitem.role != \"tool\" %}\n            {{- '<|im_end|>\\n' }}\n        {%- elif loop.last %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- else %}\n        {{- raise_exception('Unexpected message role.') }}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is false %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- else %}\n        {{- '<think>\\n' }}\n    {%- endif %}\n{%- endif %}",
+      "chat_template_caps": {
+        "supports_object_arguments": true,
+        "supports_parallel_tool_calls": true,
+        "supports_preserve_reasoning": true,
+        "supports_reasoning_effort": true,
+        "supports_string_content": true,
+        "supports_system_role": true,
+        "supports_tool_calls": true,
+        "supports_tools": true,
+        "supports_typed_content": false
+      },
+      "bos_token": "<|endoftext|>",
+      "eos_token": "<|im_end|>",
+      "build_info": "b10618-eb25b7263",
+      "is_sleeping": false,
+      "cors_proxy_enabled": false
+    },
+    "cold": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 0.8631,
+      "tokens_per_second": 5.25,
+      "error": null,
+      "content": "OK",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 16,
+      "completion_tokens": 2,
+      "usage": {
+        "completion_tokens": 2,
+        "prompt_tokens": 16,
+        "total_tokens": 18,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 16,
+        "prompt_ms": 666.496,
+        "prompt_per_token_ms": 41.656,
+        "prompt_per_second": 24.006145573266757,
+        "predicted_n": 2,
+        "predicted_ms": 190.36,
+        "predicted_per_token_ms": 190.36,
+        "predicted_per_second": 5.253204454717377
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null
+    },
+    "warm": [
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 11.2585,
+        "tokens_per_second": 4.83,
+        "error": null,
+        "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "finish_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 51,
+        "usage": {
+          "completion_tokens": 51,
+          "prompt_tokens": 29,
+          "total_tokens": 80,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 29,
+          "prompt_ms": 891.253,
+          "prompt_per_token_ms": 30.73286206896552,
+          "prompt_per_second": 32.5384598985922,
+          "predicted_n": 51,
+          "predicted_ms": 10361.664,
+          "predicted_per_token_ms": 207.23328,
+          "predicted_per_second": 4.825479768500504
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 10.4096,
+        "tokens_per_second": 5.01,
+        "error": null,
+        "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "finish_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 51,
+        "usage": {
+          "completion_tokens": 51,
+          "prompt_tokens": 29,
+          "total_tokens": 80,
+          "prompt_tokens_details": {
+            "cached_tokens": 25
+          }
+        },
+        "timings": {
+          "cache_n": 25,
+          "prompt_n": 4,
+          "prompt_ms": 431.481,
+          "prompt_per_token_ms": 107.87025,
+          "prompt_per_second": 9.270396610743,
+          "predicted_n": 51,
+          "predicted_ms": 9971.088,
+          "predicted_per_token_ms": 199.42176,
+          "predicted_per_second": 5.014497916375825
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      },
+      {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 11.1428,
+        "tokens_per_second": 4.68,
+        "error": null,
+        "content": "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "finish_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 51,
+        "usage": {
+          "completion_tokens": 51,
+          "prompt_tokens": 29,
+          "total_tokens": 80,
+          "prompt_tokens_details": {
+            "cached_tokens": 25
+          }
+        },
+        "timings": {
+          "cache_n": 25,
+          "prompt_n": 4,
+          "prompt_ms": 448.604,
+          "prompt_per_token_ms": 112.151,
+          "prompt_per_second": 8.916550008470724,
+          "predicted_n": 51,
+          "predicted_ms": 10690.089,
+          "predicted_per_token_ms": 213.80178,
+          "predicted_per_second": 4.6772295347587844
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      }
+    ],
+    "speed": {
+      "runs": 3,
+      "elapsed_seconds": {
+        "min": 10.4096,
+        "median": 11.143,
+        "max": 11.2585
+      },
+      "tokens_per_second": {
+        "min": 4.68,
+        "median": 4.83,
+        "max": 5.01
+      }
+    },
+    "streaming": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 6.3803,
+      "ttft_seconds": 0.9788,
+      "chunks": 28,
+      "finish_reason": "stop",
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "content_preview": "1 2 3 4 5 6 7 8 9 10 11 12",
+      "error": null
+    },
+    "openai_chat": {
+      "api": "openai",
+      "model": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+      "basic": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 1.2299,
+        "tokens_per_second": 4.43,
+        "error": null,
+        "content": "ok",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "finish_reason": "stop",
+        "prompt_tokens": 29,
+        "completion_tokens": 2,
+        "usage": {
+          "completion_tokens": 2,
+          "prompt_tokens": 29,
+          "total_tokens": 31,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 29,
+          "prompt_ms": 1000.03,
+          "prompt_per_token_ms": 34.48379310344828,
+          "prompt_per_second": 28.999130026099216,
+          "predicted_n": 2,
+          "predicted_ms": 225.75,
+          "predicted_per_token_ms": 225.75,
+          "predicted_per_second": 4.4296788482834994
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "system_obeyed_lowercase": true
+      },
+      "reasoning": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 12.5322,
+        "tokens_per_second": 4.68,
+        "error": null,
+        "content": "51",
+        "reasoning_present": true,
+        "reasoning_preview": "We need answer user's request: \"What is 17 * 3? Think briefly and then answer with the number only.\" Need final number only. Compute 17*3=51. Ensure no extra.\n",
+        "finish_reason": "stop",
+        "prompt_tokens": 71,
+        "completion_tokens": 52,
+        "usage": {
+          "completion_tokens": 52,
+          "prompt_tokens": 71,
+          "total_tokens": 123,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 71,
+          "prompt_ms": 1635.533,
+          "prompt_per_token_ms": 23.035676056338026,
+          "prompt_per_second": 43.41092475663897,
+          "predicted_n": 52,
+          "predicted_ms": 10889.942,
+          "predicted_per_token_ms": 213.5282745098039,
+          "predicted_per_second": 4.683220535058865
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "correct_answer": true
+      },
+      "deterministic": {
+        "runs": [
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 1.4006,
+            "tokens_per_second": 4.28,
+            "error": null,
+            "content": "40",
+            "reasoning_present": false,
+            "reasoning_preview": "",
+            "finish_reason": "stop",
+            "prompt_tokens": 28,
+            "completion_tokens": 3,
+            "usage": {
+              "completion_tokens": 3,
+              "prompt_tokens": 28,
+              "total_tokens": 31,
+              "prompt_tokens_details": {
+                "cached_tokens": 0
+              }
+            },
+            "timings": {
+              "cache_n": 0,
+              "prompt_n": 28,
+              "prompt_ms": 929.241,
+              "prompt_per_token_ms": 33.18717857142857,
+              "prompt_per_second": 30.132118578495785,
+              "predicted_n": 3,
+              "predicted_ms": 467.262,
+              "predicted_per_token_ms": 233.631,
+              "predicted_per_second": 4.280253904661625
+            },
+            "backend": null,
+            "provider": null,
+            "routing_reason": null
+          },
+          {
+            "ok": true,
+            "status": 200,
+            "elapsed_seconds": 0.7871,
+            "tokens_per_second": 4.98,
+            "error": null,
+            "content": "40",
+            "reasoning_present": false,
+            "reasoning_preview": "",
+            "finish_reason": "stop",
+            "prompt_tokens": 28,
+            "completion_tokens": 3,
+            "usage": {
+              "completion_tokens": 3,
+              "prompt_tokens": 28,
+              "total_tokens": 31,
+              "prompt_tokens_details": {
+                "cached_tokens": 24
+              }
+            },
+            "timings": {
+              "cache_n": 24,
+              "prompt_n": 4,
+              "prompt_ms": 382.713,
+              "prompt_per_token_ms": 95.67825,
+              "prompt_per_second": 10.451696179643754,
+              "predicted_n": 3,
+              "predicted_ms": 401.388,
+              "predicted_per_token_ms": 200.694,
+              "predicted_per_second": 4.982709996312795
+            },
+            "backend": null,
+            "provider": null,
+            "routing_reason": null
+          }
+        ],
+        "identical_content": true
+      },
+      "termination": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 1.5682,
+        "tokens_per_second": 4.9,
+        "error": null,
+        "content": "391",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "finish_reason": "stop",
+        "prompt_tokens": 22,
+        "completion_tokens": 4,
+        "usage": {
+          "completion_tokens": 4,
+          "prompt_tokens": 22,
+          "total_tokens": 26,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 22,
+          "prompt_ms": 951.526,
+          "prompt_per_token_ms": 43.25118181818181,
+          "prompt_per_second": 23.120755502214337,
+          "predicted_n": 4,
+          "predicted_ms": 612.63,
+          "predicted_per_token_ms": 204.21,
+          "predicted_per_second": 4.896919837422261
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null
+      },
+      "structured_json": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 5.7833,
+        "tokens_per_second": 4.86,
+        "error": null,
+        "content": "```json\n{\n  \"status\": \"ok\",\n  \"count\": 3\n}\n```",
+        "reasoning_present": false,
+        "reasoning_preview": "",
+        "finish_reason": "stop",
+        "prompt_tokens": 35,
+        "completion_tokens": 24,
+        "usage": {
+          "completion_tokens": 24,
+          "prompt_tokens": 35,
+          "total_tokens": 59,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 35,
+          "prompt_ms": 1041.238,
+          "prompt_per_token_ms": 29.749657142857146,
+          "prompt_per_second": 33.613832764459225,
+          "predicted_n": 24,
+          "predicted_ms": 4727.9,
+          "predicted_per_token_ms": 205.5608695652174,
+          "predicted_per_second": 4.86473910192686
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "valid_json": false
+      },
+      "tool_calling": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 11.2416,
+        "tokens_per_second": 4.88,
+        "error": null,
+        "content": "",
+        "reasoning_present": true,
+        "reasoning_preview": "The user is asking to call the get_weather tool for Prague. Let's do that.\n",
+        "finish_reason": "tool_calls",
+        "prompt_tokens": 328,
+        "completion_tokens": 48,
+        "usage": {
+          "completion_tokens": 48,
+          "prompt_tokens": 328,
+          "total_tokens": 376,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        "timings": {
+          "cache_n": 0,
+          "prompt_n": 328,
+          "prompt_ms": 1592.934,
+          "prompt_per_token_ms": 4.856506097560976,
+          "prompt_per_second": 205.9093471543705,
+          "predicted_n": 48,
+          "predicted_ms": 9637.136,
+          "predicted_per_token_ms": 205.04544680851066,
+          "predicted_per_second": 4.876967597012224
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "tool_calls": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "arguments": "{\"city\":\"Prague\"}"
+            },
+            "id": "qJywPZBqLoMw25TleIdGgXfhpzLWn9nQ"
+          }
+        ],
+        "valid_call": true
+      },
+      "tool_continuation": {
+        "ok": true,
+        "status": 200,
+        "elapsed_seconds": 19.7572,
+        "tokens_per_second": 4.78,
+        "error": null,
+        "content": "The temperature in Prague is 15\u00b0C and the condition is sunny.",
+        "reasoning_present": true,
+        "reasoning_preview": "The user wants me to state the temperature in Celsius and the condition in one short sentence, using the tool result I received.\n\nThe tool result was:\n- temperature_c: 15\n- condition: sunny\n\nSo I need to say something like: \"The temperature in Prague is 15\u00b0C and it is sunny.\"\n",
+        "finish_reason": "stop",
+        "prompt_tokens": 407,
+        "completion_tokens": 87,
+        "usage": {
+          "completion_tokens": 87,
+          "prompt_tokens": 407,
+          "total_tokens": 494,
+          "prompt_tokens_details": {
+            "cached_tokens": 324
+          }
+        },
+        "timings": {
+          "cache_n": 324,
+          "prompt_n": 83,
+          "prompt_ms": 1754.216,
+          "prompt_per_token_ms": 21.13513253012048,
+          "prompt_per_second": 47.31458383688212,
+          "predicted_n": 87,
+          "predicted_ms": 17993.59,
+          "predicted_per_token_ms": 209.2277906976744,
+          "predicted_per_second": 4.779479803641186
+        },
+        "backend": null,
+        "provider": null,
+        "routing_reason": null,
+        "continued_correctly": true
+      }
+    },
+    "long_context_4k": {
+      "ok": true,
+      "status": 200,
+      "elapsed_seconds": 11.0266,
+      "tokens_per_second": 4.54,
+      "error": null,
+      "content": "ARCHIVE-KEY-7381",
+      "reasoning_present": false,
+      "reasoning_preview": "",
+      "finish_reason": "stop",
+      "prompt_tokens": 5228,
+      "completion_tokens": 10,
+      "usage": {
+        "completion_tokens": 10,
+        "prompt_tokens": 5228,
+        "total_tokens": 5238,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 5228,
+        "prompt_ms": 9016.863,
+        "prompt_per_token_ms": 1.7247251338944145,
+        "prompt_per_second": 579.8025322110361,
+        "predicted_n": 10,
+        "predicted_ms": 1983.297,
+        "predicted_per_token_ms": 220.36633333333333,
+        "predicted_per_second": 4.537898257295805
+      },
+      "backend": null,
+      "provider": null,
+      "routing_reason": null,
+      "target_tokens_approx": 4096,
+      "prompt_chars": 33365,
+      "answer_contains_marker": true,
+      "prompt_tokens_evaluated": 5228
+    },
+    "memory": {
+      "rss_mib_server": 5258.6,
+      "gpu_used_mib": 14497.0
+    }
+  },
+  "final_gpu_used_mib": 271.0,
+  "cleanup_verified_at": "2026-12-27T21:47:00Z",
+  "cleanup_note": "GPU idle baseline 271 MiB (gnome-remote-desktop-daemon 225 MiB); no benchmark backend processes or models loaded after probes."
+}

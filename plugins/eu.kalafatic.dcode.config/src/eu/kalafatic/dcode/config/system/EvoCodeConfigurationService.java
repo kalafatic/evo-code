@@ -230,6 +230,17 @@ public final class EvoCodeConfigurationService {
                 "workspace_read_only", true, 0, 600,
                 "You are REVIEWER. Independently review code, architecture, security and regression risk read-only. Report concrete defects with evidence; do not modify source files."));
 
+        ObjectNode desktop = root.putObject("desktop");
+        desktop.put("enabled", true);
+        desktop.put("backend", "auto");
+        desktop.put("accessibilityEnabled", true);
+        desktop.put("screenshotMaxWidth", 1600);
+        desktop.put("screenshotMaxHeight", 1200);
+        desktop.put("operationTimeoutMs", 15000);
+        desktop.put("verificationPolicy", "semantic_then_visual");
+        desktop.put("allowVisualDestructive", false);
+        desktop.set("allowedApplications", mapper.createArrayNode());
+
         ObjectNode permissions = root.putObject("permissions");
         permissions.put("readWorkspace", true);
         permissions.put("writeWorkspace", true);
@@ -407,6 +418,15 @@ public final class EvoCodeConfigurationService {
         return current.deepCopy();
     }
 
+    /**
+     * JSON string form of the desktop section, safe to consume from bundles that embed
+     * their own Jackson jars (no cross-bundle Jackson type in the method signature).
+     */
+    public synchronized String desktopConfigurationJson() {
+        JsonNode desktop = current.path("desktop");
+        return desktop.isObject() ? desktop.toString() : "{}";
+    }
+
     public synchronized ObjectNode effectiveConfiguration() {
         return effectiveConfiguration(current);
     }
@@ -483,6 +503,46 @@ public final class EvoCodeConfigurationService {
                 if (temp < 0 || temp > 2) add(issues, errors, "error", "generation.temperature", "Must be within [0, 2]");
                 double topP = generation.path("topP").asDouble(-1);
                 if (topP < 0 || topP > 1) add(issues, errors, "error", "generation.topP", "Must be within [0, 1]");
+            }
+            ObjectNode desktop = object(config, "desktop");
+            if (desktop != null) {
+                String backend = desktop.path("backend").asText("auto");
+                if (!List.of("auto", "x11", "wayland", "disabled").contains(backend)) {
+                    add(issues, errors, "error", "desktop.backend",
+                            "Unsupported desktop backend: " + backend);
+                }
+                int maxW = desktop.path("screenshotMaxWidth").asInt(1600);
+                int maxH = desktop.path("screenshotMaxHeight").asInt(1200);
+                if (maxW < 320 || maxW > 7680) {
+                    add(issues, warnings, "warning", "desktop.screenshotMaxWidth",
+                            "Screenshot width is clamped to 320..7680");
+                }
+                if (maxH < 240 || maxH > 4320) {
+                    add(issues, warnings, "warning", "desktop.screenshotMaxHeight",
+                            "Screenshot height is clamped to 240..4320");
+                }
+                int timeout = desktop.path("operationTimeoutMs").asInt(15000);
+                if (timeout < 500 || timeout > 180000) {
+                    add(issues, warnings, "warning", "desktop.operationTimeoutMs",
+                            "Operation timeout is clamped to 500..180000 ms");
+                }
+                String policy = desktop.path("verificationPolicy").asText(
+                        "semantic_then_visual");
+                if (!List.of("semantic_then_visual", "semantic_only", "visual", "none")
+                        .contains(policy)) {
+                    add(issues, errors, "error", "desktop.verificationPolicy",
+                            "Unsupported desktop.verificationPolicy: " + policy);
+                }
+                JsonNode allowed = desktop.path("allowedApplications");
+                if (allowed.isArray()) {
+                    for (JsonNode entry : allowed) {
+                        if (!entry.isTextual()) {
+                            add(issues, warnings, "warning", "desktop.allowedApplications",
+                                    "Entries should be application names/titles/pids as strings");
+                            break;
+                        }
+                    }
+                }
             }
             ObjectNode providers = object(config, "providers");
             if (providers == null || providers.isEmpty()) add(issues, errors, "error", "providers", "At least one provider is required");

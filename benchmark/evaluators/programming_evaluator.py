@@ -61,7 +61,7 @@ TASKS = {
 
 def run_agent_task(agent: str, task_name: str, task_def: dict, run_name: str,
                    evo_server=None, opencode_timeout: float = 150.0,
-                   evo_timeout: float = 150.0) -> dict:
+                   evo_timeout: float = 150.0, opencode_runner=None) -> dict:
     fixture = task_def["fixture"]
     meta = prepare_fixture(fixture, run_name)
     ws = Path(meta["path"])
@@ -69,8 +69,12 @@ def run_agent_task(agent: str, task_name: str, task_def: dict, run_name: str,
     if agent == "evo-code":
         raw = evo_server.run_task(ws, task_name, task_def["prompt"], timeout=evo_timeout)
     elif agent == "opencode":
-        raw = run_opencode_task(ws, task_def["prompt"], timeout=opencode_timeout,
-                                evidence_log=Path(meta["path"]).parent / "opencode-events.jsonl")
+        if opencode_runner is not None:
+            raw = opencode_runner(ws, task_def["prompt"], timeout=opencode_timeout,
+                                  evidence_log=Path(meta["path"]).parent / "opencode-events.jsonl")
+        else:
+            raw = run_opencode_task(ws, task_def["prompt"], timeout=opencode_timeout,
+                                    evidence_log=Path(meta["path"]).parent / "opencode-events.jsonl")
     evaluation = task_def["evaluate"](ws)
     acceptance = {
         "passed": evaluation.get("passed", False),

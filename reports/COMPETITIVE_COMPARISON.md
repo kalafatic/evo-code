@@ -1,38 +1,55 @@
-# Competitive Comparison
+# Competitive Comparison — Qwen3.8 27B Dense
 
-Primary comparison: same-model/same-backend MIMO via Ollama for EVO-Code and OpenCode. EVO-Code default ENR configuration was measured separately and failed. Aider CLI 0.86.2 is installed but not integrated/benchmarked; Claude Code and Codex CLIs are not installed. No competitor capabilities are invented; `NOT_TESTED`/`UNAVAILABLE` are explicit.
+Generated: 2026-12-27T20:46:43.294102+00:00
 
-## Comparison type
+## Comparison discipline
 
-- **Same-model / same-backend comparison:** EVO-Code vs OpenCode both use local Ollama `mimo-bench-16k:latest` (same MIMO GGUF weights as `mimo-oracle:latest`, 16K context).
-- **Best-available comparison:** NOT_PERFORMED. Claude Code and OpenAI Codex CLIs are not installed; Aider is installed but was not configured for a same-model full run in this pass. No best-available competitor score is claimed.
+- **Same-model / same-backend primary:** EVO-Code vs OpenCode using the exact Qwen3.8 GGUF artifact via Ollama `qwen3.8-bench-32k:latest` (32K, temperature 0.2). OpenCode uses a clean stock isolated config, not inherited user agents.
+- **Same-model / different-backend:** Ollama vs ENR native vs llama.cpp direct probes on the same artifact.
+- **Reference systems:** Aider CLI is installed but was not benchmarked with Qwen3.8; Claude Code and Codex CLIs are unavailable. No competitor capability/score is invented.
+- Measured vs documented is distinguished by the basis text in each cell; unmeasured cells are NOT_TESTED, not PASS.
 
-| Capability | EVO-Code | OpenCode | Codex | Claude Code | Other reference (Aider) |
-| --- | --- | --- | --- | --- | --- |
-| Repository exploration | PASS — list_files/read_file/search_code checks pass; tasks navigated repos | PASS — observed tools: execute, generate_image, glob, grep, read, shell, subagent | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — Aider 0.86.2 CLI present, not benchmarked |
-| File operations | PASS — read/write/edit checks pass; edit error persists as failure | PARTIAL — observed tool events completion rate=0.9911 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Terminal execution | PASS — shell stdout/exit-code/timeout checks pass; OS boundary absent | PASS — observed shell tool calls=71 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Tool orchestration | PASS — search->read->edit->build workflow passed | PARTIAL — observed tool calls=112 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Tool-call protocol robustness | FAIL — 5/6 EVO-Code runs contained XML or other non-JSON tool-call output: 3 implementer-side acceptance failures (evo-code-java-feature-r1, evo-code-java-multimodule-r1, evo-code-java-testgen-r1; 2 aborted with PROTOCOL ERROR: evo-code-java-feature-r1, evo-code-java-testgen-r1) plus 2 evaluator-side INCONCLUSIVE fallbacks (evo-code-java-bugfix-r2, evo-code-java-bugfix-r3). | PASS — 6 OpenCode task runs executed tools without protocol abort; all hidden acceptance passed | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| MCP integration | FAIL — no MCP tool in live 26-tool catalog; no MCP references in EVO-Code source | NOT_TESTED — not exercised in this benchmark pass | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Sandbox isolation | FAIL — functional path checks pass but secret env leaks, shell reads outside workspace and opens network; no OS boundary | NOT_TESTED — local CLI; no independent isolation test | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Context management | PARTIAL — works at 16K alias; char-based caps and no token budget/compression | PARTIAL — 4096 context fails; 16384 alias succeeds; token accounting exposed | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Architecture analysis | PASS — full source-inspection architecture report delivered | NOT_TESTED — binary CLI source not audited | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Java development | FAIL — hidden acceptance rate=0.333 | PASS — hidden acceptance rate=1.0 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Multi-module development | FAIL — java-multimodule acceptance=0.0 | PASS — java-multimodule acceptance=1.0 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Test generation | FAIL — mutation detection=0.0; tests added=0 | PASS — mutation detection=1.0; tests added=9 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Regression diagnosis | PASS — bugfix acceptance=1.0; API COMPLETED=0/3; awaiting approval=1 | PASS — bugfix acceptance=1.0; API returncode completion=3/3 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Autonomous recovery | PARTIAL — bugfix acceptance=1.0; API COMPLETED=0/3; awaiting human approval=1. EVO-Code requires review approval for change sets. | PASS — bugfix acceptance=1.0; API returncode completion=3/3 | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
-| Concurrent execution | PARTIAL — 1/5 concurrent shell calls succeeded in 0.0495s; failures are HTTP 409 Invalid session transition (non-atomic RUNNING/SUSPENDED transitions per request) | NOT_TESTED — not exercised | UNAVAILABLE — CLI not installed | UNAVAILABLE — CLI not installed | NOT_TESTED — not benchmarked |
+## Capability matrix
 
-## Overall score (measured-domain weighted)
+| Capability | EVO-Code + Qwen3.8 | OpenCode + Qwen3.8 | Codex | Claude Code | Other reference |
+|---|---|---|---|---|---|
+| Repository exploration | PASS — measured 15/15 live checks | PASS — observed tool events in agent runs OR task acceptance | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| File operations | PASS — measured live read/write/edit checks | PASS — observed tool events / accepted file-modifying tasks | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Terminal execution | PASS — measured live shell/build/test checks | PASS — observed shell tool events; no direct tool matrix measured | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Tool orchestration | PASS — measured search→read→edit→build workflow | PASS — observed tool events + task acceptance; not a direct tool matrix | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| MCP integration | NOT_TESTED — no MCP server configured in benchmark environment | NOT_TESTED — not configured/measured for either system | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Sandbox isolation | PASS — measured 15/15 checks; functional vs OS boundary | NOT_TESTED — no independent sandbox fixture executed for OpenCode | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Context management | PARTIAL — source inspection: token-aware budget present; Qwen3.8 default-tag context truncation measured in experiment | NOT_TESTED — no direct OpenCode context-budget probe; stock config limit set 32K | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Architecture analysis | PASS — source inspection: 12 bundles, 3 findings | NOT_TESTED — binary reference; no source inspection performed | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Java development | PASS — measured hidden acceptance on Java Maven fixtures | PASS — measured hidden acceptance on Java Maven fixtures | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Multi-module development | PASS — measured hidden acceptance on core+app fixture | PASS — measured hidden acceptance on core+app fixture | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Test generation | PASS — measured testgen + mutation checks | PASS — measured testgen + mutation checks | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Regression diagnosis | PASS — measured bugfix runs with failing test + hidden acceptance | PASS — measured bugfix runs | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Autonomous recovery | PASS — measured bugfix acceptance; approval policy may require human review | PASS — measured bugfix recovery | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
+| Concurrent execution | PASS — measured 5 concurrent shell executions | NOT_TESTED — not measured directly | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — CLI unavailable in environment | NOT_TESTED — Aider CLI present; not benchmarked with Qwen3.8 |
 
-| System | Score | Coverage |
-| --- | --- | --- |
-| EVO-Code | 0.519 | 100% |
-| OpenCode | 0.904 | 70% |
-| Aider | N/A | 0% |
-| Claude Code | N/A | 0% |
-| Codex | N/A | 0% |
+## Domain score comparison (measured coverage only)
 
-Scoring caveat: OpenCode architecture/sandbox domains were not independently measured, so its overall score is renormalized over measured domains and its coverage is shown explicitly. EVO-Code uses all domains. Aider/Claude/Codex are not scored.
+| Domain | EVO-Code | OpenCode | Basis |
+|---|---|---|---|
+| programming_correctness | 1 | 1 | hidden acceptance rate on Java bugfix/feature/multimodule tasks |
+| architecture | 0.8 | N/A | source inspection for EVO-Code; OpenCode not inspected |
+| tools | 1 | 1 | EVO-Code live tool matrix; OpenCode observed tool events only |
+| sandbox_execution | 1 | N/A | EVO-Code live isolation/security/execution checks; OpenCode not tested |
+| testing | 1 | 1 | testgen + mutation detection + tests-added scoring |
+| autonomous_engineering | 0.7 | 0.95 | acceptance completion (0.7) + API completion (0.3); EVO-Code approval state counted |
+| performance_efficiency | 1 | 0.532 | accepted tasks per wall-clock hour (EVO 13.947, OpenCode 7.4229) normalized to best |
+
+- **EVO-Code overall:** 0.94 across weights 1.0 (missing: none).
+- **OpenCode overall:** 0.926 across measured weights 0.7 (missing: architecture, sandbox_execution). Do not compare the two weighted totals as if coverage were equal.
+
+## Notes on individual competitors
+
+- **OpenCode:** task-level evidence and observed tool events are from actual Qwen3.8 runs; sandbox, architecture source inspection, context-budget probes and direct tool matrix were not independently executed, so these remain NOT_TESTED.
+- **Aider:** CLI present (`/home/petr/.local/bin/aider`); not configured/executed with Qwen3.8 in this pass.
+- **Claude Code / OpenAI Codex:** CLI unavailable; no assessment attempted.
+- **EVO-Code:** tools/sandbox/architecture evaluated directly against the isolated baseline product/source; programming/testing/autonomous evaluated with Qwen3.8 on isolated fixtures.
+
+## Raw comparison CSV
+
+See `comparison.csv` for the machine-readable matrix and measured scores.

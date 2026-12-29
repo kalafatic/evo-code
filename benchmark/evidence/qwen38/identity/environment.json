@@ -1,0 +1,79 @@
+{
+  "captured_at": "2026-12-27T19:13:02.964612+00:00",
+  "host": {
+    "hostname": "petr-rome2-epyc",
+    "os": "Linux 7.0.0-44-generic"
+  },
+  "cpu_count": 64,
+  "gpu": "NVIDIA GeForce RTX 5070 Ti, 16303 MiB, 595.112.07",
+  "versions": {
+    "ollama": "ollama version is 0.40.16",
+    "llama_cpp": "version: 0.2.0-dev (build 10618, commit eb25b7263)\nbuilt with GNU 13.3.0 for Linux x86_64"
+  },
+  "model": {
+    "display_name": "Qwen3.8 27B Dense (Qwen3.8-27B Q4_K_M)",
+    "base_model": "qwen3.8:latest",
+    "ollama_source_model": "qwen3.8:latest",
+    "benchmark_model_id": "qwen3.8-bench-32k:latest",
+    "artifact_path": "/usr/share/ollama/.ollama/models/blobs/sha256-f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "sha256": "f5f1dd8920d417aac2718b0bda3403da274301efdd6760b4f0f4b864ff2ad57d",
+    "size_bytes": 16810714464,
+    "architecture": "qwen35",
+    "parameter_count": 27320697856,
+    "parameter_size": "27.3B",
+    "quantization": "Q4_K_M",
+    "context_length": 32768,
+    "native_context_length": 262144,
+    "max_output_tokens": 4096,
+    "temperature": 0.2,
+    "top_p": 0.95,
+    "top_k": 20,
+    "reasoning": "default (medium, model default; not disabled)",
+    "provider": "ollama",
+    "backend": "Ollama 0.40.16 (llamacpp runner)",
+    "endpoint": "http://127.0.0.1:11434",
+    "benchmark_alias_definition": "FROM qwen3.8:latest; PARAMETER num_ctx 32768; PARAMETER temperature 0.2; all other defaults inherited (same model layer sha256-f5f1dd89...)"
+  },
+  "ollama_show_qwen38_latest": {
+    "parameters": "draft_num_predict              4\nmin_p                          0\npresence_penalty               0\nrepeat_penalty                 1\ntemperature                    1\ntop_k                          20\ntop_p                          0.95",
+    "template": "{{ .Prompt }}",
+    "details": {
+      "parent_model": "qwen3.8:27b-q4_K_M",
+      "format": "gguf",
+      "family": "qwen35",
+      "families": [
+        "qwen35"
+      ],
+      "parameter_size": "27.3B",
+      "quantization_level": "Q4_K_M",
+      "runner": "llamacpp"
+    },
+    "capabilities": [
+      "completion",
+      "vision",
+      "tools",
+      "thinking"
+    ],
+    "model_info": {
+      "general.architecture": "qwen35",
+      "general.file_type": 15,
+      "general.parameter_count": 27320697856,
+      "general.quantization_version": 2,
+      "general.size_label": "27B",
+      "general.version": "0814",
+      "qwen35.attention.head_count": 24,
+      "qwen35.attention.head_count_kv": 4,
+      "qwen35.attention.key_length": 256,
+      "qwen35.attention.value_length": 256,
+      "qwen35.block_count": 65,
+      "qwen35.context_length": 262144,
+      "qwen35.embedding_length": 5120,
+      "qwen35.feed_forward_length": 17408,
+      "tokenizer.ggml.model": "gpt2",
+      "tokenizer.ggml.pre": "qwen35"
+    }
+  },
+  "baseline_free_memory_gib": 88.0,
+  "production_repo": "/home/petr/git/evo-code-221126",
+  "isolated_workspace": "/tmp/opencode/qwen38-bench/workspace-base"
+}

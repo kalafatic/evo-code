@@ -113,6 +113,11 @@
             id="eu.kalafatic.dcode.ui.views.portmonitor"
             name="Port &amp; Network Monitor"
             allowMultiple="false"/>
+      <view category="eu.kalafatic.dcode.ui"
+            class="eu.kalafatic.dcode.ui.views.DesktopAutomationView"
+            id="eu.kalafatic.dcode.ui.views.desktop"
+            name="Desktop Automation"
+            allowMultiple="false"/>
    </extension>
 
    <extension point="org.eclipse.ui.editors">

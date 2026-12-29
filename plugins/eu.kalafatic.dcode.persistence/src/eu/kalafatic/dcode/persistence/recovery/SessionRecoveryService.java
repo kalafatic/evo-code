@@ -1,6 +1,7 @@
 package eu.kalafatic.dcode.persistence.recovery;
 
 import eu.kalafatic.dcode.core.log.DCodeLog;
+import eu.kalafatic.dcode.core.model.EngineeringOutcome;
 import eu.kalafatic.dcode.core.model.MessageRole;
 import eu.kalafatic.dcode.core.model.Process;
 import eu.kalafatic.dcode.core.model.Session;
@@ -61,6 +62,9 @@ public final class SessionRecoveryService {
                                 "Runtime restarted while this session was RUNNING; a durable "
                                         + "handoff is present, so the session is suspended "
                                         + "and can be resumed from its checkpoint.");
+                        if (handoffHasModifiedFiles(session.getId())) {
+                            recordOutcome(session, EngineeringOutcome.IMPLEMENTATION_COMPLETED);
+                        }
                         sessionService.transition(session.getId(), SessionState.SUSPENDED);
                         markProcessBlocked(session.getId());
                         resumable++;
@@ -71,6 +75,7 @@ public final class SessionRecoveryService {
                                 "Runtime restarted while this session was RUNNING; execution "
                                         + "state was not recoverable and the session was "
                                         + "marked FAILED.");
+                        recordOutcome(session, EngineeringOutcome.IMPLEMENTATION_FAILED);
                         sessionService.transition(session.getId(), SessionState.FAILED);
                         failed++;
                         DCodeLog.info("recovery", "Session " + session.getId()
@@ -81,6 +86,34 @@ public final class SessionRecoveryService {
         }
         DCodeLog.info("recovery", "Recovery pass complete (" + failed
                 + " session(s) failed, " + resumable + " session(s) resumable)");
+    }
+
+    private boolean handoffHasModifiedFiles(String sessionId) {
+        if (handoffService == null) {
+            return false;
+        }
+        try {
+            return handoffService.latest(sessionId)
+                    .map(h -> h.modifiedFiles() != null && !h.modifiedFiles().isBlank())
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Records a valid engineering outcome transition on existing session metadata. */
+    private void recordOutcome(Session session, EngineeringOutcome target) {
+        try {
+            EngineeringOutcome from = session.getEngineeringOutcome();
+            if (from == target || !EngineeringOutcome.isValidTransition(from, target)) {
+                return;
+            }
+            sessionService.updateMetadata(session.getId(),
+                    java.util.Map.of(EngineeringOutcome.KEY, target.name()));
+        } catch (RuntimeException e) {
+            DCodeLog.warn("recovery", "Could not record engineering outcome " + target
+                    + " for " + session.getId() + ": " + e.getMessage());
+        }
     }
 
     private boolean hasHandoff(String sessionId) {

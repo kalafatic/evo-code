@@ -1,0 +1,39 @@
+{
+  "captured_at": "2026-12-27T20:45:07.196967+00:00",
+  "baseline": {
+    "run": "qwen38-evo-code-java-bugfix-r1",
+    "evaluation_provider_error_present": true,
+    "evaluation_message": "[DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {\"error\":\"no user query found in messages\"}"
+  },
+  "optimized_context_run": {
+    "session_id": "8e579a4b-c7c9-4f7c-8c29-c69169874236",
+    "baseline_database": "/tmp/opencode/qwen38-bench/runs/opt-after-home/.dcode/dcode.db",
+    "events": [
+      {
+        "type": "EVALUATION_COMPLETED",
+        "timestamp": "2026-12-27T20:37:26.347955497Z",
+        "data": "{\"verdict\":\"PASS\"}"
+      },
+      {
+        "type": "AGENT_RUN_COMPLETED",
+        "timestamp": "2026-12-27T20:37:26.345704535Z",
+        "data": "{\"runId\":\"32fae838-c063-42b7-b739-60aedfff59d5\",\"state\":\"COMPLETED\"}"
+      },
+      {
+        "type": "AGENT_RUN_COMPLETED",
+        "timestamp": "2026-12-27T20:36:26.292450891Z",
+        "data": "{\"runId\":\"d1e1bb5d-b0e2-4976-8432-255eb9e17c77\",\"state\":\"COMPLETED\"}"
+      }
+    ],
+    "decisions_eval": [
+      {
+        "kind": "EVALUATION_ACCEPTED",
+        "summary": "PASS: The file context-proof.txt was created at the workspace root with exactly the content 'CONTEXT-OK-7391' and no trailing newline (confirmed by the diff showing '\\ No newline at end of file'). The change is minimal (single new file), correct in content and location, and consistent with the stated goal. The implementer summary confirms write_file was used once and DONE was answered. The extensive background noise in the prompt was correctly ignored. No build/test evidence is needed for a simple file-creation task; the diff itself serves as sufficient verification.",
+        "evidence": "Evaluation evidence: The file context-proof.txt was created at the workspace root with exactly the content 'CONTEXT-OK-7391' and no trailing newline (confirmed by the diff showing '\\ No newline at end of file'). The change is minimal (single new file), correct in content and location, and consistent with the stated goal. The implementer summary confirms write_file was used once and DONE was answered. The extensive background noise in the prompt was correctly ignored. No build/test evidence is needed for a simple file-creation task; the diff itself serves as sufficient verification.",
+        "created_at": "2026-12-27T20:37:26.351606377Z"
+      }
+    ],
+    "verdict_evidence": "EVALUATION_COMPLETED {\"verdict\":\"PASS\"}; independent evaluation verified context-proof.txt content; no HTTP 500 evaluation error."
+  },
+  "conclusion": "Baseline EvaluationEngine sent system-only request -> HTTP 500 no user query -> inconclusive. Optimized isolated EvaluationEngine adds bounded user turn -> evaluation completed PASS."
+}

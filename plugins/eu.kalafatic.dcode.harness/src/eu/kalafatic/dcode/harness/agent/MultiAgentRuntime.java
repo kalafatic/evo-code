@@ -122,6 +122,8 @@ public final class MultiAgentRuntime {
     private final Supplier<SessionService> sessionSupplier;
     private final Supplier<DelegationService> delegationSupplier;
     private final Supplier<ToolEngine> toolEngineSupplier;
+    private volatile Supplier<eu.kalafatic.dcode.core.service.AttachmentService>
+            attachmentSupplier = () -> null;
     private volatile int maxConcurrent = 4;
     /** Per-child hard timeout in seconds (default 600s; property override supported); 0 disables a deadline. */
     private volatile long childTimeoutSeconds = Math.max(0L,
@@ -179,6 +181,12 @@ public final class MultiAgentRuntime {
 
     public void setMaxDelegationDepth(int maxDelegationDepth) {
         this.maxDelegationDepth = Math.max(1, maxDelegationDepth);
+    }
+
+    /** Injects attachment service supplier for vision-enabled delegated agents. */
+    public void setAttachmentSupplier(
+            Supplier<eu.kalafatic.dcode.core.service.AttachmentService> supplier) {
+        this.attachmentSupplier = supplier == null ? () -> null : supplier;
     }
 
     /**
@@ -537,6 +545,7 @@ public final class MultiAgentRuntime {
         }
         services.put("sessionService", sessionSupplier.get());
         services.put("eventBus", eventBus);
+        services.put("attachmentService", attachmentSupplier);
         services.put("agentRunId", run.id());
         // TESTER/REVIEWER/ARCHITECT are read-only roles: mutating tools are blocked and
         // shell/build/test processes run under OS read-only workspace isolation.

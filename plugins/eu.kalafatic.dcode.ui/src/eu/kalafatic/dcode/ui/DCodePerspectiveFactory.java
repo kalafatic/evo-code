@@ -75,6 +75,7 @@ public final class DCodePerspectiveFactory implements IPerspectiveFactory {
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.changes");
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.javatools");
         layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.portmonitor");
+        layout.addShowViewShortcut("eu.kalafatic.dcode.ui.views.desktop");
         layout.addShowViewShortcut(IPageLayout.ID_OUTLINE);
         layout.addShowViewShortcut(IPageLayout.ID_PROP_SHEET);
         layout.addShowViewShortcut(IPageLayout.ID_PROGRESS_VIEW);

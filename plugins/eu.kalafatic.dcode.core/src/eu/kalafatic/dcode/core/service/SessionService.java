@@ -57,6 +57,16 @@ public interface SessionService {
     Session renameSession(String sessionId, String newTitle);
 
     /**
+     * Atomically records engineering metadata (for example the persisted engineering
+     * outcome) on the existing session record. Default implementation is a no-op for
+     * minimal test doubles; durable and in-memory services persist and publish it.
+     */
+    default Session updateMetadata(String sessionId, Map<String, String> updates) {
+        return getSession(sessionId).orElseThrow(
+                () -> new IllegalArgumentException("Unknown session: " + sessionId));
+    }
+
+    /**
      * Deletes a session together with its message history. Idempotent for unknown ids.
      * Published as {@code SESSION_DELETED} after persistence.
      */

@@ -1,0 +1,109 @@
+{
+  "context_window": {
+    "prompt_chars": 42169,
+    "target_tokens_approx": 6000,
+    "marker": "MARKER-4192",
+    "runs": {
+      "qwen3.8:latest": {
+        "model": "qwen3.8:latest",
+        "elapsed_seconds": 13.931,
+        "prompt_tokens": 2050,
+        "completion_tokens": 8,
+        "done_reason": "stop",
+        "content": "The record with build status notes.",
+        "answer_contains_marker": false,
+        "success": false
+      },
+      "qwen3.8-8k:latest": {
+        "model": "qwen3.8-8k:latest",
+        "elapsed_seconds": 21.796,
+        "prompt_tokens": 6354,
+        "completion_tokens": 8,
+        "done_reason": "stop",
+        "content": "MARKER-4192",
+        "answer_contains_marker": true,
+        "success": true
+      },
+      "qwen3.8-16k:latest": {
+        "model": "qwen3.8-16k:latest",
+        "elapsed_seconds": 25.465,
+        "prompt_tokens": 6354,
+        "completion_tokens": 8,
+        "done_reason": "stop",
+        "content": "MARKER-4192",
+        "answer_contains_marker": true,
+        "success": true
+      },
+      "qwen3.8-bench-32k:latest": {
+        "model": "qwen3.8-bench-32k:latest",
+        "elapsed_seconds": 25.389,
+        "prompt_tokens": 6354,
+        "completion_tokens": 8,
+        "done_reason": "stop",
+        "content": "MARKER-4192",
+        "answer_contains_marker": true,
+        "success": true
+      }
+    },
+    "captured_at": "2026-12-27T20:25:04.302995+00:00"
+  },
+  "reasoning": {
+    "default": {
+      "mode": "default",
+      "runtime_configuration": {},
+      "run_name": "qwen38-evo-code-java-bugfix-r1",
+      "acceptance_passed": true,
+      "hidden_passed": true,
+      "maven_passed": true,
+      "state": "WAITING_FOR_APPROVAL",
+      "elapsed_seconds": 183.934,
+      "tool_calls": 11,
+      "token_usage": {
+        "iterations": 10,
+        "prompt_tokens_reported": 64361,
+        "completion_tokens_reported": 939,
+        "reasoning_tokens_reported": 180,
+        "estimated_prompt_tokens_total": 35006,
+        "estimated_prompt_tokens_max": 5406,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 8700
+      },
+      "error": "",
+      "evidence": "/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/runs/qwen38-evo-code-java-bugfix-r1.json"
+    },
+    "disabled": {
+      "mode": "disabled",
+      "runtime_configuration": {
+        "reasoning": "disabled"
+      },
+      "startup_seconds": 2.575,
+      "run_name": "qwen38-evo-code-java-bugfix-reasoning-disabled",
+      "acceptance_passed": true,
+      "hidden_passed": true,
+      "maven_passed": true,
+      "state": "FAILED",
+      "elapsed_seconds": 162.699,
+      "tool_calls": 10,
+      "token_usage": {
+        "iterations": 8,
+        "prompt_tokens_reported": 53321,
+        "completion_tokens_reported": 403,
+        "reasoning_tokens_reported": 0,
+        "estimated_prompt_tokens_total": 29859,
+        "estimated_prompt_tokens_max": 4951,
+        "context_window_tokens": 32768,
+        "max_prompt_tokens": 26624,
+        "max_output_tokens": 4096,
+        "dropped_messages": 0,
+        "truncated_messages": 0,
+        "provider_prompt_tokens_max": 8129
+      },
+      "error": "",
+      "evidence": "/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/runs/qwen38-evo-code-java-bugfix-reasoning-disabled.json"
+    }
+  }
+}

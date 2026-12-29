@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EVO Distribution — Torrent &amp; Git</title>
+<style>
+  :root { --bg:#0f172a; --panel:#152238; --panel2:#1b2c46; --line:#2c4164; --text:#e7eefb; --muted:#9db0cf; --accent:#5eead4; --danger:#f87171; --ok:#4ade80; --warn:#fbbf24; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:linear-gradient(160deg,#0b1220,#101b2f); color:var(--text); font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif; font-size:14px; }
+  header { display:flex; align-items:center; gap:14px; padding:14px 22px; border-bottom:1px solid var(--line); background:rgba(12,20,35,.95); position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:19px; }
+  .spacer { flex:1; }
+  input,select,textarea,button { font:inherit; color:var(--text); background:#0d182b; border:1px solid var(--line); border-radius:7px; padding:8px 10px; }
+  textarea { width:100%; resize:vertical; }
+  button { cursor:pointer; background:#1d3353; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:#0f766e; border-color:#14b8a6; }
+  button.danger { background:#7f1d1d; border-color:#b91c1c; }
+  button.small { padding:5px 8px; font-size:12px; }
+  .tabs { display:flex; gap:6px; padding:12px 22px 0; }
+  .tab { padding:9px 16px; border:1px solid var(--line); border-bottom:none; border-radius:8px 8px 0 0; background:#111d33; cursor:pointer; color:var(--muted); }
+  .tab.active { color:var(--text); background:var(--panel); border-color:var(--accent); }
+  main { padding:0 22px 30px; }
+  section.page { display:none; }
+  section.page.active { display:block; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-top:14px; }
+  .card { background:rgba(21,34,56,.92); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .card h2 { margin:0 0 10px; font-size:15px; color:var(--accent); }
+  .row { display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap; }
+  .row label { color:var(--muted); font-size:12px; min-width:110px; }
+  .row input, .row select { flex:1; min-width:150px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  th,td { border-bottom:1px solid rgba(44,65,100,.65); padding:7px 8px; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .muted { color:var(--muted); font-size:12px; }
+  .ok { color:var(--ok); } .warn { color:var(--warn); } .err { color:var(--danger); }
+  pre { white-space:pre-wrap; word-break:break-word; background:#0a1322; border:1px solid var(--line); border-radius:8px; padding:10px; max-height:320px; overflow:auto; font-size:12px; }
+  .statusline { padding:8px 22px; color:var(--muted); font-size:12px; min-height:34px; }
+  .pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:2px 8px; font-size:11px; }
+  .okpill { border-color:rgba(74,222,128,.5); color:var(--ok); } .errpill { border-color:rgba(248,113,113,.5); color:var(--danger); }
+  .progress { height:8px; background:#0a1322; border:1px solid var(--line); border-radius:5px; overflow:hidden; min-width:90px; }
+  .progress > div { height:100%; background:linear-gradient(90deg,#14b8a6,#5eead4); }
+  .changes-item { display:flex; gap:7px; align-items:center; padding:3px 0; }
+  .small-input { width:110px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EVO Distribution</h1>
+  <span class="pill">TEIP Torrent</span>
+  <span class="pill">TEIP Git</span>
+  <span class="spacer"></span>
+  <span class="muted">TEIP token</span>
+  <input id="teip-token" type="password" placeholder="Bearer token (if configured)" style="width:210px">
+  <button id="btn-refresh-all" class="small">Refresh</button>
+  <a href="/" style="color:var(--accent);text-decoration:none;font-size:13px;">Home</a>
+</header>
+<div class="statusline" id="statusline">Ready. All actions call the shared TEIP service.</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="torrents">Torrents</div>
+  <div class="tab" data-tab="git">Git</div>
+</div>
+
+<main>
+<section class="page active" id="page-torrents">
+  <div class="grid">
+    <div class="card">
+      <h2>Create Torrent</h2>
+      <div class="row"><label>Name (display)</label><input id="create-name" placeholder="evo-code-release-2.1.0"></div>
+      <div class="row"><label>Files / directories</label><textarea id="create-paths" rows="4" placeholder="/path/to/directory&#10;or one path per line"></textarea></div>
+      <div class="row"><label>Piece size</label><select id="create-piece"><option value="16384">16 KiB</option><option value="65536">64 KiB</option><option value="262144">256 KiB</option><option value="1048576">1 MiB</option><option value="4194304" selected>4 MiB</option></select></div>
+      <div class="row"><label>Tracker URL</label><input id="create-tracker" placeholder="http://127.0.0.1:28080/announce"></div>
+      <div class="row"><button class="primary" id="btn-create">Create Torrent</button><span class="muted" id="create-result"></span></div>
+    </div>
+
+    <div class="card">
+      <h2>Publish Torrent</h2>
+      <div class="row"><label>Torrent ID / infohash</label><input id="pub-torrent"></div>
+      <div class="row"><label>Artifact type</label><input id="pub-type" value="PROJECT"></div>
+      <div class="row"><label>Artifact ID</label><input id="pub-artifact" placeholder="evo-code"></div>
+      <div class="row"><label>Version</label><input id="pub-version" value="1.0.0"></div>
+      <div class="row"><label>Description</label><input id="pub-description"></div>
+      <div class="row"><label>Visibility</label><select id="pub-visibility"><option>PUBLIC</option><option>INTERNAL</option><option>PRIVATE</option></select></div>
+<div class="row"><span class="muted">Visibility is signed TEIP control-plane metadata (catalog access requires TEIP authentication). Standard BitTorrent v1 payloads are not encrypted, preserving external client compatibility.</span></div>
+      <div class="row"><label>Publisher</label><input id="pub-publisher" value="evolution"></div>
+      <div class="row"><label>Git repository</label><input id="pub-gitrepo" placeholder="/path/to/repo or repo name"></div>
+      <div class="row"><label>Git commit</label><input id="pub-gitcommit" placeholder="abc123..."></div>
+      <div class="row"><button class="primary" id="btn-publish">Publish (TEIP-signed)</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Add / Download</h2>
+      <div class="row"><label>Torrent file</label><input id="import-file" type="file" accept=".torrent"></div>
+      <div class="row"><label>Metainfo path</label><input id="dl-metainfo" placeholder="/path/to/file.torrent"></div>
+      <div class="row"><label>Magnet URI</label><input id="dl-magnet" placeholder="magnet:?xt=urn:btih:..."></div>
+      <div class="row"><label>Destination</label><input id="dl-destination" placeholder="/home/user/Downloads/evo"></div>
+      <div class="row"><label>Client ID</label><input id="dl-client" value="evolution"></div>
+      <div class="row"><label>Max down B/s</label><input id="dl-maxdown" type="number" min="0" value="0"></div>
+      <div class="row"><label>Max up B/s</label><input id="dl-maxup" type="number" min="0" value="0"></div>
+      <div class="row"><label><input id="dl-seed" type="checkbox" checked style="flex:none"> Seed after download</label></div>
+      <div class="row"><button class="primary" id="btn-download">Start Download</button></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row"><h2 style="margin:0;flex:1">Available Torrents</h2><button id="btn-refresh-catalog" class="small">Refresh Catalog</button></div>
+    <table>
+      <thead><tr><th>Name</th><th>Artifact</th><th>Version</th><th>Size</th><th>InfoHash</th><th>Signature</th><th>Seeding</th><th>Actions</th></tr></thead>
+      <tbody id="catalog-body"><tr><td colspan="8" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row"><h2 style="margin:0;flex:1">Downloads &amp; Seeding</h2><button id="btn-refresh-downloads" class="small">Refresh Downloads</button></div>
+    <table>
+      <thead><tr><th>Name</th><th>Status</th><th>Progress</th><th>Bytes</th><th class="num">Down B/s</th><th class="num">Up B/s</th><th class="num">Peers</th><th class="num">Seed/Leech</th><th>Actions</th></tr></thead>
+      <tbody id="downloads-body"><tr><td colspan="9" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Torrent Result</h2>
+    <pre id="torrent-output">—</pre>
+  </div>
+</section>
+
+<section class="page" id="page-git">
+  <div class="grid">
+    <div class="card">
+      <h2>Repositories</h2>
+      <div class="row"><input id="git-open-path" placeholder="Repository path" style="flex:1"><button id="btn-git-open">Open</button></div>
+      <div class="row"><input id="git-init-path" placeholder="New repository path" style="flex:1"><button id="btn-git-init">Init</button></div>
+      <table>
+        <thead><tr><th>Name</th><th>Branch</th><th>Clean</th><th>Path</th></tr></thead>
+        <tbody id="git-repos-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Clone Repository</h2>
+      <div class="row"><label>Remote URL</label><input id="git-clone-url" placeholder="https://... or local path/URI"></div>
+      <div class="row"><label>Destination path</label><input id="git-clone-path" placeholder="/path/to/new/repository"></div>
+      <div class="row"><label>Username</label><input id="git-clone-username" placeholder="optional"></div>
+      <div class="row"><label>Token / password</label><input id="git-clone-token" type="password" placeholder="not persisted"></div>
+      <div class="row"><button class="primary" id="btn-git-clone">Clone</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Repository / Working Tree</h2>
+      <div class="row"><label>Repository</label><input id="git-repo" placeholder="Select or enter repository path"></div>
+      <div class="row"><button id="btn-git-status" class="small">Status</button><button id="btn-git-diff" class="small">Diff</button><button id="btn-git-branches" class="small">Branches</button><button id="btn-git-remotes" class="small">Remotes</button><button id="btn-git-history" class="small">History</button></div>
+      <div id="git-summary" class="muted">No repository selected.</div>
+      <div id="git-changes" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:8px"><button id="btn-git-stage" class="small">Stage Selected</button><button id="btn-git-unstage" class="small">Unstage Selected</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Commit</h2>
+      <div class="row"><label>Message</label><input id="git-commit-msg" placeholder="Commit message"></div>
+      <div class="row"><label><input id="git-stage-all" type="checkbox" style="flex:none"> Stage all changes</label></div>
+      <div class="row"><label>Author name</label><input id="git-author-name" placeholder="optional (repo config default)"></div>
+      <div class="row"><label>Author email</label><input id="git-author-email" placeholder="optional"></div>
+      <div class="row"><button class="primary" id="btn-git-commit">Commit</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Pull / Push</h2>
+      <div class="row"><label>Remote</label><input id="git-remote" value="origin"></div>
+      <div class="row"><label>Branch</label><input id="git-branch" placeholder="main"></div>
+      <div class="row"><label>Username</label><input id="git-username" placeholder="optional"></div>
+      <div class="row"><label>Token / password</label><input id="git-token" type="password" placeholder="not persisted"></div>
+      <div class="row"><button id="btn-git-pull">Pull</button><button id="btn-git-push">Push</button></div>
+      <div class="row"><label>Remote URL</label><input id="git-remote-url" placeholder="https://... or local path/URI"></div>
+      <div class="row"><button id="btn-git-add-remote" class="small">Add / Update Remote</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Checkout (confirmation required)</h2>
+      <div class="row"><label>Branch</label><input id="git-checkout-branch"></div>
+      <div class="row"><label><input id="git-checkout-confirm" type="checkbox" style="flex:none"> Confirm branch checkout</label></div>
+      <div class="row"><button id="btn-git-checkout">Checkout</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Merge (confirmation required)</h2>
+      <div class="row"><label>Local branch</label><input id="git-merge-branch" placeholder="feature"></div>
+      <div class="row"><label><input id="git-merge-confirm" type="checkbox" style="flex:none"> Confirm merge into current branch</label></div>
+      <div class="row"><button id="btn-git-merge">Merge</button></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h2>Git Result</h2>
+    <pre id="git-output">—</pre>
+  </div>
+</section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const statusline = (msg, cls='') => { const el = $('statusline'); el.className = 'statusline ' + cls; el.textContent = msg; };
+  const tokenKey = 'evoTeipDistributionToken';
+  const apiBase = location.pathname.substring(0, location.pathname.lastIndexOf('/')) + '/teip/v1';
+  const apiPath = p => p.startsWith('/teip/v1') ? apiBase + p.substring('/teip/v1'.length) : p;
+  $('teip-token').value = localStorage.getItem(tokenKey) || '';
+  $('teip-token').addEventListener('change', () => localStorage.setItem(tokenKey, $('teip-token').value.trim()));
+
+  async function api(method, path, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    const token = $('teip-token').value.trim();
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(apiPath(path), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await res.text();
+    let data;
+    try { data = text ? JSON.parse(text) : {}; } catch { data = { raw: text }; }
+    if (!res.ok || (data.error && typeof data.error === 'object')) {
+      const err = data.error;
+      const msg = err ? (err.message || err.code || JSON.stringify(err)) : (data.message || ('HTTP ' + res.status));
+      throw new Error(msg);
+    }
+    return data;
+  }
+  const showTorrent = obj => { $('torrent-output').textContent = JSON.stringify(obj, null, 2); };
+  const showGit = obj => { $('git-output').textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2); };
+  $('create-tracker').placeholder = location.origin + '/announce';
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === 'page-' + tab.dataset.tab));
+  }));
+
+  // ---------------- Torrent actions ----------------
+  $('btn-create').addEventListener('click', async () => {
+    try {
+      statusline('Creating standard BitTorrent v1 torrent…');
+      const paths = $('create-paths').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const res = await api('POST', '/teip/v1/torrent/create', {
+        name: $('create-name').value.trim(), paths,
+        pieceSize: parseInt($('create-piece').value, 10),
+        trackerUrl: $('create-tracker').value.trim() || (location.origin + '/announce'),
+        createdBy: 'EVO Distribution'
+      });
+      showTorrent(res);
+      $('pub-torrent').value = res.torrentId || '';
+      $('create-result').textContent = 'Created ' + res.infohash;
+      statusline('Torrent created: ' + res.infohash, 'ok');
+      loadCatalog();
+    } catch (e) { statusline('Create failed: ' + e.message, 'err'); showTorrent({error: e.message}); }
+  });
+
+  $('btn-publish').addEventListener('click', async () => {
+    try {
+      statusline('Publishing torrent with TEIP identity signature…');
+      const res = await api('POST', '/teip/v1/torrent/publish', {
+        torrentId: $('pub-torrent').value.trim(), artifactType: $('pub-type').value.trim(),
+        artifactId: $('pub-artifact').value.trim(), version: $('pub-version').value.trim(),
+        description: $('pub-description').value.trim(), visibility: $('pub-visibility').value,
+        publisher: $('pub-publisher').value.trim(), gitRepository: $('pub-gitrepo').value.trim(),
+        gitCommit: $('pub-gitcommit').value.trim()
+      });
+      showTorrent(res);
+      statusline('Published ' + res.artifactId + ' (signature verified: ' + res.signatureVerified + ')', res.signatureVerified ? 'ok' : 'warn');
+      loadCatalog();
+    } catch (e) { statusline('Publish failed: ' + e.message, 'err'); showTorrent({error: e.message}); }
+  });
+
+  $('import-file').addEventListener('change', async () => {
+    const file = $('import-file').files[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      let binary = '';
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      const b64 = btoa(binary);
+      const res = await api('POST', '/teip/v1/torrent/import', { fileName: file.name, base64: b64 });
+      $('dl-metainfo').value = res.metainfoPath;
+      statusline('Imported .torrent file to ' + res.metainfoPath, 'ok');
+    } catch (e) { statusline('Import failed: ' + e.message, 'err'); }
+  });
+
+  $('btn-download').addEventListener('click', async () => {
+    try {
+      statusline('Starting download through shared TEIP BitTorrent client…');
+      const metainfo = $('dl-metainfo').value.trim();
+      const magnet = $('dl-magnet').value.trim();
+      const explicitTorrent = (!metainfo && !magnet) ? $('pub-torrent').value.trim() : '';
+      const res = await api('POST', '/teip/v1/torrent/download', {
+        clientId: $('dl-client').value.trim() || 'evolution',
+        metainfoPath: metainfo,
+        magnetUri: magnet,
+        torrentId: explicitTorrent,
+        destination: $('dl-destination').value.trim(),
+        maxDownloadRateBytesPerSecond: parseInt($('dl-maxdown').value || '0', 10),
+        maxUploadRateBytesPerSecond: parseInt($('dl-maxup').value || '0', 10),
+        seedAfterDownload: $('dl-seed').checked
+      });
+      showTorrent(res);
+      statusline('Download started: ' + res.downloadId, 'ok');
+      loadDownloads();
+    } catch (e) { statusline('Download failed: ' + e.message, 'err'); showTorrent({error: e.message}); }
+  });
+
+  function seedingCell(t) {
+    const s = t.seedingStatus;
+    if (!s) return '<span class="muted">—</span>';
+    if (s.status === 'SEEDING') {
+      const rate = Number(s.uploadRateBps || 0).toFixed(0);
+      const state = s.seeding && s.verified ? 'okpill' : '';
+      return `<span class="pill ${state}">SEEDING</span><br><span class="muted">${s.completedPieces ?? 0}/${s.pieceCount ?? 0} pieces · ${rate} B/s · ${s.activePeers ?? 0} peers</span>`;
+    }
+    return `<span class="pill">${esc(s.status)}</span>`;
+  }
+
+  async function loadCatalog() {
+    try {
+      const res = await api('GET', '/teip/v1/torrent/catalog');
+      const rows = res.torrents || [];
+      $('catalog-body').innerHTML = rows.length ? rows.map(t => `
+        <tr>
+          <td>${esc(t.name)}</td><td>${esc(t.artifactId)}</td><td>${esc(t.version)}</td>
+          <td class="num">${t.totalLength ?? '—'}</td><td><code>${esc((t.infohash || '').slice(0, 16))}…</code></td>
+          <td><span class="pill ${t.signatureVerified ? 'okpill' : 'errpill'}">${t.signatureVerified ? 'TEIP verified' : 'unverified'}</span></td>
+          <td>${seedingCell(t)}</td>
+          <td>
+            <button class="small" onclick="window.distributionDownload('${esc(t.torrentId)}','${esc(t.name)}')">Download</button>
+            <button class="small" onclick="window.distributionMagnet('${esc(t.magnetUri)}')">Magnet</button>
+            <button class="small" onclick="window.distributionSeed('${esc(t.torrentId)}')">Seed</button>
+            ${t.seedingStatus && t.seedingStatus.status === 'SEEDING' ? `<button class="small danger" onclick="window.distributionStopSeed('${esc(t.torrentId)}')">Stop Seed</button>` : ''}
+          </td>
+        </tr>`).join('') : '<tr><td colspan="8" class="muted">No published torrents.</td></tr>';
+    } catch (e) { $('catalog-body').innerHTML = `<tr><td colspan="8" class="err">${esc(e.message)}</td></tr>`; statusline('Catalog load failed: ' + e.message, 'err'); }
+  }
+
+  async function loadDownloads() {
+    try {
+      const res = await api('GET', '/teip/v1/torrent/downloads');
+      const rows = res.downloads || [];
+      $('downloads-body').innerHTML = rows.length ? rows.map(d => `
+        <tr>
+          <td>${esc(d.name)}<br><span class="muted">${esc((d.infohash || '').slice(0, 12))}…</span></td>
+          <td><span class="pill ${d.status === 'ERROR' ? 'errpill' : (d.status === 'SEEDING' || d.status === 'COMPLETED' ? 'okpill' : '')}">${esc(d.status)}</span>${d.verified ? ' <span class="pill okpill">verified</span>' : ''}</td>
+          <td><div class="progress"><div style="width:${Math.min(100, Number(d.progressPercent || 0)).toFixed(1)}%"></div></div><span class="muted">${Number(d.progressPercent || 0).toFixed(1)}% · ${d.completedPieces}/${d.pieceCount} pieces</span></td>
+          <td><span class="muted">${d.downloadedBytes ?? 0}/${d.totalBytes ?? 0}</span></td>
+          <td class="num">${Number(d.downloadRateBps || 0).toFixed(0)}</td>
+          <td class="num">${Number(d.uploadRateBps || 0).toFixed(0)}</td>
+          <td class="num">${d.activePeers ?? 0}</td>
+          <td class="num">${d.seeders ?? 0}/${d.leechers ?? 0}</td>
+          <td>
+            <button class="small" onclick="window.distributionAction('${esc(d.downloadId)}','pause')">Pause</button>
+            <button class="small" onclick="window.distributionAction('${esc(d.downloadId)}','resume')">Resume</button>
+            <button class="small" onclick="window.distributionAction('${esc(d.downloadId)}','verify')">Verify</button>
+            <button class="small danger" onclick="window.distributionAction('${esc(d.downloadId)}','cancel')">Cancel</button>
+            <button class="small danger" onclick="window.distributionRemove('${esc(d.downloadId)}')">Remove</button>
+          </td>
+        </tr>`).join('') : '<tr><td colspan="9" class="muted">No downloads.</td></tr>';
+    } catch (e) { $('downloads-body').innerHTML = `<tr><td colspan="9" class="err">${esc(e.message)}</td></tr>`; statusline('Downloads load failed: ' + e.message, 'err'); }
+  }
+
+  window.distributionDownload = async (torrentId, name) => {
+    if (!confirm('Download ' + name + '?')) return;
+    try {
+      const dest = $('dl-destination').value.trim() || undefined;
+      const res = await api('POST', '/teip/v1/torrent/download', { clientId: $('dl-client').value.trim() || 'evolution', torrentId, destination: dest, seedAfterDownload: $('dl-seed').checked });
+      showTorrent(res); statusline('Download started: ' + res.downloadId, 'ok'); loadDownloads();
+    } catch (e) { statusline('Download failed: ' + e.message, 'err'); }
+  };
+  window.distributionMagnet = m => { $('dl-magnet').value = m; showTorrent({magnetUri: m}); statusline('Magnet URI loaded; set destination and click Start Download.', 'ok'); };
+  window.distributionSeed = async torrentId => {
+    try { const res = await api('POST', '/teip/v1/torrent/seed', { torrentId }); showTorrent(res); statusline('Seeding started for ' + torrentId, 'ok'); loadCatalog(); }
+    catch (e) { statusline('Seed failed: ' + e.message, 'err'); }
+  };
+  window.distributionStopSeed = async torrentId => {
+    try { const res = await api('POST', '/teip/v1/torrent/stop-seeding', { torrentId }); showTorrent(res); statusline('Seeding stopped for ' + torrentId, 'ok'); loadCatalog(); }
+    catch (e) { statusline('Stop seeding failed: ' + e.message, 'err'); }
+  };
+  window.distributionAction = async (id, action) => {
+    try { const res = await api('POST', '/teip/v1/torrent/downloads/' + encodeURIComponent(id) + '/' + action, {}); showTorrent(res); statusline(action + ' completed', 'ok'); loadDownloads(); }
+    catch (e) { statusline(action + ' failed: ' + e.message, 'err'); }
+  };
+  window.distributionRemove = async id => {
+    if (!confirm('Remove download from list? Files on disk are not deleted.')) return;
+    try { await api('DELETE', '/teip/v1/torrent/downloads/' + encodeURIComponent(id)); statusline('Removed', 'ok'); loadDownloads(); }
+    catch (e) { statusline('Remove failed: ' + e.message, 'err'); }
+  };
+
+  $('btn-refresh-catalog').addEventListener('click', loadCatalog);
+  $('btn-refresh-downloads').addEventListener('click', loadDownloads);
+
+  // ---------------- Git actions ----------------
+  const repo = () => $('git-repo').value.trim() || $('git-open-path').value.trim();
+  async function loadRepos() {
+    try {
+      const res = await api('GET', '/teip/v1/git/repositories');
+      const rows = res.repositories || [];
+      $('git-repos-body').innerHTML = rows.length ? rows.map(r => `
+        <tr style="cursor:pointer" onclick="window.gitSelectRepo('${esc(r.path)}')"><td>${esc(r.name)}</td><td>${esc(r.currentBranch)}</td><td>${r.clean ? '<span class="ok">yes</span>' : '<span class="warn">no</span>'}</td><td><code>${esc(r.path)}</code></td></tr>`).join('') : '<tr><td colspan="4" class="muted">No repositories discovered.</td></tr>';
+    } catch (e) { $('git-repos-body').innerHTML = `<tr><td colspan="4" class="err">${esc(e.message)}</td></tr>`; statusline('Repositories load failed: ' + e.message, 'err'); }
+  }
+  $('btn-git-open').addEventListener('click', async () => {
+    try {
+      const p = $('git-open-path').value.trim();
+      const r = await api('POST', '/teip/v1/git/open', { path: p });
+      $('git-repo').value = r.path; await gitStatus(); showGit(r); statusline('Opened ' + r.path, 'ok');
+    } catch (e) { showGit({error: e.message}); statusline('Open failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-init').addEventListener('click', async () => {
+    try { const r = await api('POST', '/teip/v1/git/init', { path: $('git-init-path').value.trim() }); showGit(r); statusline(r.message || 'Initialized', r.success ? 'ok' : 'err'); loadRepos(); }
+    catch (e) { showGit({error: e.message}); statusline('Init failed: ' + e.message, 'err'); }
+  });
+  async function gitStatus() {
+    const r = repo(); if (!r) { statusline('Select a repository first', 'warn'); return; }
+    try {
+      const st = await api('GET', '/teip/v1/git/status?repository=' + encodeURIComponent(r));
+      $('git-summary').innerHTML = `<b>${esc(st.path)}</b> · branch <b>${esc(st.branch)}</b> · ${st.clean ? '<span class="ok">clean</span>' : '<span class="warn">changes</span>'}<br><span class="muted">HEAD ${esc(st.headCommit || '—')}</span>`;
+      const groups = [['Staged Added', st.stagedAdded], ['Staged Modified', st.stagedModified], ['Staged Removed', st.stagedRemoved],
+        ['Unstaged Modified', st.unstagedModified], ['Unstaged Removed', st.unstagedRemoved], ['Untracked', st.untracked], ['Conflicting', st.conflicting]];
+      $('git-changes').innerHTML = groups.map(([label, arr]) => (arr || []).length ? `<div class="muted" style="margin-top:6px">${label}</div>` + arr.map(f => `<label class="changes-item"><input type="checkbox" class="git-file" data-path="${esc(f)}" style="flex:none"> <span>${esc(f)}</span></label>`).join('') : '').join('') || '<div class="muted">Working tree clean.</div>';
+      showGit(st); statusline('Status loaded', 'ok');
+    } catch (e) { showGit({error: e.message}); statusline('Status failed: ' + e.message, 'err'); }
+  }
+  async function gitDiff() {
+    try { const d = await api('GET', '/teip/v1/git/diff?repository=' + encodeURIComponent(repo())); showGit(d.fullDiff || '(no diff)'); statusline('Diff loaded', 'ok'); }
+    catch (e) { showGit({error: e.message}); statusline('Diff failed: ' + e.message, 'err'); }
+  }
+  function selectedFiles() { return Array.from(document.querySelectorAll('.git-file:checked')).map(c => c.dataset.path); }
+  $('btn-git-status').addEventListener('click', gitStatus);
+  $('btn-git-diff').addEventListener('click', gitDiff);
+  $('btn-git-branches').addEventListener('click', async () => {
+    try { const r = await api('GET', '/teip/v1/git/branches?repository=' + encodeURIComponent(repo())); showGit(r); statusline('Branches loaded', 'ok'); }
+    catch (e) { showGit({error: e.message}); statusline('Branches failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-remotes').addEventListener('click', async () => {
+    try { const r = await api('GET', '/teip/v1/git/remotes?repository=' + encodeURIComponent(repo())); showGit(r); statusline('Remotes loaded', 'ok'); }
+    catch (e) { showGit({error: e.message}); statusline('Remotes failed: ' + e.message, 'err'); }
+  });
+  window.gitSelectRepo = path => { $('git-repo').value = path; $('git-open-path').value = path; gitStatus(); };
+  $('btn-git-history').addEventListener('click', async () => {
+    try { const r = await api('GET', '/teip/v1/git/history?repository=' + encodeURIComponent(repo())); showGit(r); statusline('History loaded', 'ok'); }
+    catch (e) { showGit({error: e.message}); statusline('History failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-stage').addEventListener('click', async () => {
+    try { const r = await api('POST', '/teip/v1/git/stage', { repository: repo(), files: selectedFiles() }); showGit(r); statusline(r.message || 'Staged', r.success ? 'ok' : 'err'); gitStatus(); }
+    catch (e) { statusline('Stage failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-unstage').addEventListener('click', async () => {
+    try { const r = await api('POST', '/teip/v1/git/unstage', { repository: repo(), files: selectedFiles() }); showGit(r); statusline(r.message || 'Unstaged', r.success ? 'ok' : 'err'); gitStatus(); }
+    catch (e) { statusline('Unstage failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-commit').addEventListener('click', async () => {
+    if (!confirm('Commit the selected/staged changes?')) return;
+    try {
+      const r = await api('POST', '/teip/v1/git/commit', { repository: repo(), message: $('git-commit-msg').value.trim(), files: selectedFiles(), stageAll: $('git-stage-all').checked, authorName: $('git-author-name').value.trim() || null, authorEmail: $('git-author-email').value.trim() || null });
+      await gitStatus(); showGit(r); statusline(r.success ? ('Committed ' + r.commitId) : ('Commit failed: ' + r.error), r.success ? 'ok' : 'err');
+    } catch (e) { showGit({error: e.message}); statusline('Commit failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-pull').addEventListener('click', async () => {
+    if (!confirm('Pull from remote?')) return;
+    try {
+      const r = await api('POST', '/teip/v1/git/pull', { repository: repo(), remote: $('git-remote').value.trim(), branch: $('git-branch').value.trim(), username: $('git-username').value.trim() || null, passwordOrToken: $('git-token').value || null });
+      await gitStatus(); showGit(r); statusline(r.success ? 'Pull completed' : ('Pull failed: ' + r.error), r.success ? 'ok' : 'err');
+    } catch (e) { showGit({error: e.message}); statusline('Pull failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-push').addEventListener('click', async () => {
+    if (!confirm('Push to remote?')) return;
+    try {
+      const r = await api('POST', '/teip/v1/git/push', { repository: repo(), remote: $('git-remote').value.trim(), branch: $('git-branch').value.trim(), username: $('git-username').value.trim() || null, passwordOrToken: $('git-token').value || null });
+      showGit(r); statusline(r.success ? 'Push completed' : ('Push failed: ' + r.error), r.success ? 'ok' : 'err');
+    } catch (e) { showGit({error: e.message}); statusline('Push failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-add-remote').addEventListener('click', async () => {
+    try { const r = await api('POST', '/teip/v1/git/remotes', { repository: repo(), name: $('git-remote').value.trim(), url: $('git-remote-url').value.trim() }); showGit(r); statusline(r.message || 'Remote updated', r.success ? 'ok' : 'err'); }
+    catch (e) { statusline('Remote failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-checkout').addEventListener('click', async () => {
+    if (!$('git-checkout-confirm').checked || !confirm('Checkout branch? Uncommitted changes may be affected.')) { statusline('Checkout requires explicit confirmation.', 'warn'); return; }
+    try { const r = await api('POST', '/teip/v1/git/checkout', { repository: repo(), branch: $('git-checkout-branch').value.trim(), confirmed: true }); showGit(r); statusline(r.message || 'Checkout completed', r.success ? 'ok' : 'err'); gitStatus(); }
+    catch (e) { statusline('Checkout failed: ' + e.message, 'err'); }
+  });
+
+  $('btn-git-clone').addEventListener('click', async () => {
+    const target = $('git-clone-path').value.trim();
+    if (!target || !confirm('Clone repository into ' + target + '?')) return;
+    try {
+      const r = await api('POST', '/teip/v1/git/clone', {
+        url: $('git-clone-url').value.trim(), path: target,
+        username: $('git-clone-username').value.trim() || null,
+        passwordOrToken: $('git-clone-token').value || null
+      });
+      if (r.success) { $('git-repo').value = target; $('git-open-path').value = target; loadRepos(); await gitStatus(); }
+      showGit(r);
+      statusline(r.success ? r.message : ('Clone failed: ' + r.error), r.success ? 'ok' : 'err');
+    } catch (e) { showGit({error: e.message}); statusline('Clone failed: ' + e.message, 'err'); }
+  });
+  $('btn-git-merge').addEventListener('click', async () => {
+    const branch = $('git-merge-branch').value.trim();
+    if (!$('git-merge-confirm').checked || !confirm('Merge local branch ' + branch + ' into the current branch?')) {
+      statusline('Merge requires explicit confirmation.', 'warn'); return;
+    }
+    try {
+      const r = await api('POST', '/teip/v1/git/merge', { repository: repo(), branch, confirmed: true });
+      await gitStatus();
+      showGit(r);
+      statusline(r.success ? r.message : ('Merge failed: ' + r.error), r.success ? 'ok' : 'err');
+    } catch (e) { showGit({error: e.message}); statusline('Merge failed: ' + e.message, 'err'); }
+  });
+
+  $('btn-refresh-all').addEventListener('click', () => { loadCatalog(); loadDownloads(); loadRepos(); });
+  loadCatalog(); loadDownloads(); loadRepos();
+})();
+</script>
+</body>
+</html>

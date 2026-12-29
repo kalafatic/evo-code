@@ -46,6 +46,9 @@ public final class DCodeHttpServer extends NanoHTTPD {
                     "Missing or invalid bearer token", null, false));
         }
         try {
+            if (TeipDistributionProxy.matches(path)) {
+                return TeipDistributionProxy.forward(session);
+            }
             if (path.equals("/health")) {
                 DCodeApi.ApiPayload payload = api.dispatch(session.getMethod().name(), path, session);
                 return json(statusOf(payload.status()), payload.body());
