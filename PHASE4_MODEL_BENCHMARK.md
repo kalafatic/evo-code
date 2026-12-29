@@ -28,7 +28,7 @@ comparison and as the successful EVO-Code workflow model.
   workspace, high port; real Ollama provider; real production `DelegateTaskTool` /
   `MultiAgentRuntime` / `ToolCallingEngine` / `ExecutionService` / Landlock sandbox.
 - Roles: ARCHITECT session + BUILD → TESTER → REVIEWER children + real ARCHITECT final turn.
-- Timeouts: child delegation timeout `600s` (`-Ddcode.delegation.childTimeoutSeconds=600`),
+- Timeouts: child delegation timeout `600s` (`-Devo-code.delegation.childTimeoutSeconds=600`),
   per-role HTTP timeout `680s`, finalization turn `300s`.
 - Reasoning configuration: `disabled` for Qwen3-14B and MiMo (thinking-capable models);
   provider-default for Qwen3-Coder-30B.

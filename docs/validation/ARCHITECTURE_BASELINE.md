@@ -11,7 +11,7 @@ This document describes the actual implementation of the EVO-CODE platform as it
 EVO-CODE implements a layered architecture with one shared core and multiple access modes:
 
 ```
-PRESENTATION      DCode RCP (SWT/JFace)   |   DCode Web (HTML/CSS/JS)   |   HTTP API clients
+PRESENTATION      EVO-Code RCP (SWT/JFace)   |   EVO-Code Web (HTML/CSS/JS)   |   HTTP API clients
 APPLICATION       Session AppSvc · Agent AppSvc · Repository AppSvc · Config Svc · Execution AppSvc · Review/Change Svc
 DOMAIN/HARNESS    AgentEngine · OrchestrationEngine · ContextEngine · ToolEngine · CodingEngine ·
                   LanguageTooling SPI · GitEngine · WorkflowEngine · ExecutionEngine · EventEngine
@@ -25,17 +25,17 @@ The platform is organized into the following core bundles:
 
 | Bundle | Responsibility | Depends on | Headless-safe |
 |---|---|---|---|
-| `eu.kalafatic.dcode.core` | Domain model, session/execution state machines, event model, lifecycle, service contracts, `LanguageTooling` SPI (interfaces only), port registry, logging | OSGi, `org.eclipse.core.runtime`, sqlite-jdbc (only in persistence impls — no, see below) | Yes (no SWT) |
-| `eu.kalafatic.dcode.config` | Provider SPI (`LlmProvider`), provider registry, model registry, role-based model routing, credential vault (encrypted at rest), git accounts, central configuration | `dcode.core` | Yes |
-| `eu.kalafatic.dcode.repositories` | Workspace model (multi-repo), repository registry, JGit-based GitEngine, access policies, cross-repo context | `dcode.core` | Yes |
-| `eu.kalafatic.dcode.persistence` | SQLite schema + migrations, `Sqlite*Repository`s, filesystem artifact store, retention/backup | `dcode.core`, sqlite-jdbc | Yes |
-| `eu.kalafatic.dcode.harness` | AgentEngine, OrchestrationEngine, ContextEngine, ToolEngine (registry + permissions + audit), CodingEngine, ExecutionEngine, change/diff management, review | `dcode.core`, `dcode.config`, `dcode.repositories`, `dcode.persistence` | Yes |
-| `eu.kalafatic.dcode.java.tooling` | Java `LanguageToolProvider` using JDT Core (project model, AST, type resolution, references, hierarchies, diagnostics, refactorings, Maven/Tycho build, PDE/OSGi analysis) | `dcode.core` (SPI), JDT, m2e-free Maven invocation | Yes (JDT Core only; refactorings headless subset) |
-| `eu.kalafatic.dcode.server` | NanoHTTPD runtime: REST `/api/v1/*`, SSE event streams, cancellation, monitoring; headless `IApplication`; TEIP 1.1 server endpoints for family delegation | `dcode.core/harness/persistence/config/repositories` | Yes (headless-only, no SWT) |
-| `eu.kalafatic.dcode.ui` | RCP workbench: workspace explorer, editor, chat, sessions, diff viewer, review, git, console, build/test views, configuration | `dcode.core/harness/...`, SWT/JFace, Workbench | No (RCP-only) |
-| `eu.kalafatic.dcode.application` | Product `IApplication` for RCP mode (or stays in `dcode.ui`), local-runtime bootstrap, remote-connect client | `dcode.ui`/`dcode.server` | split per mode |
-| `eu.kalafatic.dcode.teip` | TEIP 1.1 client DTOs/client for EVO delegation + FHC 1.0 server surface consumed by TRYST via a future TRYST-side adapter (WP5.12; adapter code lives in TRYST per D5) | `dcode.server` | Yes |
-| `eu.kalafatic.dcode.tests` | Tycho surefire tests (domain, harness, repos, java tooling, persistence, server API, integration) | all | n/a |
+| `eu.kalafatic.evocode.core` | Domain model, session/execution state machines, event model, lifecycle, service contracts, `LanguageTooling` SPI (interfaces only), port registry, logging | OSGi, `org.eclipse.core.runtime`, sqlite-jdbc (only in persistence impls — no, see below) | Yes (no SWT) |
+| `eu.kalafatic.evocode.config` | Provider SPI (`LlmProvider`), provider registry, model registry, role-based model routing, credential vault (encrypted at rest), git accounts, central configuration | `evo-code.core` | Yes |
+| `eu.kalafatic.evocode.repositories` | Workspace model (multi-repo), repository registry, JGit-based GitEngine, access policies, cross-repo context | `evo-code.core` | Yes |
+| `eu.kalafatic.evocode.persistence` | SQLite schema + migrations, `Sqlite*Repository`s, filesystem artifact store, retention/backup | `evo-code.core`, sqlite-jdbc | Yes |
+| `eu.kalafatic.evocode.harness` | AgentEngine, OrchestrationEngine, ContextEngine, ToolEngine (registry + permissions + audit), CodingEngine, ExecutionEngine, change/diff management, review | `evo-code.core`, `evo-code.config`, `evo-code.repositories`, `evo-code.persistence` | Yes |
+| `eu.kalafatic.evocode.java.tooling` | Java `LanguageToolProvider` using JDT Core (project model, AST, type resolution, references, hierarchies, diagnostics, refactorings, Maven/Tycho build, PDE/OSGi analysis) | `evo-code.core` (SPI), JDT, m2e-free Maven invocation | Yes (JDT Core only; refactorings headless subset) |
+| `eu.kalafatic.evocode.server` | NanoHTTPD runtime: REST `/api/v1/*`, SSE event streams, cancellation, monitoring; headless `IApplication`; TEIP 1.1 server endpoints for family delegation | `evo-code.core/harness/persistence/config/repositories` | Yes (headless-only, no SWT) |
+| `eu.kalafatic.evocode.ui` | RCP workbench: workspace explorer, editor, chat, sessions, diff viewer, review, git, console, build/test views, configuration | `evo-code.core/harness/...`, SWT/JFace, Workbench | No (RCP-only) |
+| `eu.kalafatic.evocode.application` | Product `IApplication` for RCP mode (or stays in `evo-code.ui`), local-runtime bootstrap, remote-connect client | `evo-code.ui`/`evo-code.server` | split per mode |
+| `eu.kalafatic.evocode.teip` | TEIP 1.1 client DTOs/client for EVO delegation + FHC 1.0 server surface consumed by TRYST via a future TRYST-side adapter (WP5.12; adapter code lives in TRYST per D5) | `evo-code.server` | Yes |
+| `eu.kalafatic.evocode.tests` | Tycho surefire tests (domain, harness, repos, java tooling, persistence, server API, integration) | all | n/a |
 
 ### Application Lifecycle
 
@@ -49,32 +49,32 @@ All modes share the same core application services and execution logic.
 
 ## Component Responsibilities
 
-### Core Bundle (`eu.kalafatic.dcode.core`)
+### Core Bundle (`eu.kalafatic.evocode.core`)
 - Domain model, session/execution state machines, event model, lifecycle
 - Service contracts and SPI interfaces
 - Logging and port management
 - Event bus implementation
 
-### Config Bundle (`eu.kalafatic.dcode.config`) 
+### Config Bundle (`eu.kalafatic.evocode.config`) 
 - LLM provider SPI and registry
 - Model discovery and selection
 - Credential vault (encrypted at rest)
 - Git account management
 - Role-based model routing
 
-### Repositories Bundle (`eu.kalafatic.dcode.repositories`)
+### Repositories Bundle (`eu.kalafatic.evocode.repositories`)
 - Multi-repository workspace management
 - JGit-based Git operations
 - Repository access policies
 - Cross-repo context handling
 
-### Persistence Bundle (`eu.kalafatic.dcode.persistence`)
+### Persistence Bundle (`eu.kalafatic.evocode.persistence`)
 - SQLite database schema and migrations
 - Session state persistence
 - Filesystem artifact storage
 - Retention and backup mechanisms
 
-### Harness Bundle (`eu.kalafatic.dcode.harness`)
+### Harness Bundle (`eu.kalafatic.evocode.harness`)
 - Agent orchestration engine
 - Context management engine  
 - Tool execution engine
@@ -82,21 +82,21 @@ All modes share the same core application services and execution logic.
 - Change/diff management
 - Review and approval handling
 
-### Java Tooling Bundle (`eu.kalafatic.dcode.java.tooling`)
+### Java Tooling Bundle (`eu.kalafatic.evocode.java.tooling`)
 - JDT/PDE-based Java development tools
 - Project model, AST, type resolution
 - References, hierarchies, diagnostics
 - Refactorings and build operations
 - Maven/Tycho integration
 
-### Server Bundle (`eu.kalafatic.dcode.server`)
+### Server Bundle (`eu.kalafatic.evocode.server`)
 - NanoHTTPD web server implementation
 - REST API `/api/v1/*` endpoints
 - SSE event streaming
 - Headless application entry point
 - TEIP 1.1 server surface for family delegation
 
-### UI Bundle (`eu.kalafatic.dcode.ui`)
+### UI Bundle (`eu.kalafatic.evocode.ui`)
 - Eclipse RCP workbench interface
 - Workspace explorer and editor
 - Chat and session management
@@ -119,7 +119,7 @@ All modes share the same core application services and execution logic.
 
 ```
                      ┌──────────────────────────────────────────┐
-                     │            eu.kalafatic.dcode            │
+                     │            eu.kalafatic.evocode            │
                      │  ui ──► application ◄── server ◄── web   │
                      │   │          │             │             │
                      │   ▼          ▼             ▼             │
@@ -135,15 +135,15 @@ All modes share the same core application services and execution logic.
 
 ### TEIP 1.1 Protocol
 - Family protocol for execution delegation, status/events/result, capabilities, errors, auth, MCP tool plane
-- DCode implements a conformant TEIP 1.1 server surface (additive; no protocol change, no new endpoints)
+- EVO-Code implements a conformant TEIP 1.1 server surface (additive; no protocol change, no new endpoints)
 
 ### FHC 1.0 Contract
 - Harness-level contract: adapter SPI + product-local registry + delegation semantics
-- DCode exposes an FHC execution surface through its HTTP API
+- EVO-Code exposes an FHC execution surface through its HTTP API
 
 ## Port Conventions
 
-DCode uses the 58xxx range:
+EVO-Code uses the 58xxx range:
 - HTTP 58080 (fallback range 58080–58580)
 - Management 58380  
 - Auxiliary 58680

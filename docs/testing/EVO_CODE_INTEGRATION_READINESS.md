@@ -20,7 +20,7 @@ projects.
 | Workspace/session model | `WorkspaceService` / `SessionService` + HTTP | filesystem-oriented; plain-directory workspaces; no Git prerequisite |
 | Tool execution | `ToolEngine` + `Tool` registry | shell / file / search / edit / JDT-PDE tools; audit + events |
 | Lifecycle control | `WebServerControl` OSGi service | single start/stop authority; exposed via CLI + RCP menu + API |
-| **Thin CLI** | `dcode-cli` (HTTP client) | operational + lifecycle commands over `/api/v1`, no runtime boot |
+| **Thin CLI** | `evo-code-cli` (HTTP client) | operational + lifecycle commands over `/api/v1`, no runtime boot |
 | **Lifecycle endpoint** | `POST /api/v1/server/shutdown` | graceful shutdown for CLI/ops automation |
 | TEIP 1.1 | conformant server surface (additive) | family protocol; no private variants |
 
@@ -34,12 +34,12 @@ projects.
   `SessionState.isValidTransition` only.
 - **`WebServerControl`**: the single server lifecycle authority — do not introduce a second
   lifecycle manager.
-- **Port block**: DCode 58xxx (HTTP 58080 fallback range 500), management 58380, aux 58680;
+- **Port block**: EVO-Code 58xxx (HTTP 58080 fallback range 500), management 58380, aux 58680;
   DStudio 48xxx; no collision when both run.
 
 ## 3. Missing capabilities (for ecosystem integration)
 
-- **TRYST-side `DCodeCodingHarnessAdapter`** — the TRYST-owned adapter that delegates an
+- **TRYST-side `EvoCodeCodingHarnessAdapter`** — the TRYST-owned adapter that delegates an
   IMPLEMENTING stage to EVO-CODE; lands in TRYST only when that repo's work is authorized.
 - **DStudio participant roles** — deferred to TEIP 2.0 (per TEIP-1.1 §10); nothing to build
   against yet.
@@ -60,9 +60,9 @@ projects.
 
 ## 5. Concrete interoperability findings
 
-1. **CLI command-mode side effects (DEFECT-A, fixed this iteration).** Previously, `dcode-headless
+1. **CLI command-mode side effects (DEFECT-A, fixed this iteration).** Previously, `evo-code-headless
    status` (and other read-only commands) booted a full runtime that (a) persisted a fallback port
-   to `dcode-config.json` and (b) ran the restart-recovery pass, which could mark a live RUNNING
+   to `evo-code-config.json` and (b) ran the restart-recovery pass, which could mark a live RUNNING
    session FAILED. Any future tooling that drives EVO-CODE via the CLI against a running server
    would have hit these. Fixed: fallback ports are no longer persisted, and recovery skips when the
    configured HTTP port is already held.

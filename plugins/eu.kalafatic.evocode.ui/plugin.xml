@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <extension point="org.eclipse.core.runtime.applications" id="application">
+      <application>
+         <run class="eu.kalafatic.evocode.ui.EvoCodeRcpApplication"/>
+      </application>
+   </extension>
+
+   <extension id="rcp" point="org.eclipse.core.runtime.products">
+      <product application="eu.kalafatic.evocode.ui.application" name="EVO-Code">
+         <property name="appName" value="EVO-Code"/>
+      </product>
+   </extension>
+
+   <extension point="org.eclipse.ui.perspectives">
+      <perspective class="eu.kalafatic.evocode.ui.EvoCodePerspectiveFactory"
+                   fixed="true"
+                   id="eu.kalafatic.evocode.ui.perspective"
+                   name="EVO-Code"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.views">
+      <category id="eu.kalafatic.evocode.ui" name="EVO-Code"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.WorkspaceExplorerView"
+            id="eu.kalafatic.evocode.ui.views.workspace"
+            name="Workspace Explorer"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.SessionsView"
+            id="eu.kalafatic.evocode.ui.views.sessions"
+            name="Sessions"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ChatView"
+            id="eu.kalafatic.evocode.ui.views.chat"
+            name="AI Chat"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ActivityView"
+            id="eu.kalafatic.evocode.ui.views.activity"
+            name="Agent Activity"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ConsoleView"
+            id="eu.kalafatic.evocode.ui.views.console"
+            name="Console"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.JavaToolsView"
+            id="eu.kalafatic.evocode.ui.views.javatools"
+            name="Java Tools"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ChangesView"
+            id="eu.kalafatic.evocode.ui.views.changes"
+            name="Changes"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.EvoCodeConfigurationView"
+            id="eu.kalafatic.evocode.ui.views.configuration"
+            name="EVO-Code Configuration"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ProvidersView"
+            id="eu.kalafatic.evocode.ui.views.providers"
+            name="Providers"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ConnectionView"
+            id="eu.kalafatic.evocode.ui.views.connection"
+            name="Connection"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.RuntimesView"
+            id="eu.kalafatic.evocode.ui.views.runtimes"
+            name="Runtime Explorer"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ModelsView"
+            id="eu.kalafatic.evocode.ui.views.models"
+            name="Model Explorer"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.ModelManagerView"
+            id="eu.kalafatic.evocode.ui.views.modelmanager"
+            name="Model Manager"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.DirectChatView"
+            id="eu.kalafatic.evocode.ui.views.directchat"
+            name="Direct Inference Chat"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.RuntimeSelectorView"
+            id="eu.kalafatic.evocode.ui.views.runtimeselector"
+            name="AI Selection"
+            allowMultiple="false"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.InferenceWorkspaceView"
+            id="eu.kalafatic.evocode.ui.views.inference"
+            name="Inference Workspace"
+            restorable="true"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.AiWorkspaceView"
+            id="eu.kalafatic.evocode.ui.views.aiworkspace"
+            name="AI Workspace"
+            allowMultiple="false"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.RuntimeExplorerView"
+            id="eu.kalafatic.evocode.ui.views.runtimeexplorer"
+            name="Runtime &amp; Models"
+            allowMultiple="false"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.SessionNavigatorView"
+            id="eu.kalafatic.evocode.ui.views.sessionnavigator"
+            name="Sessions"
+            allowMultiple="false"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.AgentExplorerView"
+            id="eu.kalafatic.evocode.ui.views.agentexplorer"
+            name="Agent Explorer"
+            allowMultiple="false"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.PortMonitorView"
+            id="eu.kalafatic.evocode.ui.views.portmonitor"
+            name="Port &amp; Network Monitor"
+            allowMultiple="false"/>
+      <view category="eu.kalafatic.evocode.ui"
+            class="eu.kalafatic.evocode.ui.views.DesktopAutomationView"
+            id="eu.kalafatic.evocode.ui.views.desktop"
+            name="Desktop Automation"
+            allowMultiple="false"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.editors">
+      <editor class="eu.kalafatic.evocode.ui.editors.EvoCodeFileEditor"
+              default="false"
+              id="eu.kalafatic.evocode.ui.editors.file"
+              name="EVO-Code Source Editor"/>
+      <editor class="eu.kalafatic.evocode.ui.editors.EvoCodeDiffEditor"
+              default="false"
+              id="eu.kalafatic.evocode.ui.editors.diff"
+              name="EVO-Code Diff Editor"/>
+      <editor class="eu.kalafatic.evocode.ui.editors.EvoCodeMultiPageEditor"
+              default="false"
+              id="eu.kalafatic.evocode.ui.editors.multi"
+              name="EVO-Code Inference"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.splashHandlers">
+      <splashHandler
+            id="eu.kalafatic.evocode.ui.splashHandler"
+            class="eu.kalafatic.evocode.ui.splash.EvoCodeSplashHandler">
+      </splashHandler>
+      <splashHandlerProductBinding
+            productId="eu.kalafatic.evocode.ui.rcp"
+            splashId="eu.kalafatic.evocode.ui.splashHandler">
+      </splashHandlerProductBinding>
+   </extension>
+</plugin>

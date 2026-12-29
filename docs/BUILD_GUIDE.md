@@ -1,12 +1,12 @@
-# DCode — Build Guide
+# EVO-Code — Build Guide
 
-Authoritative parent: `/home/petr/git/DCode-121126` (root `pom.xml`).
+Authoritative parent: `/home/petr/git/EVO-Code-121126` (root `pom.xml`).
 
 Prerequisites: JDK 21, `./mvnw` (Maven 3.9.12), network for `https://download.eclipse.org/releases/2024-03`.
 
 | Operation | Command (from repo root) | Output | Exit |
 |---|---|---|---|
-| Full Build | `./mvnw -B -DskipTests clean verify` | 13 modules; products in `product/eu.kalafatic.dcode.product/target/products/` | 0 |
+| Full Build | `./mvnw -B -DskipTests clean verify` | 13 modules; products in `product/eu.kalafatic.evocode.product/target/products/` | 0 |
 | Clean Build | same | — | 0 |
 | Build Selected Module | `./mvnw -B -DskipTests clean verify -pl <module> -am` | module + deps | 0 |
 | Test | `./mvnw -B verify` | 128 tests | 0 |

@@ -12,12 +12,12 @@
   "applications": {
     "EVO-Code": {
       "repository": "/home/petr/git/evo-code-221126",
-      "applicationId": "DCODE",
-      "dataRoot": "~/.dcode (or -Ddcode.home)",
+      "applicationId": "EVO-CODE",
+      "dataRoot": "~/.evo-code (or -Devo-code.home)",
       "manifestPath": "<dataDir>/cleanup/manifests/<operationId>.json",
       "apiBase": "/api/v1/clean",
       "stores": [
-        "SQLite <dataDir>/dcode.db (schema v16)",
+        "SQLite <dataDir>/evo-code.db (schema v16)",
         "<dataDir>/agents.json",
         "<dataDir>/profiles.json",
         "<dataDir>/runtimes.json",
@@ -26,11 +26,11 @@
         "<dataDir>/evo-code/config/backups/*.json",
         "<dataDir>/attachments/*",
         "<dataDir>/candidates/*",
-        "<dataDir>/dcode-config.json",
+        "<dataDir>/evo-code-config.json",
         "<dataDir>/secrets.enc via ConfigurationService for orphan runtime credentials"
       ],
       "ui": {
-        "rcpMainMenu": "Top-level CLEAN menu (DCodeActionBarAdvisor)",
+        "rcpMainMenu": "Top-level CLEAN menu (EvoCodeActionBarAdvisor)",
         "rcpContextMenus": [
           "Sessions/Session Navigator -> CLEAN (SESSIONS_CHATS)",
           "WorkspaceExplorer workspace -> CLEAN (PROJECTS)",
@@ -230,18 +230,18 @@
   ],
   "modifiedFileSummary": {
     "EVO-Code": [
-      "plugins/eu.kalafatic.dcode.core/src/eu/kalafatic/dcode/core/service/Cleanup*.java (10 files)",
-      "plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeCleanupService.java",
-      "plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java",
-      "plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/internal/ServerActivator.java",
-      "plugins/eu.kalafatic.dcode.client/src/eu/kalafatic/dcode/client/DCodeApiClient.java",
-      "plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/{agent,profile,runtime,system}/*",
-      "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/registry/*",
-      "plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/DCodeActionBarAdvisor.java",
-      "plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/clean/CleanSupport.java",
-      "plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/{SessionsView,SessionNavigatorView,WorkspaceExplorerView,ModelsView}.java",
-      "plugins/eu.kalafatic.dcode.server/web/{index.html,settings.html,js/clean.js,js/app.js,js/explorer.js,js/sessions.js,js/runtimes.js,js/models.js}",
-      "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/server/UnifiedCleanServiceTest.java"
+      "plugins/eu.kalafatic.evocode.core/src/eu/kalafatic/evocode/core/service/Cleanup*.java (10 files)",
+      "plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeCleanupService.java",
+      "plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java",
+      "plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/internal/ServerActivator.java",
+      "plugins/eu.kalafatic.evocode.client/src/eu/kalafatic/evocode/client/EvoCodeApiClient.java",
+      "plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/{agent,profile,runtime,system}/*",
+      "plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/registry/*",
+      "plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/EvoCodeActionBarAdvisor.java",
+      "plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/clean/CleanSupport.java",
+      "plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/{SessionsView,SessionNavigatorView,WorkspaceExplorerView,ModelsView}.java",
+      "plugins/eu.kalafatic.evocode.server/web/{index.html,settings.html,js/clean.js,js/app.js,js/explorer.js,js/sessions.js,js/runtimes.js,js/models.js}",
+      "tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/server/UnifiedCleanServiceTest.java"
     ],
     "EVO-Studio": [
       "plugins/eu.kalafatic.dstudio.core/src/eu/kalafatic/dstudio/core/clean/* (10 files)",

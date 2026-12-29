@@ -165,35 +165,35 @@ delegation, tool, sandbox, provider, persistence/recovery and evaluation compone
 
 Production source:
 
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/execution/SessionExecutor.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/execution/SessionExecutor.java`
   — parent execution timeout, cancellation/timeout durable reason and identity-safe cleanup.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/agent/MultiAgentRuntime.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/agent/MultiAgentRuntime.java`
   — child timeout/cancellation/reason propagation, role/depth delegation guard, cross-call
   dependency resolution, produced-file completion classification, success error clearing.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/agent/SubagentResultIntegrator.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/agent/SubagentResultIntegrator.java`
   — only completed mutations counted.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/orchestration/ToolCallingAgentLoop.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/orchestration/ToolCallingAgentLoop.java`
   — native tool loop, read-only tool filtering, loop progress guard, role delegation
   depth/allowed context, read-only failure classification.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tool/ToolContext.java`,
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tool/ToolContext.java`,
   `.../tool/ToolEngine.java` — delegation depth/allowed propagation through tool contexts.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tools/DelegateTaskTool.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tools/DelegateTaskTool.java`
   — role delegation permission, depth/allowed context propagation.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tools/ShellTool.java` —
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tools/ShellTool.java` —
   explicit cwd existence error.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tools/BuildTool.java`,
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tools/BuildTool.java`,
   `.../tools/TestTool.java` — executable `build.sh`/`run-tests.sh` detection and read-only
   execution support.
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/context/ContextEngine.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/context/ContextEngine.java`
   — completion rule for successful build/test results.
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OllamaProvider.java`
   — native Ollama `tools` schema request and `tool_calls` parsing/stream round-trip.
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java` —
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java` —
   direct tool execution role/delegation policy propagation.
 
 Tests:
 
-- `tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/harness/LifecycleTimeoutCancellationTest.java`
+- `tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/harness/LifecycleTimeoutCancellationTest.java`
   (new lifecycle timeout/cancellation/duplicate/continuation tests).
 - `.../harness/ExecutionServiceTest.java` (process-tree timeout termination).
 - `.../persistence/DelegationRecoveryTest.java` (restart recovery).

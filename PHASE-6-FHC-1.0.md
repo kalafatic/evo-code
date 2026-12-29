@@ -1,7 +1,7 @@
 # FHC 1.0 — Family Harness Contract
 
 **Status:** NORMATIVE (Phase 6)
-**Spec caretaker:** DCode (`/home/petr/git/DCode-121126`)
+**Spec caretaker:** EVO-Code (`/home/petr/git/EVO-Code-121126`)
 **Related:** TEIP 1.1 (canonical copy in the EVO repository, `docs/protocol/TEIP-1.1.md`),
 ENR 1.0 (EVO repository, `docs/protocol/ENR-1.0.md`)
 
@@ -22,7 +22,7 @@ FHC is transport-agnostic. The two conformant wire mappings are:
 
 1. **TEIP 1.1** — family execution exchange (`/teip/v1/*`), used when a harness platform
    (DStudio) hosts the harness or when EVO/TRYST delegate across product boundaries.
-2. **DCode REST surface** (`/api/v1/*`) — the native DCode harness API; consuming
+2. **EVO-Code REST surface** (`/api/v1/*`) — the native EVO-Code harness API; consuming
    applications map it onto their product-local adapter SPI (see section 5).
 
 ## 2. Roles and ownership
@@ -30,7 +30,7 @@ FHC is transport-agnostic. The two conformant wire mappings are:
 | Role | Responsibility | Never |
 |---|---|---|
 | Calling application (EVO, TRYST, DStudio) | Task/execution lifecycle, target/workspace resolution, review, approval, commit | — |
-| Harness (DCode, OpenCode, Aider, …) | Agent loop, tool selection/invocation, file operations, events | Commit/push in delegated mode |
+| Harness (EVO-Code, OpenCode, Aider, …) | Agent loop, tool selection/invocation, file operations, events | Commit/push in delegated mode |
 | Inference engine (ENR, Ollama, remote) | Model discovery/lifecycle, generation, streaming | Session/task/repository ownership |
 
 Every delegated operation must carry the originating application and session/task
@@ -56,7 +56,7 @@ A conformant harness delegation MUST satisfy:
    the list of modified files and (where available) the diff text.
 7. **No commit** — in delegated mode the harness MUST NOT commit or push to the user's
    repository. Changes are collected and returned; approval and commit remain with the
-   calling application. DCode sessions with changes terminate in `WAITING_FOR_APPROVAL`.
+   calling application. EVO-Code sessions with changes terminate in `WAITING_FOR_APPROVAL`.
 8. **Unavailability** — an unavailable harness MUST NOT fail the caller. Callers select
    another registered harness or fall back to their local capability according to
    configured policy (never silently, per configured policy).
@@ -73,9 +73,9 @@ public interface CodingHarnessAdapter {
             String errorMessage, boolean timedOut, boolean cancelled,
             List<String> modifiedFiles) {}
 
-    String getApplicationId();        // stable identity, e.g. "dcode"
+    String getApplicationId();        // stable identity, e.g. "evo-code"
     String getApplicationName();
-    String getApplicationType();      // e.g. "DCODE", "OPENCODE", "DSTUDIO"
+    String getApplicationType();      // e.g. "EVO-CODE", "OPENCODE", "DSTUDIO"
     List<String> getCapabilities();   // e.g. "CODE_IMPLEMENTATION"
     boolean isAvailable();
     ConnectionTestResult testConnection();
@@ -98,9 +98,9 @@ Adapters are registered in **product-local registries only** (EVO/TRYST
 `ConnectedApplicationRegistry`, DStudio `HarnessRegistry`). There is no global family
 registry and no shared harness runtime.
 
-## 5. DCode REST mapping (conformant wire surface)
+## 5. EVO-Code REST mapping (conformant wire surface)
 
-The native DCode harness exposes the following delegation flow under `/api/v1`
+The native EVO-Code harness exposes the following delegation flow under `/api/v1`
 (default `http://localhost:58080`, loopback, bearer token optional in dev mode):
 
 | Step | Call |
@@ -117,16 +117,16 @@ The native DCode harness exposes the following delegation flow under `/api/v1`
 
 Session states: `CREATED → RUNNING → COMPLETED | WAITING_FOR_APPROVAL | FAILED | CANCELLED`
 (plus `SUSPENDED`, `ARCHIVED`). `WAITING_FOR_APPROVAL` means "completed with changes
-pending review" — the calling application decides approval; DCode never commits in
+pending review" — the calling application decides approval; EVO-Code never commits in
 delegated mode.
 
-Reference consumers: EVO `DCodeCodingHarnessAdapter` (controller/harness), TRYST
-`DCodeCodingHarnessAdapter` (infrastructure/dcode), DStudio `DCodeHarnessAdapter`
-(harness/dcode).
+Reference consumers: EVO `EvoCodeCodingHarnessAdapter` (controller/harness), TRYST
+`EvoCodeCodingHarnessAdapter` (infrastructure/evo-code), DStudio `EvoCodeHarnessAdapter`
+(harness/evo-code).
 
 ## 6. Default family harness
 
-DCode is the **default family harness** in EVO, TRYST and DStudio (registered at startup,
+EVO-Code is the **default family harness** in EVO, TRYST and DStudio (registered at startup,
 selected when no explicit selection exists). The default is configurable: users may
 select OpenCode, DStudio TEIP delegation or future harnesses per application and per task
 where the product supports it.
@@ -135,7 +135,7 @@ where the product supports it.
 
 - Existing OpenCode CLI adapters remain supported and selectable.
 - DStudio TEIP 1.1 delegation remains supported and selectable.
-- A harness MUST NOT require any specific inference engine; DCode consumes its configured
+- A harness MUST NOT require any specific inference engine; EVO-Code consumes its configured
   LLM provider (Ollama, OpenAI-compatible, ENR) independently of the caller.
 
 ## 8. Versioning

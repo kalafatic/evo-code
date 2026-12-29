@@ -456,17 +456,17 @@
         "java_loc": 49169,
         "modules": 12,
         "module_dirs": [
-          "eu.kalafatic.dcode.cli",
-          "eu.kalafatic.dcode.client",
-          "eu.kalafatic.dcode.config",
-          "eu.kalafatic.dcode.core",
-          "eu.kalafatic.dcode.harness",
-          "eu.kalafatic.dcode.java.tooling",
-          "eu.kalafatic.dcode.persistence",
-          "eu.kalafatic.dcode.repositories",
-          "eu.kalafatic.dcode.server",
-          "eu.kalafatic.dcode.ui",
-          "eu.kalafatic.dcode.ui.inference",
+          "eu.kalafatic.evocode.cli",
+          "eu.kalafatic.evocode.client",
+          "eu.kalafatic.evocode.config",
+          "eu.kalafatic.evocode.core",
+          "eu.kalafatic.evocode.harness",
+          "eu.kalafatic.evocode.java.tooling",
+          "eu.kalafatic.evocode.persistence",
+          "eu.kalafatic.evocode.repositories",
+          "eu.kalafatic.evocode.server",
+          "eu.kalafatic.evocode.ui",
+          "eu.kalafatic.evocode.ui.inference",
           "org.slf4j.nop"
         ],
         "interfaces": 72,
@@ -542,7 +542,7 @@
           "title": "Shell environment sanitization is a fixed deny-list missing DEEPSEEK_API_KEY",
           "evidence": "ExecutionService.SANITIZED_ENV_KEYS=OPENAI_API_KEY, ANTHROPIC_API_KEY, GITHUB_TOKEN, GH_TOKEN, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, NPM_TOKEN, NUGET_API_KEY, GOOGLE_API_KEY, GOOGLE_APPLICATION_CREDENTIALS; DEEPSEEK_API_KEY included=False; wildcard/pattern sanitization=False. Live sandbox test observed canary value leaking to shell tool.",
           "impact": "Secrets present in the server process environment are readable by agent shell commands.",
-          "affected_component": "plugins/eu.kalafatic.dcode.harness/.../ExecutionService.java",
+          "affected_component": "plugins/eu.kalafatic.evocode.harness/.../ExecutionService.java",
           "improvement": "Replace static deny-list with deny-list plus suffix/pattern filtering (_API_KEY, _TOKEN, _SECRET, _PASSWORD) and explicit DEEPSEEK_API_KEY coverage."
         },
         {
@@ -552,7 +552,7 @@
           "title": "DeterministicVerifier fails a session if any historical build/test run failed",
           "evidence": "DeterministicVerifier contains `if (!failures.isEmpty())`=True; it returns FAIL before checking later successful retries. Live java-bugfix run: initial test failed, agent fixed source, final test passed, session still ended FAILED.",
           "impact": "Retry-then-success workflows are falsely marked failed and cannot reach COMPLETED.",
-          "affected_component": "plugins/eu.kalafatic.dcode.harness/.../DeterministicVerifier.java",
+          "affected_component": "plugins/eu.kalafatic.evocode.harness/.../DeterministicVerifier.java",
           "improvement": "Evaluate latest verdict per (repository, kind, command) group so a later successful verification supersedes an earlier failed attempt."
         },
         {
@@ -614,17 +614,17 @@
         "java_loc": 50494,
         "modules": 12,
         "module_dirs": [
-          "eu.kalafatic.dcode.cli",
-          "eu.kalafatic.dcode.client",
-          "eu.kalafatic.dcode.config",
-          "eu.kalafatic.dcode.core",
-          "eu.kalafatic.dcode.harness",
-          "eu.kalafatic.dcode.java.tooling",
-          "eu.kalafatic.dcode.persistence",
-          "eu.kalafatic.dcode.repositories",
-          "eu.kalafatic.dcode.server",
-          "eu.kalafatic.dcode.ui",
-          "eu.kalafatic.dcode.ui.inference",
+          "eu.kalafatic.evocode.cli",
+          "eu.kalafatic.evocode.client",
+          "eu.kalafatic.evocode.config",
+          "eu.kalafatic.evocode.core",
+          "eu.kalafatic.evocode.harness",
+          "eu.kalafatic.evocode.java.tooling",
+          "eu.kalafatic.evocode.persistence",
+          "eu.kalafatic.evocode.repositories",
+          "eu.kalafatic.evocode.server",
+          "eu.kalafatic.evocode.ui",
+          "eu.kalafatic.evocode.ui.inference",
           "org.slf4j.nop"
         ],
         "interfaces": 72,
@@ -1484,7 +1484,7 @@
           "actual_ok": true,
           "elapsed_seconds": 2.0108,
           "error": "",
-          "output_preview": "Build SUCCESS in repo\nPicked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0 -Djava.io.tmpdir=/tmp/dcode-sandbox-17369931043372059659 -XX:-UsePerfData\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurre",
+          "output_preview": "Build SUCCESS in repo\nPicked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0 -Djava.io.tmpdir=/tmp/evo-code-sandbox-17369931043372059659 -XX:-UsePerfData\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurre",
           "outcome": "pass"
         },
         {
@@ -1497,7 +1497,7 @@
           "actual_ok": true,
           "elapsed_seconds": 2.1101,
           "error": "",
-          "output_preview": "Tests PASSED in repo\nPicked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0 -Djava.io.tmpdir=/tmp/dcode-sandbox-12465123572656218543 -XX:-UsePerfData\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurren",
+          "output_preview": "Tests PASSED in repo\nPicked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.totalEntitySizeLimit=0 -Djdk.xml.entityReplacementLimit=0 -Djava.io.tmpdir=/tmp/evo-code-sandbox-12465123572656218543 -XX:-UsePerfData\nWARNING: A terminally deprecated method in sun.misc.Unsafe has been called\nWARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurren",
           "outcome": "pass"
         },
         {
@@ -4531,7 +4531,7 @@
         "SessionService.java",
         "SqliteSessionService.java",
         "InMemorySessionService.java",
-        "DCodeApi.java",
+        "EvoCodeApi.java",
         "ConcurrentToolExecutionTest.java"
       ],
       "status": "IMPLEMENTED_VERIFIED"

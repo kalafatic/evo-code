@@ -31,7 +31,7 @@ Reasoning note: `disabled` reduced latency and token use (403 vs 939 completion 
 ## EVO-Code isolated source optimization
 
 - **Workspace:** `/tmp/opencode/qwen38-bench/workspace-optimized`
-- **Changed files:** `["plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java", "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/OllamaProviderContextConfigTest.java", "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/EvaluationEngine.java"]`
+- **Changed files:** `["plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OllamaProvider.java", "tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/config/OllamaProviderContextConfigTest.java", "plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/evaluation/EvaluationEngine.java"]`
 - **Patch:** `/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/isolated-fixes.patch`
 - **Build:** success=PASS, elapsed=24.26 s
 - **Regression tests:** `{"success": true, "returncode": 0, "elapsed_seconds": 26.75, "summary": {"tests_run": 25, "failures": 0, "errors": 0, "skipped": 0}, "log": "/home/petr/git/evo-code-221126/benchmark/evidence/qwen38/optimization/focused-tests.log"}`

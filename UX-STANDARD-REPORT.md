@@ -1,10 +1,10 @@
-# DCode — Unified RCP / Web UX Standard — Delivery Report
+# EVO-Code — Unified RCP / Web UX Standard — Delivery Report
 
 Date: 2026-11-21
 
 ## 1. Executive summary
 
-DCode already implemented most of the Family UX Standard (Tools menu with Open
+EVO-Code already implemented most of the Family UX Standard (Tools menu with Open
 Terminal / Open Web Interface, Help menu with the six standard entries, F1 context
 help via a web `help.html`, table-driven headless CLI with `/help [topic]` and
 suggestions, and a keyboard-accessible web context menu). This work closes the
@@ -16,9 +16,9 @@ Terminal in the Workspace Explorer, and a Help button in the web UI.
 ## 2. Existing infrastructure reused
 
 - **Single backend as the shared action layer** — RCP, Web and Headless all invoke
-  the same REST endpoints (`DCodeApi` / `js/api.js` / `HeadlessApplication`
+  the same REST endpoints (`EvoCodeApi` / `js/api.js` / `HeadlessApplication`
   `getJson` helpers). No second action registry was introduced.
-- `DesktopActions` (`plugins/eu.kalafatic.dcode.ui/.../DesktopActions.java`) —
+- `DesktopActions` (`plugins/eu.kalafatic.evocode.ui/.../DesktopActions.java`) —
   terminal/browser launching shared by menu and context menus.
 - `Ui.run` / `Ui.async` — the established async/UI-thread pattern.
 - `HeadlessApplication` command table — the single dispatch+help source.
@@ -28,16 +28,16 @@ Terminal in the Workspace Explorer, and a Help button in the web UI.
 
 | File | Change |
 |---|---|
-| `plugins/eu.kalafatic.dcode.server/src/.../HeadlessApplication.java` | Added `/start` command (verifies server on the configured port; prints start instructions when nothing is listening). Help topic text and daemon banner now list `start`. |
-| `plugins/eu.kalafatic.dcode.server/web/help.html` | CLI table: added `start` row; slash-forms line updated to `/help /status /start /stop /restart /web /terminal /models /sessions /providers /agents /config /logs /exit`. |
-| `plugins/eu.kalafatic.dcode.server/web/index.html` | Help button (`#btn-help`, links `/help.html`, opens in new tab). |
-| `plugins/eu.kalafatic.dcode.server/web/css/app.css` | `a.btn` styling so the Help link renders like the other topbar buttons. |
-| `plugins/eu.kalafatic.dcode.ui/src/.../DesktopActions.java` | Extracted `openTerminalIn(String)` (single terminal implementation) reused by `openTerminal()`. |
-| `plugins/eu.kalafatic.dcode.ui/src/.../views/SessionActions.java` | **New**: single implementation of session Open/Rename/Delete used by both session views (same backend ops as Web: `POST /rename`, `DELETE`). |
-| `plugins/eu.kalafatic.dcode.ui/src/.../views/SessionsView.java` | Context menu: Open, Rename…, Delete, Cancel execution (RUNNING only). |
-| `plugins/eu.kalafatic.dcode.ui/src/.../views/SessionNavigatorView.java` | Context menu added (Open, Rename…, Delete) via `SessionActions`. |
-| `plugins/eu.kalafatic.dcode.ui/src/.../views/ModelsView.java` | Context menu: Load, Unload, Pull (same `modelAction` as the toolbar), Set as default, Refresh. |
-| `plugins/eu.kalafatic.dcode.ui/src/.../views/WorkspaceExplorerView.java` | `FileNode` now carries a directory flag; context menus: Workspace → Copy Path / Open Terminal; File/Directory → Copy Path; Directory → Open Terminal. Clipboard helper added. |
+| `plugins/eu.kalafatic.evocode.server/src/.../HeadlessApplication.java` | Added `/start` command (verifies server on the configured port; prints start instructions when nothing is listening). Help topic text and daemon banner now list `start`. |
+| `plugins/eu.kalafatic.evocode.server/web/help.html` | CLI table: added `start` row; slash-forms line updated to `/help /status /start /stop /restart /web /terminal /models /sessions /providers /agents /config /logs /exit`. |
+| `plugins/eu.kalafatic.evocode.server/web/index.html` | Help button (`#btn-help`, links `/help.html`, opens in new tab). |
+| `plugins/eu.kalafatic.evocode.server/web/css/app.css` | `a.btn` styling so the Help link renders like the other topbar buttons. |
+| `plugins/eu.kalafatic.evocode.ui/src/.../DesktopActions.java` | Extracted `openTerminalIn(String)` (single terminal implementation) reused by `openTerminal()`. |
+| `plugins/eu.kalafatic.evocode.ui/src/.../views/SessionActions.java` | **New**: single implementation of session Open/Rename/Delete used by both session views (same backend ops as Web: `POST /rename`, `DELETE`). |
+| `plugins/eu.kalafatic.evocode.ui/src/.../views/SessionsView.java` | Context menu: Open, Rename…, Delete, Cancel execution (RUNNING only). |
+| `plugins/eu.kalafatic.evocode.ui/src/.../views/SessionNavigatorView.java` | Context menu added (Open, Rename…, Delete) via `SessionActions`. |
+| `plugins/eu.kalafatic.evocode.ui/src/.../views/ModelsView.java` | Context menu: Load, Unload, Pull (same `modelAction` as the toolbar), Set as default, Refresh. |
+| `plugins/eu.kalafatic.evocode.ui/src/.../views/WorkspaceExplorerView.java` | `FileNode` now carries a directory flag; context menus: Workspace → Copy Path / Open Terminal; File/Directory → Copy Path; Directory → Open Terminal. Clipboard helper added. |
 
 ## 4. New actions
 
@@ -81,7 +81,7 @@ Provider Connect/Disconnect, Message Retry/Continue.
   list). Vocabulary now: `status, runtimes, providers, models, sessions, logs, web,
   terminal, agents, config, start, stop, restart, exit, help`.
 - Unknown commands → nearest-match suggestions ("Did you mean").
-- `dcode>` interactive REPL with the same table.
+- `evo-code>` interactive REPL with the same table.
 
 ## 8. Tests executed
 
@@ -89,8 +89,8 @@ Provider Connect/Disconnect, Message Retry/Continue.
   ~/.m2/wrapper/dists/apache-maven-3.9.12/6068d197/bin/mvn -B clean verify`
   → **BUILD SUCCESS** — `Tests run: 184, Failures: 0, Errors: 0, Skipped: 3`.
 - Runtime verification (materialized headless product, Java 21 VM):
-  - `dcode-headless help` → full command table printed, including `start`.
-  - `dcode-headless start` → `[DCode] Nothing is listening on port …` guidance on a
+  - `evo-code-headless help` → full command table printed, including `start`.
+  - `evo-code-headless start` → `[EVO-Code] Nothing is listening on port …` guidance on a
     free port (honest start semantics; the server starts automatically when the
     application runs without a command).
 
@@ -103,11 +103,11 @@ Provider Connect/Disconnect, Message Retry/Continue.
 
 ## 10. Remaining limitations
 
-- No Eclipse command framework in DCode: menus/toolbars/context menus are JFace
+- No Eclipse command framework in EVO-Code: menus/toolbars/context menus are JFace
   actions; the shared action layer is the backend API (all surfaces call the same
-  endpoints). The Darwin Family Contextual Action Registry is not present in DCode.
-- The headless CLI reads `-Ddcode.port` while the server may bind a fallback port
+  endpoints). The Darwin Family Contextual Action Registry is not present in EVO-Code.
+- The headless CLI reads `-Devo-code.port` while the server may bind a fallback port
   when the configured one is occupied (pre-existing; `config` prints both values).
-- No context menus in the editors (`DCodeFileEditor`, `DCodeDiffEditor`) and in a
+- No context menus in the editors (`EvoCodeFileEditor`, `EvoCodeDiffEditor`) and in a
   few auxiliary views (Connection, Activity, Changes, Java Tools, Port Monitor).
-- `DCodePreferencePage` remains unregistered (dormant, pre-existing).
+- `EvoCodePreferencePage` remains unregistered (dormant, pre-existing).

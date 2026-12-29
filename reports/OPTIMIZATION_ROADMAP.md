@@ -10,7 +10,7 @@ Sequence: baseline → diagnostics → root cause → isolated optimization → 
 
 **Evidence:** Context experiment: qwen3.8:latest evaluated 2050 prompt tokens vs aliases; isolated fix reports context 16384 and sends num_ctx=None (before reported 262144, request num_ctx=None).
 
-**Affected component:** `plugins/eu.kalafatic.dcode.config/.../OllamaProvider.java`
+**Affected component:** `plugins/eu.kalafatic.evocode.config/.../OllamaProvider.java`
 
 **Root cause:** OllamaProvider listModels() reads model native context when the tag has no num_ctx; writeValue/complete/stream never send options.num_ctx, so EVO-Code ContextBudget and Ollama's actual context can disagree.
 
@@ -36,7 +36,7 @@ Sequence: baseline → diagnostics → root cause → isolated optimization → 
 
 **Evidence:** Baseline run qwen38-evo-code-java-bugfix-r1: 'LLM evaluation unavailable: Provider returned HTTP 500: {"error":"no user query found in messages"}'. Source: EvaluationEngine.evaluateWith uses List.of(ChatMessage.system(prompt)) only. Optimized isolated runtime run persisted EVALUATION_COMPLETED verdict PASS=True; decision=PASS: The file context-proof.txt was created at the workspace root with exactly the content 'CONTEXT-OK-7391' and no trailing newline (confirmed by the diff showing '\ No newline at end of file'). The change is minimal (….
 
-**Affected component:** `plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java`
+**Affected component:** `plugins/eu.kalafatic.evocode.harness/.../EvaluationEngine.java`
 
 **Root cause:** The Qwen3.8 chat template requires at least one user-role message; a system-only evaluation request is invalid for this model.
 
@@ -110,7 +110,7 @@ Sequence: baseline → diagnostics → root cause → isolated optimization → 
 
 **Evidence:** state=FAILED, acceptance=True, hidden=True, maven=True; loop evidence='Repeated equivalent tool call detected (delegate_task called 3 times without progress). Change the arguments or approach, or provide a final answer; repeating the same call will terminate the task.'
 
-**Affected component:** `plugins/eu.kalafatic.dcode.harness/.../ToolCallingAgentLoop.java + DelegateTaskTool/schema/prompt`
+**Affected component:** `plugins/eu.kalafatic.evocode.harness/.../ToolCallingAgentLoop.java + DelegateTaskTool/schema/prompt`
 
 **Root cause:** Qwen3.8 native tool calling sometimes emits repeated delegate_task calls at finalization; the loop guard aborts the session and verification/state coupling marks FAILED although workspace verification passed.
 
@@ -130,7 +130,7 @@ Sequence: baseline → diagnostics → root cause → isolated optimization → 
 
 **Evidence:** 5 runs ended awaiting human approval; hidden acceptance still evaluated independently.
 
-**Affected component:** `Session approval policy / DCodeApi session flow`
+**Affected component:** `Session approval policy / EvoCodeApi session flow`
 
 **Root cause:** Product safety policy requires human approval for change sets.
 

@@ -1,8 +1,8 @@
 # PHASE 5 — WP5.9.1 API AND SSE AUDIT
 
 **Date:** 2026-11-16
-**Method:** Read-only inspection of `eu.kalafatic.dcode.server` sources
-(`DCodeHttpServer.java`, `DCodeApi.java`, `SseHub.java`) and the service contracts they
+**Method:** Read-only inspection of `eu.kalafatic.evocode.server` sources
+(`EvoCodeHttpServer.java`, `EvoCodeApi.java`, `SseHub.java`) and the service contracts they
 consume. No code was modified during this audit.
 
 ---
@@ -54,8 +54,8 @@ Implementation: `SseHub` (server bundle), fed by the core `EventBus`.
 | Aspect | Actual behavior |
 |---|---|
 | Endpoint | `/api/v1/events/stream`, required query param `sessionId` (must be non-empty; a missing parameter → 400) |
-| Format | `id: <System.nanoTime()>\nevent: <DCodeEventType name>\ndata: <event.dataJson()>\n\n` |
-| Event types | `DCodeEventType`: SESSION_CREATED, SESSION_STATE_CHANGED, MESSAGE_APPENDED, AGENT_RUN_STARTED/COMPLETED, TOOL_CALL_STARTED/COMPLETED, EXECUTION_PROGRESS, WORKSPACE_CREATED, REPOSITORY_ADDED/REMOVED/CHANGED, BUILD_COMPLETED, SYSTEM_INFO, SYSTEM_ERROR |
+| Format | `id: <System.nanoTime()>\nevent: <EvoCodeEventType name>\ndata: <event.dataJson()>\n\n` |
+| Event types | `EvoCodeEventType`: SESSION_CREATED, SESSION_STATE_CHANGED, MESSAGE_APPENDED, AGENT_RUN_STARTED/COMPLETED, TOOL_CALL_STARTED/COMPLETED, EXECUTION_PROGRESS, WORKSPACE_CREATED, REPOSITORY_ADDED/REMOVED/CHANGED, BUILD_COMPLETED, SYSTEM_INFO, SYSTEM_ERROR |
 | Session correlation | stream filters by `event.sessionId == sessionId`; workspace/system events (null session) are NOT delivered on session streams |
 | Ordering | FIFO per connection (single dispatching thread → per-connection queue) |
 | Reconnection / Last-Event-ID | **NOT supported** — streams are live-only; `id` is opaque (nanotime), no replay endpoint is consumed by the hub |

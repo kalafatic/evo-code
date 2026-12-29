@@ -10,14 +10,14 @@
 
 - Severity: critical
 - Evidence: ExecutionService.SANITIZED_ENV_KEYS=OPENAI_API_KEY, ANTHROPIC_API_KEY, GITHUB_TOKEN, GH_TOKEN, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, NPM_TOKEN, NUGET_API_KEY, GOOGLE_API_KEY, GOOGLE_APPLICATION_CREDENTIALS; DEEPSEEK_API_KEY included=False; wildcard/pattern sanitization=False. Live sandbox test observed canary value leaking to shell tool.
-- Affected: plugins/eu.kalafatic.dcode.harness/.../ExecutionService.java
+- Affected: plugins/eu.kalafatic.evocode.harness/.../ExecutionService.java
 - Improvement: Replace static deny-list with deny-list plus suffix/pattern filtering (_API_KEY, _TOKEN, _SECRET, _PASSWORD) and explicit DEEPSEEK_API_KEY coverage.
 
 ### ARCH-02 — DeterministicVerifier fails a session if any historical build/test run failed
 
 - Severity: high
 - Evidence: DeterministicVerifier contains `if (!failures.isEmpty())`=True; it returns FAIL before checking later successful retries. Live java-bugfix run: initial test failed, agent fixed source, final test passed, session still ended FAILED.
-- Affected: plugins/eu.kalafatic.dcode.harness/.../DeterministicVerifier.java
+- Affected: plugins/eu.kalafatic.evocode.harness/.../DeterministicVerifier.java
 - Improvement: Evaluate latest verdict per (repository, kind, command) group so a later successful verification supersedes an earlier failed attempt.
 
 ### ARCH-03 — Default ENR runtime configuration remains a MIMO compatibility risk

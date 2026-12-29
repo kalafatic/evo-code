@@ -29,13 +29,13 @@ JDT tooling + real git repositories).
 
 ### 1.2 Real runtime evidence (new: `HeadlessRuntimeWebTest`, 2 tests, all green)
 
-The assembled product — all DCode bundles started in the Equinox surefire runtime:
+The assembled product — all EVO-Code bundles started in the Equinox surefire runtime:
 
 - `webAssetsArePackagedInTheServerBundle` — all 10 web assets present in the server bundle.
 - `headlessRuntimeServesHealthAndWebUi` — the OSGi-run NanoHTTPD server (allocated
-  port published via `dcode.server.port`) answers `GET /api/v1/health`
+  port published via `evo-code.server.port`) answers `GET /api/v1/health`
   (`ready:true`), serves the packaged `index.html` and `js/api.js`. Runtime log
-  evidence: `DCode HTTP API listening on 127.0.0.1:48082 (allocated)`.
+  evidence: `EVO-Code HTTP API listening on 127.0.0.1:48082 (allocated)`.
 
 ### 1.3 Pre-existing suites (regression)
 

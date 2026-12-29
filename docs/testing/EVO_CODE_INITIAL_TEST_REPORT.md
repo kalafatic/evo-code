@@ -11,11 +11,11 @@ actual products and live services on this host — no simulation, no fabricated 
 
 | Item | Value (verified) |
 |---|---|
-| Repo | `/home/petr/git/evo-code-221126` (branch `master`, clean) — product **DCode 2.6.11** |
+| Repo | `/home/petr/git/evo-code-221126` (branch `master`, clean) — product **EVO-Code 2.6.11** |
 | Build | `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -B clean verify` → **BUILD SUCCESS, 208 tests, 0 failures, 0 errors, 3 skipped** |
 | ENR | `http://127.0.0.1:8111` (version 1.0, UP) — native `evo` (ctx 4) / `tiny-evo` (ctx 32); CUDA RTX 5070 Ti present |
 | Ollama | `http://127.0.0.1:11434` v0.40.16, **30 models**, systemd service `ollama.service` (active, enabled) |
-| Config | `~/.dcode/` — `dcode-config.json` (httpPort 58081), `runtimes.json` (enr default @8111, enr-ollama @8111, ollama @11434), `harnesses.json`, `dcode.db` (72 persisted sessions) |
+| Config | `~/.evo-code/` — `evo-code-config.json` (httpPort 58081), `runtimes.json` (enr default @8111, enr-ollama @8111, ollama @11434), `harnesses.json`, `evo-code.db` (72 persisted sessions) |
 | Machine | 64-core EPYC, 121 GB RAM, DISPLAY=:1, machine-default Java 8 (Java 21 at `/usr/lib/jvm/java-21-openjdk-amd64`) |
 
 ## 2. Architecture Findings (verified by inspection)
@@ -31,7 +31,7 @@ actual products and live services on this host — no simulation, no fabricated 
 4. **Filesystem-only project model** confirmed: workspaces are plain directories; the
    `repositories` abstraction is optional metadata. No Git was used in any scenario.
 5. **Headless product ships SWT/e4/ui bundles** (`org.eclipse.swt`, `org.eclipse.ui.workbench`,
-   `dcode.ui`, `ui.inference`) even though the headless runtime never uses them. **Presence ≠
+   `evo-code.ui`, `ui.inference`) even though the headless runtime never uses them. **Presence ≠
    initialization**: the headless process starts with no `Display`/`Shell` and no SWT reference
    in its log. Informational only; not a functional defect.
 6. **`CoreConfiguration.defaultModel = "qwen2.5-coder:32b"`** is a stale config value: it is
@@ -45,10 +45,10 @@ actual products and live services on this host — no simulation, no fabricated 
 |---|---|---|---|
 | B1 | Headless mode (start, no SWT, stages, shutdown, restart) | **PASS** | started with `env -u DISPLAY`; log "Headless runtime starting (no UI dependencies)"; stages BOOTSTRAP…SERVER STARTED (CLIENTS NOT_STARTED); no Display/Shell/SWT in log; SIGTERM → exit 143, port released; restart binds clean, no stale process |
 | B2 | Headless + Web | **PASS** | SPA served (dark theme, `resourceSource=osgi-bundle`, frontendVersion web-20261122-r4); assets `app.js`/`models.js`/`runtimes.js`/`app.css` all HTTP 200; API endpoints respond |
-| B3 | RCP mode | **PASS** | workbench window rendered (mutter "DCode" 800×563); embedded server on 58080 UP; **24 tools registered incl. 11 JDT/PDE tools**; 0 `!ENTRY` errors; WebKit browser view created; UI auto-connected |
-| B4 | Lifecycle management | **FAIL** (partial) | `server-start/stop/restart/status` and `start/stop/restart` present and functional; **but the read-only CLI commands (`status`, `runtimes`, `models`, …) boot a full runtime and, when the configured port is occupied, persist a fallback port to `dcode-config.json`** — a read-only query mutated the config (httpPort 58081→58080 observed). See DEFECT-A. |
+| B3 | RCP mode | **PASS** | workbench window rendered (mutter "EVO-Code" 800×563); embedded server on 58080 UP; **24 tools registered incl. 11 JDT/PDE tools**; 0 `!ENTRY` errors; WebKit browser view created; UI auto-connected |
+| B4 | Lifecycle management | **FAIL** (partial) | `server-start/stop/restart/status` and `start/stop/restart` present and functional; **but the read-only CLI commands (`status`, `runtimes`, `models`, …) boot a full runtime and, when the configured port is occupied, persist a fallback port to `evo-code-config.json`** — a read-only query mutated the config (httpPort 58081→58080 observed). See DEFECT-A. |
 
-Port facts: canonical HTTP 58080 (`DCodePorts.HTTP`), fallback range in 58xxx, management 58380,
+Port facts: canonical HTTP 58080 (`EvoCodePorts.HTTP`), fallback range in 58xxx, management 58380,
 aux 58680 (both reserved/stopped). Configured `httpPort` wins; RCP and headless ran
 simultaneously (58080 / 58081) against the same data dir without failure.
 
@@ -81,7 +81,7 @@ did **not** fabricate results; every tool call was verified against the real fil
 Failure attribution is correct (runtime `enr` vs `ollama` vs `enr-ollama`). **Limitation:** ENR's
 native `evo`/`tiny-evo` are protocol-test models (ctx 4/32) and cannot run real agent tasks; real
 agent work uses Ollama models (direct or via ENR's Ollama-compatible surface). ENR's `/api/version`
-reports `2.6.11` (ENR's own version string — informational, not a DCode defect).
+reports `2.6.11` (ENR's own version string — informational, not a EVO-Code defect).
 
 ## 6. Ollama Compatibility — Phase F
 
@@ -90,7 +90,7 @@ reports `2.6.11` (ENR's own version string — informational, not a DCode defect
 | F1 | Connectivity / version | **PASS** (v0.40.16) |
 | F2 | Model discovery `/api/tags` | **PASS** (30 models, incl. qwen3.8-32k, qwen3-coder:30b, smollm:135m, deepseek-coder-v2) |
 | F3 | Model management (list/pull/jobs/cancel/remove via ENR) | **PASS** (`/api/v1/models/providers` → ollama reachable; `/api/v1/models/ollama/installed` → 30; `/api/v1/models/jobs` → shared ENR jobs) |
-| F4 | Ollama as system service | **PASS** (systemd `ollama.service` active/enabled; DCode works with it running independently) |
+| F4 | Ollama as system service | **PASS** (systemd `ollama.service` active/enabled; EVO-Code works with it running independently) |
 | F5 | Chat (non-streaming + streaming) | **PASS** (smollm:135m, qwen3.8-32k, qwen3-coder:30b) |
 | F6 | Structured tool calling | **PASS** (write_file/shell/edit_file with JSON args, real execution, result serialization, model continuation; 3-tool and 5-tool runs) |
 | F7 | Protocol independence | **PASS** (enr, enr-ollama, ollama all functional; deterministic selection) |
@@ -141,15 +141,15 @@ rambling output). `qwen3.8-32k:latest` is the reliable tools-capable agent model
 ## 10. Confirmed Defects (root causes — for Phase J)
 
 ### DEFECT-A — Read-only CLI commands mutate persisted configuration (lifecycle)
-- **Symptom:** `dcode-headless status` (and `runtimes`/`models`/…) boot a full DCode runtime; when
+- **Symptom:** `evo-code-headless status` (and `runtimes`/`models`/…) boot a full EVO-Code runtime; when
   the configured port is occupied, the embedded server falls back to another 58xxx port and
   **persists it** (`httpPort` 58081→58080 observed). The command then reports its own transient
   instance, not the running server.
 - **Root cause:** `ServerActivator.startHttpServer()` persists the fallback port on every bind
   conflict (server/src/…/ServerActivator.java:219-227); `HeadlessApplication.commandPort()`
-  prefers the *local* `dcode.server.port` (the transient fallback) over the persisted config, so
+  prefers the *local* `evo-code.server.port` (the transient fallback) over the persisted config, so
   a transient command instance cannot observe the running server.
-- **Impact:** read-only queries mutate `dcode-config.json`; CLI cannot report the running
+- **Impact:** read-only queries mutate `evo-code-config.json`; CLI cannot report the running
   server's state; wasteful full-runtime boot per command.
 
 ### DEFECT-B — `search_code` fails on binary files ("Input length = 1")
@@ -161,23 +161,23 @@ rambling output). `qwen3.8-32k:latest` is the reliable tools-capable agent model
 - **Impact:** workspace search is unusable in any workspace that contains compiled/binary files.
 
 ### D1 — Stale, unused `defaultModel` config value (low severity)
-- `dcode-config.json defaultModel = "qwen2.5-coder:32b"` (hardcoded default in
+- `evo-code-config.json defaultModel = "qwen2.5-coder:32b"` (hardcoded default in
   `CoreConfiguration`) is not installed and is not consumed by session execution.
 
 ## 11. Modified Files
 
 Source (Phase J fixes):
 
-- `plugins/eu.kalafatic.dcode.harness/src/.../tools/SearchTool.java` — skip binary/unreadable files
-- `plugins/eu.kalafatic.dcode.core/src/.../config/CoreConfiguration.java` — defaultModel → empty
-- `plugins/eu.kalafatic.dcode.server/src/.../internal/ServerActivator.java` — no persist on port conflict
-- `plugins/eu.kalafatic.dcode.persistence/src/.../internal/PersistenceActivator.java` — skip recovery when configured port is held
-- `tests/eu.kalafatic.dcode.tests/src/.../harness/ToolEngineTest.java` — new `searchCodeSkipsBinaryFiles` test
+- `plugins/eu.kalafatic.evocode.harness/src/.../tools/SearchTool.java` — skip binary/unreadable files
+- `plugins/eu.kalafatic.evocode.core/src/.../config/CoreConfiguration.java` — defaultModel → empty
+- `plugins/eu.kalafatic.evocode.server/src/.../internal/ServerActivator.java` — no persist on port conflict
+- `plugins/eu.kalafatic.evocode.persistence/src/.../internal/PersistenceActivator.java` — skip recovery when configured port is held
+- `tests/eu.kalafatic.evocode.tests/src/.../harness/ToolEngineTest.java` — new `searchCodeSkipsBinaryFiles` test
 
 Docs created: `docs/PHASE-A-ARCHITECTURE-OVERVIEW.md`, `docs/testing/EVO_CODE_INITIAL_TEST_REPORT.md`,
 `docs/testing/EVO_CODE_TESTING_GUIDE.md`, `docs/testing/EVO_CODE_INTEGRATION_READINESS.md`.
 
-`~/.dcode/dcode-config.json` was backed up to `/tmp/opencode/dcode-config.backup.json`; its `httpPort`
+`~/.evo-code/evo-code-config.json` was backed up to `/tmp/opencode/evo-code-config.backup.json`; its `httpPort`
 was restored to 58081 (its pre-test value) after the baseline defect reproduced the mutation.
 
 *Test artifacts are confined to `/tmp/evo-code-enr-test` and `/tmp/opencode/`.*
@@ -195,13 +195,13 @@ was restored to 58081 (its pre-test value) after the baseline defect reproduced 
 
 ## 13. Post-Fix Verification (Phase L)
 
-- **Build:** `./mvnw -B clean verify -Ddcode.enr.endpoint=http://127.0.0.1:8111 -Ddcode.live.model=smollm:135m`
+- **Build:** `./mvnw -B clean verify -Devo-code.enr.endpoint=http://127.0.0.1:8111 -Devo-code.live.model=smollm:135m`
   → **BUILD SUCCESS, 209 tests, 0 failures, 0 errors, 0 skipped** (live ENR + Ollama suites included).
 - **F1 runtime:** `search_code` on a workspace containing `EvoCodeEnr.class` (binary) →
   `success=true`, found `EvoCodeEnr.java:1: public class EvoCodeEnr {` (binary skipped).
-- **F3 runtime:** `dcode-headless status` while the primary held 58081 → `dcode-config.json httpPort`
+- **F3 runtime:** `evo-code-headless status` while the primary held 58081 → `evo-code-config.json httpPort`
   unchanged (58081).
-- **F4 runtime:** `dcode-headless status` while the primary held 58081 → log
+- **F4 runtime:** `evo-code-headless status` while the primary held 58081 → log
   `Configured HTTP port 58081 already in use — skipping restart recovery (not the primary server)`.
 
 ## 14. Remaining Defects / Known Limitations

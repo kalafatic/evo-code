@@ -23,12 +23,12 @@ All results verified by automated mock-based regression tests (340 tests, 0 fail
 
 ## 2. Provider architecture (before repair)
 
-- `eu.kalafatic.dcode.config.provider.LlmProvider` — provider SPI (`providerId`, `listModels`, `testConnection`, `complete`, config).
-- `eu.kalafatic.dcode.config.runtime.RuntimeAdapter extends LlmProvider` — adds `id`, `type`, `endpoint`, `capabilities`, `stream`, `loadModel`/`unloadModel`/`pullModel`, `runtimeStatus`.
-- `eu.kalafatic.dcode.config.runtime.RuntimeRegistry` — authoritative runtime registry (also implements `ProviderRegistry`).
-- `eu.kalafatic.dcode.config.runtime.RuntimeAdapterFactory` — creates `EnrProvider`, `OllamaProvider`, `OpenAiCompatibleProvider` from registrations with vault-backed credential suppliers.
-- `eu.kalafatic.dcode.config.provider.HttpLlmSupport` — shared JDK-HttpClient plumbing (JSON, SSE, NDJSON, bearer auth).
-- `eu.kalafatic.dcode.harness.orchestration.ToolCallingAgentLoop` — native tool-calling agent loop (JSON tool protocol), consumes `ChatResponse.content`.
+- `eu.kalafatic.evocode.config.provider.LlmProvider` — provider SPI (`providerId`, `listModels`, `testConnection`, `complete`, config).
+- `eu.kalafatic.evocode.config.runtime.RuntimeAdapter extends LlmProvider` — adds `id`, `type`, `endpoint`, `capabilities`, `stream`, `loadModel`/`unloadModel`/`pullModel`, `runtimeStatus`.
+- `eu.kalafatic.evocode.config.runtime.RuntimeRegistry` — authoritative runtime registry (also implements `ProviderRegistry`).
+- `eu.kalafatic.evocode.config.runtime.RuntimeAdapterFactory` — creates `EnrProvider`, `OllamaProvider`, `OpenAiCompatibleProvider` from registrations with vault-backed credential suppliers.
+- `eu.kalafatic.evocode.config.provider.HttpLlmSupport` — shared JDK-HttpClient plumbing (JSON, SSE, NDJSON, bearer auth).
+- `eu.kalafatic.evocode.harness.orchestration.ToolCallingAgentLoop` — native tool-calling agent loop (JSON tool protocol), consumes `ChatResponse.content`.
 
 Execution path: Agent request → `SessionExecutor` → model selection (`resolveModel`) → `RuntimeRegistry.stream`/`complete` → adapter → `HttpLlmSupport` → provider API → parse → tool loop → evaluator.
 
@@ -133,24 +133,24 @@ Existing suites (ENR/Ollama/OpenAI providers, streaming, agent-loop response han
 1. **ENR runtime returns empty generations** for its currently loaded models (ENR-side). EVO-Code correctly reports this as a `RESPONSE_EMPTY` error rather than false success.
 2. **Native provider `tool_calls`** are not consumed; EVO-Code uses its own JSON tool protocol inside `content` (provider-independent and shared by all adapters). This is by design, not a defect.
 3. The OpenAI-compatible streaming usage block is only read when the provider returns it; otherwise reasoning is counted as chunk count (documented in `ChatResponse`).
-4. The live DeepSeek smoke test is opt-in (`-Ddcode.live.deepseek=true`) to keep the default suite deterministic.
+4. The live DeepSeek smoke test is opt-in (`-Devo-code.live.deepseek=true`) to keep the default suite deterministic.
 
 ---
 
 ## 12. Files changed
 
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/ProviderException.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/ChatResponse.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/HttpLlmSupport.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OpenAiCompatibleProvider.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/EnrProvider.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/orchestration/ToolCallingAgentLoop.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/ProviderException.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/ChatResponse.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/HttpLlmSupport.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OpenAiCompatibleProvider.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OllamaProvider.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/EnrProvider.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/orchestration/ToolCallingAgentLoop.java`
 - `tests/.../config/ProviderErrorClassificationTest.java` (new)
 - `tests/.../config/ReasoningResponseTest.java` (new)
 - `tests/.../config/DeepSeekLiveSmokeTest.java` (new)
 - `tests/.../harness/ProviderToolCallingTest.java` (new)
-- `tests/eu.kalafatic.dcode.tests/pom.xml` (live-deepseek flag)
+- `tests/eu.kalafatic.evocode.tests/pom.xml` (live-deepseek flag)
 
 No commits or pushes. No credentials exposed.
 

@@ -40,7 +40,7 @@
 - Status: **IMPLEMENTED_VERIFIED**
 - Baseline: 1/5 concurrent shell calls; HTTP 409 state race
 - Optimized: 5/5 concurrent shell calls; per-session mutation lock (SessionService.withSessionLock) + SQLite/InMemory impl
-- Source/tests: `SessionService.java`, `SqliteSessionService.java`, `InMemorySessionService.java`, `DCodeApi.java`, `ConcurrentToolExecutionTest.java`
+- Source/tests: `SessionService.java`, `SqliteSessionService.java`, `InMemorySessionService.java`, `EvoCodeApi.java`, `ConcurrentToolExecutionTest.java`
 
 ## R7 — ARCH-06 OS-level sandbox isolation
 

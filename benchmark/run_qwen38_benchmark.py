@@ -66,8 +66,8 @@ def platform_info() -> dict:
 
 def product_path(workspace: Path) -> Path:
     return workspace / (
-        "product/eu.kalafatic.dcode.product/target/products/"
-        "eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless")
+        "product/eu.kalafatic.evocode.product/target/products/"
+        "eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless")
 
 
 def runtime_availability() -> dict:

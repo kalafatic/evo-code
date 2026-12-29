@@ -9,7 +9,7 @@ Evidence root: `/tmp/evo-llm-benchmark/desktop-automation/evidence/` (working co
 
 Desktop automation and semantic GUI interaction is implemented as a native capability of the existing EVO-Code harness, not as a second runtime or automation service:
 
-- One shared `eu.kalafatic.dcode.harness.desktop.DesktopAutomationService`, registered as an OSGi service in `HarnessActivator`, is used by agent tools, server APIs, the RCP view and the web view.
+- One shared `eu.kalafatic.evocode.harness.desktop.DesktopAutomationService`, registered as an OSGi service in `HarnessActivator`, is used by agent tools, server APIs, the RCP view and the web view.
 - Three existing-ToolEngine tools separate inspection, reversible interaction and persistent/destructive commit:
   - `desktop_inspect` (read-only)
   - `desktop_interact` (reversible, non-read-only)
@@ -70,7 +70,7 @@ The existing EVO-Code configuration JSON now has a `desktop` section:
 }
 ```
 
-Property/environment overrides use existing diagnostic conventions: `dcode.desktop.*` and `DCODE_DESKTOP_*`. Invalid values are validated/clamped by `EvoCodeConfigurationService` and `DesktopAutomationConfig`.
+Property/environment overrides use existing diagnostic conventions: `evo-code.desktop.*` and `EVO_CODE_DESKTOP_*`. Invalid values are validated/clamped by `EvoCodeConfigurationService` and `DesktopAutomationConfig`.
 
 ## 3. Dependencies and licenses
 
@@ -112,10 +112,10 @@ No Python or Node.js runtime is required or used by production code. Python was 
 
 ### 4.3 WYSIWYG integration
 
-- Server `DCodeApi` read-only endpoints: `/api/v1/desktop/status`, `/capabilities`, `/screenshot`, `/tree`; desktop error-code mapping to HTTP status codes.
-- `ServerActivator` injects the shared desktop service; `DCodeApiClient` exposes `desktopStatus`, `desktopScreenshot`, `desktopTree`.
+- Server `EvoCodeApi` read-only endpoints: `/api/v1/desktop/status`, `/capabilities`, `/screenshot`, `/tree`; desktop error-code mapping to HTTP status codes.
+- `ServerActivator` injects the shared desktop service; `EvoCodeApiClient` exposes `desktopStatus`, `desktopScreenshot`, `desktopTree`.
 - RCP `DesktopAutomationView` registered in `ui/plugin.xml`, perspective shortcut and Navigate menu; displays capabilities/windows/screenshot preview/tree/last strategy/verification/error. It executes no desktop actions itself.
-- Web `desktop.html` + `js/desktop.js` with navigation link in `index.html`; uses the existing active chat session record `dcode.chat.session.v1`.
+- Web `desktop.html` + `js/desktop.js` with navigation link in `index.html`; uses the existing active chat session record `evo-code.chat.session.v1`.
 
 ## 5. Files added and modified
 
@@ -124,44 +124,44 @@ No Python or Node.js runtime is required or used by production code. Python was 
 - `DESKTOP_AUTOMATION_ARCHITECTURE_DISCOVERY.md`
 - `DESKTOP_AUTOMATION_IMPLEMENTATION_PLAN.md`
 - `DESKTOP_AUTOMATION_IMPLEMENTATION_REPORT.md`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/desktop/`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/desktop/`
   - `DesktopModels.java`, `DesktopAutomationConfig.java`, `DesktopEnvironment.java`,
     `DesktopBackend.java`, `X11DesktopBackend.java`, `WaylandDesktopBackend.java`,
     `UnavailableDesktopBackend.java`, `AtspiAccessibilityProvider.java`,
     `DesktopAutomationService.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tools/`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tools/`
   - `DesktopToolSupport.java`, `DesktopInspectTool.java`, `DesktopInteractTool.java`,
     `DesktopCommitTool.java`
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/DesktopAutomationView.java`
-- `plugins/eu.kalafatic.dcode.server/web/desktop.html`
-- `plugins/eu.kalafatic.dcode.server/web/js/desktop.js`
-- `tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/desktop/`
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/DesktopAutomationView.java`
+- `plugins/eu.kalafatic.evocode.server/web/desktop.html`
+- `plugins/eu.kalafatic.evocode.server/web/js/desktop.js`
+- `tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/desktop/`
   - `DesktopAutomationUnitTest.java`, `DesktopVisionDeliveryTest.java`,
     `DesktopAgentLoopIntegrationTest.java`, `DesktopLiveIntegrationTest.java`,
     `DesktopEvoStudioLiveTest.java`, `DesktopServerApiTest.java`
 
 ### Modified (desktop-related)
 
-- `plugins/eu.kalafatic.dcode.harness/META-INF/MANIFEST.MF` (desktop package export)
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tool/ToolResult.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tool/Tool.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tool/ToolEngine.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/orchestration/ToolCallingAgentLoop.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/execution/SessionExecutor.java` (attachment-service wiring)
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/agent/MultiAgentRuntime.java` (attachment-service wiring)
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/internal/HarnessActivator.java` (service/tools/wiring)
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/system/EvoCodeConfigurationService.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java` (Ollama image payload conversion)
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java` (desktop endpoints/error mapping)
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/internal/ServerActivator.java` (service injection)
-- `plugins/eu.kalafatic.dcode.server/web/index.html` (Desktop navigation link)
-- `plugins/eu.kalafatic.dcode.client/src/eu/kalafatic/dcode/client/DCodeApiClient.java`
-- `plugins/eu.kalafatic.dcode.ui/plugin.xml`
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/DCodePerspectiveFactory.java`
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/DCodeActionBarAdvisor.java`
-- `tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/server/FrontendDeliveryTest.java`
-- `tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/rcp/RcpWorkbenchSmokeTest.java`
-- `tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/OllamaProviderTest.java`
+- `plugins/eu.kalafatic.evocode.harness/META-INF/MANIFEST.MF` (desktop package export)
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tool/ToolResult.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tool/Tool.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tool/ToolEngine.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/orchestration/ToolCallingAgentLoop.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/execution/SessionExecutor.java` (attachment-service wiring)
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/agent/MultiAgentRuntime.java` (attachment-service wiring)
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/internal/HarnessActivator.java` (service/tools/wiring)
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/system/EvoCodeConfigurationService.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OllamaProvider.java` (Ollama image payload conversion)
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java` (desktop endpoints/error mapping)
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/internal/ServerActivator.java` (service injection)
+- `plugins/eu.kalafatic.evocode.server/web/index.html` (Desktop navigation link)
+- `plugins/eu.kalafatic.evocode.client/src/eu/kalafatic/evocode/client/EvoCodeApiClient.java`
+- `plugins/eu.kalafatic.evocode.ui/plugin.xml`
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/EvoCodePerspectiveFactory.java`
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/EvoCodeActionBarAdvisor.java`
+- `tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/server/FrontendDeliveryTest.java`
+- `tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/rcp/RcpWorkbenchSmokeTest.java`
+- `tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/config/OllamaProviderTest.java`
 
 Pre-existing unrelated uncommitted Phase 4/5 and UI/distribution changes were preserved.
 
@@ -181,7 +181,7 @@ PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH \
 
 Result: **BUILD SUCCESS** — `Tests run: 507, Failures: 0, Errors: 0, Skipped: 6`.
 
-The 6 skipped tests are environment-gated live tests: 3 `DesktopLiveIntegrationTest` cases (require `DCODE_DESKTOP_LIVE_TEST=1`), `EnrLiveIntegrationTest`, `DeepSeekLiveSmokeTest`, and `LiveOllamaTest`. They were executed separately where applicable below.
+The 6 skipped tests are environment-gated live tests: 3 `DesktopLiveIntegrationTest` cases (require `EVO_CODE_DESKTOP_LIVE_TEST=1`), `EnrLiveIntegrationTest`, `DeepSeekLiveSmokeTest`, and `LiveOllamaTest`. They were executed separately where applicable below.
 
 ### 6.2 Test table
 
@@ -192,7 +192,7 @@ The 6 skipped tests are environment-gated live tests: 3 `DesktopLiveIntegrationT
 | INT-01 | `DesktopAgentLoopIntegrationTest` — agent observe/interact/failure recovery, honest `visual_coordinate`/`unverified`, `blockedTools` prevents `desktop_commit` from reaching backend, read-only inspection still works | Fake backend through real `ToolEngine`/`ToolCallingAgentLoop` | **3/3 PASS** | `agent-loop-integration-test.log`, `full-mvn-verify.log` |
 | INT-02 | `DesktopServerApiTest` — real HTTP `/api/v1/desktop/capabilities|status|screenshot|tree` and `/api/v1/tools/desktop_inspect/execute`; precise 503 when AT-SPI disabled | Embedded HTTP server + fake backend | **1/1 PASS** | `server-api-test.log`, `full-mvn-verify.log` |
 | INT-03 | `FrontendDeliveryTest` — desktop page/script delivered, nav link present, JS consumes read-only endpoints and existing active-session key | Bundle delivery test | **9/9 PASS** (includes desktop assertions) | `frontend-delivery-test.log`, `full-mvn-verify.log` |
-| INT-04 | `RcpWorkbenchSmokeTest` — real DCode SWT workbench starts, `Desktop Automation` view is registered and instantiated | Real SWT/RCP workbench, X11 `DISPLAY=:1` | **1/1 PASS** | `rcp-workbench-smoke-test.log`, `full-mvn-verify.log` |
+| INT-04 | `RcpWorkbenchSmokeTest` — real EVO-Code SWT workbench starts, `Desktop Automation` view is registered and instantiated | Real SWT/RCP workbench, X11 `DISPLAY=:1` | **1/1 PASS** | `rcp-workbench-smoke-test.log`, `full-mvn-verify.log` |
 | INT-05 | `OllamaProviderTest` — image data URL converted to raw base64 for Ollama `/api/chat`; raw base64 preserved | Mock HTTP server | **13/13 PASS** (updated image test) | `targeted-fixes-test.log`, `full-mvn-verify.log` |
 | LIVE-01 | `DesktopLiveIntegrationTest.realDesktopDiscoveryScreenshotAndWindows` — real X11 capabilities, display, real window list, 640×360 screenshot attachment | Real X11 `:1`, real desktop | **PASS** | `generic-desktop-live-test.log`, `live-final-all.log` |
 | LIVE-02 | `DesktopLiveIntegrationTest.genericGtkApplicationSemanticInspectionInputVerificationAndRecovery` — real zenity GTK/AT-SPI tree, semantic set value, keyboard hotkey/type/press, coordinate click honesty, screenshot, stale ref after close, timeout/cancel recovery | Real X11 + AT-SPI + zenity | **PASS** | `generic-desktop-live-test.log`, `live-final-all.log` |
@@ -201,7 +201,7 @@ The 6 skipped tests are environment-gated live tests: 3 `DesktopLiveIntegrationT
 | RCP-02 | `DesktopEvoStudioLiveTest` — isolated setting change (`Show heap status`), pending read-back, explicit `desktop_commit` with `confirm=true` (`Apply and Close`), reopen persistence, restore original and verify | Real EVO-Studio, isolated configuration | **PASS** | `rcp-evo-studio-test.log`, `live-final-all.log` |
 | RCP-03 | `DesktopEvoStudioLiveTest` — unexpected dialog (`Reset Perspective`), inspect buttons/tree, safe close via `No`, return to main window | Real EVO-Studio | **PASS** | `rcp-evo-studio-test.log`, `live-final-all.log` |
 | RCP-04 | `DesktopEvoStudioLiveTest` — multiple EVO-Studio windows (`Open in New Window`), distinct stable window ids, activate/maximize target, close target politely, original window untouched | Real EVO-Studio | **PASS** | `rcp-evo-studio-test.log`, `live-final-all.log` |
-| HTTP-01 | Deterministic headless EVO-Code product + real EVO-Studio tool API (`/api/v1/tools/*`): wait/find app, activate window, find/activate Preferences menu, wait Preferences, find `General` with default depth, select page, get tree with default bounds, capture screenshot, verify controls/values, semantic Cancel, verify closed | Built headless DCode product + real EVO-Studio, isolated config | **PASS** | `headless-product-http-tools.json`, `headless-product-http-tools-run.log` |
+| HTTP-01 | Deterministic headless EVO-Code product + real EVO-Studio tool API (`/api/v1/tools/*`): wait/find app, activate window, find/activate Preferences menu, wait Preferences, find `General` with default depth, select page, get tree with default bounds, capture screenshot, verify controls/values, semantic Cancel, verify closed | Built headless EVO-Code product + real EVO-Studio, isolated config | **PASS** | `headless-product-http-tools.json`, `headless-product-http-tools-run.log` |
 | AGENT-01 | Real headless EVO-Code agent + local Qwen3.8 model (`qwen3.8-bench-32k:latest`): locate EVO-Studio via `desktop_inspect find_application` and finish read-only summary | Real product + real Ollama model + real EVO-Studio | **PASS** (`COMPLETED`, `ACCEPTED`, 1 tool call, 385.86 s tool+model time) | `agent-simple-success.json`, `agent-simple-run.log` |
 | AGENT-02 | Longer real-agent Preferences workflow (19 completed desktop tool calls; all tools completed, model closed dialog via semantic Cancel, then script deadline hit while session was still `RUNNING` before final summary) | Real product + Qwen3.8 + real EVO-Studio | **PARTIAL / timeout** (not counted as completed acceptance) | `agent-preferences-workflow-timeout.json`, `agent-preferences-workflow-timeout.log` |
 
@@ -220,7 +220,7 @@ The 6 skipped tests are environment-gated live tests: 3 `DesktopLiveIntegrationT
 
 ### 6.4 Headless EVO-Code product HTTP tool acceptance timings (final source build)
 
-From `headless-product-http-tools.json` (real EVO-Studio + built `dcode-headless` product, isolated configuration):
+From `headless-product-http-tools.json` (real EVO-Studio + built `evo-code-headless` product, isolated configuration):
 
 | Operation | Latency |
 |---|---:|
@@ -249,7 +249,7 @@ Real EVO-Studio preference controls and values were independently confirmed by t
 
 An independent read-only review was executed against the implementation. Most reported critical items were not present in the actual source and were rejected after line-by-line verification:
 
-- No SWT/Workbench/Browser reference exists in the harness desktop package; SWT is confined to `eu.kalafatic.dcode.ui` (the RCP view).
+- No SWT/Workbench/Browser reference exists in the harness desktop package; SWT is confined to `eu.kalafatic.evocode.ui` (the RCP view).
 - `withContextLock` uses explicit `tryLock`/`try/finally` unlock with timeout handling; no lock/resource leak path was found.
 - There is no `executeCommand` or shell invocation in `DesktopAutomationService`. Wayland uses fixed executable names with argument lists and explicit absence handling; no shell interpolation.
 - `clearPreview` and `dispose` already dispose the cached SWT `Image`.
@@ -270,7 +270,7 @@ Valid hardening items adopted:
 - **AT-SPI application coverage:** semantic operations depend on an application exporting AT-SPI; applications that do not expose accessibility trees require visual coordinates or explicit failure reporting.
 - **X11 window management:** EWMH behavior depends on the running window manager; the acceptance environment was GNOME/Mutter on X11. No X11 session robustness across all WMs is claimed.
 - **SWT in-process bridge:** evaluated but not implemented. Generic AT-SPI exposed Eclipse/EVO-Studio menus, Preferences tree, table cells, checkboxes, radio buttons, text fields, labels and buttons sufficiently for RCP-01..04. No demonstrated gap required a second SWT-specific mechanism.
-- **RCP view interactivity:** registration and instantiation in the real DCode workbench were verified; the view consumes the same tested read-only HTTP endpoints, but manual pixel-level interaction with the view was not part of automated acceptance.
+- **RCP view interactivity:** registration and instantiation in the real EVO-Code workbench were verified; the view consumes the same tested read-only HTTP endpoints, but manual pixel-level interaction with the view was not part of automated acceptance.
 - **Secret handling:** explicit `sensitive=true` and password-role values are redacted. Clipboard reads return clipboard text by design when explicitly requested; applications that display secrets outside those mechanisms are outside automatic redaction scope.
 - **Real Qwen multi-step latency:** local model/model-response timing is slow in this environment; this is a model/environment limitation, not a desktop tool failure.
 
@@ -279,9 +279,9 @@ Valid hardening items adopted:
 - **IMPLEMENTED**: Desktop automation shared service, X11 backend, honest Wayland subset, AT-SPI native provider, desktop tools, configuration, tool/agent integration (including vision delivery and Ollama image serialization), read-only server API/client, RCP view, web view, tests, architecture discovery/plan/report docs.
 - **BUILD VERIFIED**: `mvn -B verify` → `Tests run: 507, Failures: 0, Errors: 0, Skipped: 6`, `BUILD SUCCESS`.
 - **UNIT TEST VERIFIED**: `DesktopAutomationUnitTest` 8/8, `DesktopVisionDeliveryTest` 2/2, `OllamaProviderTest` 13/13 (including image serialization test), updated desktop persistence-name assertions.
-- **INTEGRATION VERIFIED**: `DesktopAgentLoopIntegrationTest` 3/3, `DesktopServerApiTest` 1/1, `FrontendDeliveryTest` 9/9, `RcpWorkbenchSmokeTest` 1/1, and headless `dcode-headless` product HTTP tool flow PASS.
+- **INTEGRATION VERIFIED**: `DesktopAgentLoopIntegrationTest` 3/3, `DesktopServerApiTest` 1/1, `FrontendDeliveryTest` 9/9, `RcpWorkbenchSmokeTest` 1/1, and headless `evo-code-headless` product HTTP tool flow PASS.
 - **REAL DESKTOP VERIFIED**: X11 + AT-SPI live `zenity` and `mousepad` tests 3/3 PASS on final source (semantic tree/value/input, coordinate honesty, stale refs, timeout/cancel, window management).
-- **REAL SWT/RCP VERIFIED**: Actual materialized EVO-Studio product RCP-01..RCP-04 4/4 PASS on isolated configuration, including setting persistence and restore; real DCode workbench view registration/instantiation PASS.
+- **REAL SWT/RCP VERIFIED**: Actual materialized EVO-Studio product RCP-01..RCP-04 4/4 PASS on isolated configuration, including setting persistence and restore; real EVO-Code workbench view registration/instantiation PASS.
 - **REAL EVO-Code AGENT/INTERFACE VERIFIED (partial scope)**: Real headless EVO-Code product + real local Qwen3.8 agent simple read-only tool task `COMPLETED`/`ACCEPTED`; multi-step Preferences LLM run `PARTIALLY VERIFIED` due script deadline, while deterministic product HTTP tool flow is fully verified.
 - **REAL WAYLAND VERIFIED**: `NOT VERIFIED` (no live Wayland session; subset implemented and unit-tested only).
 - **PARTIALLY IMPLEMENTED / EXPLICITLY LIMITED**: Wayland support (detected optional-tool subset only; no native Wayland window management or pointer input).
@@ -319,7 +319,7 @@ PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH \
 
 # Live X11/AT-SPI generic desktop tests
 DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority \
-DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus DCODE_DESKTOP_LIVE_TEST=1 \
+DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus EVO_CODE_DESKTOP_LIVE_TEST=1 \
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
 PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH \
 ~/.m2/wrapper/dists/apache-maven-3.9.12/6068d197/bin/mvn -B verify \
@@ -328,8 +328,8 @@ PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH \
 # Real EVO-Studio RCP acceptance (isolated product workspace/home)
 DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority \
 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
-DCODE_DESKTOP_EVOSTUDIO_TEST=1 \
-DCODE_DESKTOP_EVOSTUDIO_PRODUCT=/home/petr/git/evo-studio-221126/product/eu.kalafatic.dstudio.product/target/products/eu.kalafatic.dstudio.product.id/linux/gtk/x86_64/evostudio \
+EVO_CODE_DESKTOP_EVOSTUDIO_TEST=1 \
+EVO_CODE_DESKTOP_EVOSTUDIO_PRODUCT=/home/petr/git/evo-studio-221126/product/eu.kalafatic.dstudio.product/target/products/eu.kalafatic.dstudio.product.id/linux/gtk/x86_64/evostudio \
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
 PATH=/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH \
 ~/.m2/wrapper/dists/apache-maven-3.9.12/6068d197/bin/mvn -B verify \

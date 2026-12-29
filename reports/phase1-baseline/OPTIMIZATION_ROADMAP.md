@@ -146,9 +146,9 @@ Baseline → diagnostics → root cause → isolated implementation → regressi
 
 **Problem:** Concurrent mutating tool executions on one session conflict because session RUNNING/SUSPENDED transitions are not atomic.
 
-**Evidence:** Sandbox concurrency measurement: 1/5 concurrent shell calls succeeded in 0.0495s; the other 4 returned HTTP 409 'Invalid session transition SUSPENDED -> SUSPENDED / RUNNING -> RUNNING'. DCodeApi.executeTool transitions session state per HTTP request before/after tool execution.
+**Evidence:** Sandbox concurrency measurement: 1/5 concurrent shell calls succeeded in 0.0495s; the other 4 returned HTTP 409 'Invalid session transition SUSPENDED -> SUSPENDED / RUNNING -> RUNNING'. EvoCodeApi.executeTool transitions session state per HTTP request before/after tool execution.
 
-**Affected component:** `DCodeApi.executeTool / SessionService transition concurrency`
+**Affected component:** `EvoCodeApi.executeTool / SessionService transition concurrency`
 
 **Root cause:** Read-modify-write of session state around tool execution is not serialized (no per-session lock or atomic transition).
 

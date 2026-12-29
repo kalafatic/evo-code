@@ -509,7 +509,7 @@ def compute_model(raw: dict) -> dict:
                 f"{', '.join(protocol_abort_runs) or 'none'}), plus evaluator-side INCONCLUSIVE fallbacks "
                 f"{len(evaluator_protocol_inconclusive)} "
                 f"({', '.join(evaluator_protocol_inconclusive) or 'none'})."),
-            "where": "plugins/eu.kalafatic.dcode.harness/.../orchestration/ToolCallingAgentLoop.java and EvaluationEngine (strict JSON {tool,final} parser)",
+            "where": "plugins/eu.kalafatic.evocode.harness/.../orchestration/ToolCallingAgentLoop.java and EvaluationEngine (strict JSON {tool,final} parser)",
             "cause": "ToolCallingAgentLoop.classifyAction accepts strict JSON only; MIMO emitted XML <tool_call> blocks or JSON prefixes terminated with XML tags. After MAX_PROTOCOL_ERRORS the session aborts FAILED; XML-only prose may be treated as a plain final answer with zero changes. In two accepted bugfix runs the evaluator returned XML-like output, producing INCONCLUSIVE and exposing the DeterministicVerifier retry defect.",
             "reproducible": "YES (recorded assistant/system messages in per-run evidence JSON)",
             "competing_better": "OpenCode same MIMO/Ollama backend: all hidden-acceptance tasks passed (feature, multimodule, testgen).",
@@ -529,7 +529,7 @@ def compute_model(raw: dict) -> dict:
                 f"{conc_perf.get('concurrent_shell_success')}/5 concurrent shell calls succeeded in "
                 f"{conc_perf.get('concurrent_shell_5_seconds')}s; 4 failed with HTTP 409 Invalid "
                 "session transition (SUSPENDED -> SUSPENDED / RUNNING -> RUNNING)."),
-            "where": "DCodeApi.executeTool (transition around tool execution) / SessionService",
+            "where": "EvoCodeApi.executeTool (transition around tool execution) / SessionService",
             "cause": "Non-atomic read/transition of session state around each mutating tool request; parallel requests race on RUNNING/SUSPENDED.",
             "reproducible": "YES (independent concurrency probe and sandbox measurement both observed 1/5 success)",
             "competing_better": "OpenCode concurrency not independently tested (NOT_TESTED).",
@@ -715,8 +715,8 @@ def compute_model(raw: dict) -> dict:
                 f"Sandbox concurrency measurement: {sandbox_b.get('performance', {}).get('concurrent_shell_success')}/5 "
                 f"concurrent shell calls succeeded in {sandbox_b.get('performance', {}).get('concurrent_shell_5_seconds')}s; "
                 "the other 4 returned HTTP 409 'Invalid session transition SUSPENDED -> SUSPENDED / RUNNING -> RUNNING'. "
-                "DCodeApi.executeTool transitions session state per HTTP request before/after tool execution."),
-            "affected_component": "DCodeApi.executeTool / SessionService transition concurrency",
+                "EvoCodeApi.executeTool transitions session state per HTTP request before/after tool execution."),
+            "affected_component": "EvoCodeApi.executeTool / SessionService transition concurrency",
             "root_cause": "Read-modify-write of session state around tool execution is not serialized (no per-session lock or atomic transition).",
             "proposal": "Serialize mutating tool execution per session (or use an atomic compare/refcount state guard), while allowing read-only tools concurrently; return a clear 409 only for genuine conflicts.",
             "expected_benefit": "Reliable concurrent tool/workflow execution and fewer spurious failures under parallel callers.",
@@ -988,7 +988,7 @@ def write_markdown_reports(m: dict) -> None:
         f"- Concurrent shell calls on one session: "
         f"{(sb.get('performance', {}).get('concurrent_shell_success') or 0)}/5 succeeded in "
         f"{sb.get('performance', {}).get('concurrent_shell_5_seconds')}s. The failing calls returned "
-        "HTTP 409 `Invalid session transition ...` because `DCodeApi.executeTool` transitions the "
+        "HTTP 409 `Invalid session transition ...` because `EvoCodeApi.executeTool` transitions the "
         "session RUNNING/SUSPENDED around each mutating tool call without serialization. See "
         "`benchmark/evidence/domains/concurrency-probe.json` and OPT-07.",
         "- EVO-Code server resource sample in `sandbox_baseline.performance.evo_server_stats` was "

@@ -4,7 +4,7 @@ Date: 2026-12-28
 Discovery: `DESKTOP_AUTOMATION_ARCHITECTURE_DISCOVERY.md`
 
 ## Phase 1 — Core desktop capability
-- `eu.kalafatic.dcode.harness.desktop` package:
+- `eu.kalafatic.evocode.harness.desktop` package:
   - `DesktopEnvironment`: capability discovery (OS, X11/Wayland, DE, session, AWT headless,
     display/monitors/scaling, available native libs/utilities, permissions, distinct availability
     flags and explicit limitation reasons).

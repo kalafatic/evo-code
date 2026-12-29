@@ -47,8 +47,8 @@ MVN = "/home/petr/.m2/wrapper/dists/apache-maven-3.9.12/6068d197/bin/mvn"
 BASE_WORKSPACE = WORK_ROOT / "workspace-base"
 OPTIMIZED_WORKSPACE = WORK_ROOT / "workspace-optimized"
 EVO_PRODUCT_REL = Path(
-    "product/eu.kalafatic.dcode.product/target/products/"
-    "eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless")
+    "product/eu.kalafatic.evocode.product/target/products/"
+    "eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless")
 
 SCENARIO_FILE = BENCHMARK_ROOT / "scenarios" / "scenarios.json"
 

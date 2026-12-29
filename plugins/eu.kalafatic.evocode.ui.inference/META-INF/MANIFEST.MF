@@ -1,0 +1,14 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: EVO-Code Inference Presentation
+Bundle-SymbolicName: eu.kalafatic.evocode.ui.inference;singleton:=true
+Bundle-Version: 2.6.12.qualifier
+Bundle-RequiredExecutionEnvironment: JavaSE-25
+Bundle-Vendor: Kalafatic
+Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=21))"
+Require-Bundle: org.eclipse.swt;bundle-version="3.0.0",
+ org.eclipse.jface;bundle-version="3.0.0"
+Bundle-ClassPath: .
+Export-Package: eu.kalafatic.evocode.inference.ui,
+ eu.kalafatic.evocode.inference.ui.model
+Automatic-Module-Name: eu.kalafatic.evocode.ui.inference

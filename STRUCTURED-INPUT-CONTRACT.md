@@ -6,15 +6,15 @@ persistence shape for one logical user turn carrying a main prompt plus quoted s
 anchored comments and file attachments.
 
 The EVO-Code implementation is authoritative:
-- Core model: `eu.kalafatic.dcode.core.model.StructuredInput` and its component records
+- Core model: `eu.kalafatic.evocode.core.model.StructuredInput` and its component records
   (`ContentAttachment`, `ContextQuote`, `ContextComment`).
-- JSON codec: `eu.kalafatic.dcode.harness.context.StructuredInputJson`.
-- Canonical rendering: `eu.kalafatic.dcode.core.model.StructuredInputAssembler`.
+- JSON codec: `eu.kalafatic.evocode.harness.context.StructuredInputJson`.
+- Canonical rendering: `eu.kalafatic.evocode.core.model.StructuredInputAssembler`.
 
 EVO-Studio mirrors the same semantics in `eu.kalafatic.dstudio.core.inference`
 (`InferenceStructuredInput`, `InferenceAttachment`, `InferenceQuote`, `InferenceComment`,
 `StructuredInputRenderer`) and forwards quote/comment structure to EVO-Code through the
-`DCodeHarnessAdapter` when EVO-Code is the selected harness.
+`EvoCodeHarnessAdapter` when EVO-Code is the selected harness.
 
 ## JSON shape (version 1)
 

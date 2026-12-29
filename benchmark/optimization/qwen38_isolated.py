@@ -25,9 +25,9 @@ from benchmark.core.evidence import read_json, utc_now, write_json
 from benchmark.adapters.evo_code import EvoCodeServer
 from benchmark.run_qwen38_benchmark import free_port, product_path
 
-PROVIDER_REL = Path("plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java")
-TEST_REL = Path("tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/OllamaProviderContextConfigTest.java")
-EVAL_REL = Path("plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/EvaluationEngine.java")
+PROVIDER_REL = Path("plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OllamaProvider.java")
+TEST_REL = Path("tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/config/OllamaProviderContextConfigTest.java")
+EVAL_REL = Path("plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/evaluation/EvaluationEngine.java")
 PATCH_PATH = EVIDENCE_ROOT / "optimization" / "isolated-fixes.patch"
 BEFORE_AFTER_PATH = EVIDENCE_ROOT / "optimization" / "measured-before-after.json"
 RAW = RESULTS_ROOT / "qwen38-results.partial.json"
@@ -140,13 +140,13 @@ def apply_patch() -> dict:
     target_file.write_text(s, encoding="utf-8")
 
     test_file = OPTIMIZED_WORKSPACE / TEST_REL
-    test_file.write_text('''package eu.kalafatic.dcode.tests.config;
+    test_file.write_text('''package eu.kalafatic.evocode.tests.config;
 
-import eu.kalafatic.dcode.config.provider.ChatMessage;
-import eu.kalafatic.dcode.config.provider.ChatRequest;
-import eu.kalafatic.dcode.config.provider.OllamaProvider;
-import eu.kalafatic.dcode.config.runtime.StreamListener;
-import eu.kalafatic.dcode.config.runtime.StreamResult;
+import eu.kalafatic.evocode.config.provider.ChatMessage;
+import eu.kalafatic.evocode.config.provider.ChatRequest;
+import eu.kalafatic.evocode.config.provider.OllamaProvider;
+import eu.kalafatic.evocode.config.runtime.StreamListener;
+import eu.kalafatic.evocode.config.runtime.StreamResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -208,7 +208,7 @@ class OllamaProviderContextConfigTest {
                 List.of(ChatMessage.user("hi")), 0.2, 32), new StreamListener() {
             @Override public void onToken(String token) { }
             @Override public void onComplete(StreamResult streamResult) { latch.countDown(); }
-            @Override public void onError(eu.kalafatic.dcode.config.provider.ProviderException e) { latch.countDown(); }
+            @Override public void onError(eu.kalafatic.evocode.config.provider.ProviderException e) { latch.countDown(); }
         });
         assertTrue(latch.await(5, TimeUnit.SECONDS));
         boolean streamingHasCtx = mock.requests().stream().anyMatch(r ->

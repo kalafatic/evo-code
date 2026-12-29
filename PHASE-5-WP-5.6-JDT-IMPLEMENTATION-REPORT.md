@@ -3,18 +3,18 @@
 **Date:** 2026-11-16
 **Status:** Implemented and verified. `mvn -B clean verify` green (run twice for
 determinism): **94 tests, 0 failures, 0 errors** (1 skipped: opt-in live model test).
-**Repository:** DCode only. EVO and TRYST were not modified. Nothing was committed.
+**Repository:** EVO-Code only. EVO and TRYST were not modified. Nothing was committed.
 
 ---
 
 ## 1. Architecture
 
-New bundle **`eu.kalafatic.dcode.java.tooling`** implements the DCode language-tooling
+New bundle **`eu.kalafatic.evocode.java.tooling`** implements the EVO-Code language-tooling
 role entirely on the native Eclipse stack. It plugs into the existing harness
 architecture without any parallel analysis engine:
 
 ```
-DCode repositories (JGit) ──► JavaWorkspaceManager (headless Eclipse workspace)
+EVO-Code repositories (JGit) ──► JavaWorkspaceManager (headless Eclipse workspace)
                                   │  ResourcesPlugin + JDT Core + corext + LTK
                                   │  import → linked IProject + IJavaProject
                                   │  classpath: JRT + sources + Maven deps + reactor
@@ -25,11 +25,11 @@ DCode repositories (JGit) ──► JavaWorkspaceManager (headless Eclipse works
    └──────────────┴──────────────┴──────────────┴───────────────┘
                                   │ 13 tools (ToolRegistry)
                                   ▼
-                        native DCode agent loop (ToolEngine)
+                        native EVO-Code agent loop (ToolEngine)
 ```
 
 - **One headless Eclipse workspace per runtime** (per manager instance); Java projects
-  discovered in DCode repositories are imported as linked Eclipse projects (location
+  discovered in EVO-Code repositories are imported as linked Eclipse projects (location
   points at the real module directory — never copies).
 - **Reactor fidelity:** sibling Maven modules participate as JDT **project entries**
   (`CPE_PROJECT`), so the shared source index resolves cross-module references the way
@@ -86,7 +86,7 @@ JSON: bundled Jackson 2.20 (family convention).
 
 - `JavaToolingActivator` registers all 13 tools in the existing harness `ToolRegistry`
   via the retry-safe `ServiceAvailabilityGate` (requires `ToolRegistry` +
-  `DCodeLifecycle`; bundle start order irrelevant).
+  `EvoCodeLifecycle`; bundle start order irrelevant).
 - Lifecycle: `TOOLING` stage action registered; `startThrough(TOOLING)` advances the
   shared runtime lifecycle.
 - No new registries, no new event mechanisms; tool execution flows through `ToolEngine`

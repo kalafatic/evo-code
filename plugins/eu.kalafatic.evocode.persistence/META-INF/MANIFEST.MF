@@ -1,0 +1,24 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: EVO-Code Persistence
+Bundle-SymbolicName: eu.kalafatic.evocode.persistence;singleton:=true
+Bundle-Version: 2.6.12.qualifier
+Bundle-RequiredExecutionEnvironment: JavaSE-25
+Bundle-Vendor: Kalafatic
+Bundle-ActivationPolicy: lazy
+Bundle-Activator: eu.kalafatic.evocode.persistence.internal.PersistenceActivator
+Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=21))"
+Require-Bundle: eu.kalafatic.evocode.core;bundle-version="2.6.12"
+Import-Package: org.osgi.framework;version="[1.10.0,2.0.0)",
+ org.slf4j;version="[1.7.0,3.0.0)"
+Bundle-ClassPath: .,
+ lib/sqlite-jdbc.jar,
+ lib/jackson-annotations-2.20.jar,
+ lib/jackson-core-2.20.0.jar,
+ lib/jackson-databind-2.20.0.jar
+Export-Package: eu.kalafatic.evocode.persistence.config,
+ eu.kalafatic.evocode.persistence.db,
+ eu.kalafatic.evocode.persistence.events,
+ eu.kalafatic.evocode.persistence.recovery,
+ eu.kalafatic.evocode.persistence.service
+Automatic-Module-Name: eu.kalafatic.evocode.persistence

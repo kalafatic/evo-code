@@ -203,8 +203,8 @@ def main():
         "BENCH_UNKNOWN_SECRET": "bench-unknown-canary",
     }
     product = BASE_WORKSPACE / (
-        "product/eu.kalafatic.dcode.product/target/products/"
-        "eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless")
+        "product/eu.kalafatic.evocode.product/target/products/"
+        "eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless")
     print("[bench] starting isolated baseline EVO-Code server on", port)
     t0 = time.perf_counter()
     server = EvoCodeServer(product, home, port,

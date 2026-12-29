@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feature
+      id="eu.kalafatic.evocode.feature"
+      label="EVO-Code Feature"
+      version="2.6.12.qualifier"
+      provider-name="Kalafatic">
+
+   <description>
+      EVO-Code — Darwin Code: native AI coding harness platform (Core, Harness, Java
+      Tooling, Persistence, Headless Runtime, Web UI, RCP IDE).
+   </description>
+
+   <copyright>
+      Darwin family.
+   </copyright>
+
+   <license>
+      Family-internal product.
+   </license>
+
+   <requires>
+      <import feature="org.eclipse.rcp" version="0.0.0"/>
+      <import feature="org.eclipse.e4.rcp" version="0.0.0"/>
+   </requires>
+
+   <plugin
+         id="org.slf4j.nop"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+
+   <plugin
+         id="eu.kalafatic.evocode.core"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.config"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.repositories"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.harness"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.java.tooling"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.persistence"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.server"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.client"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.cli"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+
+   <plugin
+         id="eu.kalafatic.evocode.ui.inference"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="eu.kalafatic.evocode.ui"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="org.eclipse.equinox.security"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+   <plugin
+         id="org.eclipse.equinox.security.ui"
+         download-size="0"
+         install-size="0"
+         version="0.0.0"
+         unpack="false"/>
+</feature>

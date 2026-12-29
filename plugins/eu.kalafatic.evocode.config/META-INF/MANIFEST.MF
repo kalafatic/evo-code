@@ -1,0 +1,26 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: EVO-Code Config
+Bundle-SymbolicName: eu.kalafatic.evocode.config;singleton:=true
+Bundle-Version: 2.6.12.qualifier
+Bundle-RequiredExecutionEnvironment: JavaSE-25
+Bundle-Vendor: Kalafatic
+Bundle-ActivationPolicy: lazy
+Bundle-Activator: eu.kalafatic.evocode.config.internal.ConfigActivator
+Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=21))"
+Require-Bundle: eu.kalafatic.evocode.core;bundle-version="2.6.12"
+Import-Package: org.osgi.framework;version="[1.10.0,2.0.0)"
+Bundle-ClassPath: .,
+ lib/jackson-annotations-2.20.jar,
+ lib/jackson-core-2.20.0.jar,
+ lib/jackson-databind-2.20.0.jar
+Export-Package: eu.kalafatic.evocode.config.credentials,
+ eu.kalafatic.evocode.config.git,
+ eu.kalafatic.evocode.config.model,
+ eu.kalafatic.evocode.config.provider,
+ eu.kalafatic.evocode.config.routing,
+ eu.kalafatic.evocode.config.runtime,
+ eu.kalafatic.evocode.config.agent,
+ eu.kalafatic.evocode.config.profile,
+ eu.kalafatic.evocode.config.system
+Automatic-Module-Name: eu.kalafatic.evocode.config

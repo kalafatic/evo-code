@@ -20,7 +20,7 @@ EVO-CODE implements a shared core architecture where:
 
 #### Test Evidence
 The `HeadlessRuntimeWebTest.java` demonstrates that the headless application:
-- Starts all DCode bundles in Equinox runtime 
+- Starts all EVO-Code bundles in Equinox runtime 
 - Initializes NanoHTTPD web server successfully
 - Serves health endpoint (`/api/v1/health`) with proper response
 - Serves web UI assets from packaged resources
@@ -73,7 +73,7 @@ The `HeadlessApplication.java` implementation demonstrates:
 ### B4. RCP Lifecycle Validation
 
 #### Test Evidence
-The `eu.kalafatic.dcode.ui` bundle demonstrates:
+The `eu.kalafatic.evocode.ui` bundle demonstrates:
 - Eclipse RCP workbench interface with SWT/JFace components
 - Integration with core services through OSGi service registry
 - Workspace explorer and editor functionality  
@@ -119,7 +119,7 @@ The `CrossClientInteropTest.java` and related tests demonstrate:
 ### Dependency Relationships
 ```
                      ┌──────────────────────────────────────────┐
-                     │            eu.kalafatic.dcode            │
+                     │            eu.kalafatic.evocode            │
                      │  ui ──► application ◄── server ◄── web   │
                      │   │          │             │             │
                      │   ▼          ▼             ▼             │

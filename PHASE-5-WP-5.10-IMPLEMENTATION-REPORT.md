@@ -1,10 +1,10 @@
-# PHASE 5 — WP5.10 IMPLEMENTATION REPORT: DCode RCP IDE
+# PHASE 5 — WP5.10 IMPLEMENTATION REPORT: EVO-Code RCP IDE
 
 **Date:** 2026-11-16
 **Build:** `mvn -B clean verify` → **BUILD SUCCESS, 117 tests, 0 failures, 0 errors**
 (1 skipped: opt-in live model), run twice for determinism. Product assembly
 (materialized RCP + headless products) included in the build.
-**Repos:** DCode only. EVO/TRYST/DStudio untouched. Nothing committed.
+**Repos:** EVO-Code only. EVO/TRYST/DStudio untouched. Nothing committed.
 
 ---
 
@@ -12,15 +12,15 @@
 
 | Bundle | Role |
 |---|---|
-| `eu.kalafatic.dcode.client` | SWT-free HTTP API client (`DCodeApiClient`, typed domain mapping onto the core model) + SSE client (`DCodeSseClient`: backoff reconnect, monotonic-id dedupe, watchdog, reconnect callback). Exports one shared Jackson copy. |
-| `eu.kalafatic.dcode.ui` | Eclipse RCP workbench: `IApplication`, `WorkbenchAdvisor`/`WindowAdvisor`/`ActionBarAdvisor`, DCode perspective, 9 views, 2 editors, dialogs. |
-| `eu.kalafatic.dcode.feature` | Feature aggregating all 9 DCode bundles (+ platform RCP features). |
-| `eu.kalafatic.dcode.product` | `eclipse-repository` materializing the RCP product (`eu.kalafatic.dcode.ui.rcp`) and the headless product (`eu.kalafatic.dcode.server.headless`); launchers verified to exist. |
+| `eu.kalafatic.evocode.client` | SWT-free HTTP API client (`EvoCodeApiClient`, typed domain mapping onto the core model) + SSE client (`EvoCodeSseClient`: backoff reconnect, monotonic-id dedupe, watchdog, reconnect callback). Exports one shared Jackson copy. |
+| `eu.kalafatic.evocode.ui` | Eclipse RCP workbench: `IApplication`, `WorkbenchAdvisor`/`WindowAdvisor`/`ActionBarAdvisor`, EVO-Code perspective, 9 views, 2 editors, dialogs. |
+| `eu.kalafatic.evocode.feature` | Feature aggregating all 9 EVO-Code bundles (+ platform RCP features). |
+| `eu.kalafatic.evocode.product` | `eclipse-repository` materializing the RCP product (`eu.kalafatic.evocode.ui.rcp`) and the headless product (`eu.kalafatic.evocode.server.headless`); launchers verified to exist. |
 
 ## 2. Modified bundles
 
 - `server`: registered the headless application + headless product extension
-  (`plugin.xml`); published `dcode.server.port` (from WP5.9, kept).
+  (`plugin.xml`); published `evo-code.server.port` (from WP5.9, kept).
 - `ui` plugin.xml registers the RCP application + RCP product extension.
 
 ## 3. Actual capabilities implemented (all wired to real backend services)
@@ -44,9 +44,9 @@
   approve/reject.
 - **Providers view**: provider list + connection test.
 - **Connection view**: local/remote mode, endpoint, health, reconnect dialog.
-- **Editors**: `DCodeFileEditor` (JFace SourceViewer, line-number ruler, Java syntax
+- **Editors**: `EvoCodeFileEditor` (JFace SourceViewer, line-number ruler, Java syntax
   highlighting; backend-loaded content; save via the audited `write_file` tool);
-  `DCodeDiffEditor` (add/del/hunk highlighting).
+  `EvoCodeDiffEditor` (add/del/hunk highlighting).
 
 ## 4. Existing services reused
 
@@ -66,7 +66,7 @@ Added (minimal, additive, all policy-enforced through `RepositoryOperations`):
 
 ## 6. Event contracts consumed
 
-SSE per-session stream with monotonic ids; `DCodeSseClient` dedupes, reconnects with
+SSE per-session stream with monotonic ids; `EvoCodeSseClient` dedupes, reconnects with
 backoff, watches silent streams, and triggers authoritative re-fetch on reconnect
 (documented no-replay limitation respected — never faked).
 
@@ -75,7 +75,7 @@ backoff, watches silent streams, and triggers authoritative re-fetch on reconnec
 - **Local**: embedded server bundle (same OSGi runtime) publishes its port; the
   workbench client targets `http://127.0.0.1:<port>` — verified in the OSGi runtime
   tests and by the client tests against a fully assembled backend.
-- **Remote**: `DCodeApiClient` targets a user-configured endpoint; remote paths are
+- **Remote**: `EvoCodeApiClient` targets a user-configured endpoint; remote paths are
   treated as server-side strings (files arrive via the API) — verified by the
   client tests against a separate HTTP stack and by the Connection dialog contract.
 - **Headless independence**: server bundle has no SWT requirement (unchanged,
@@ -93,7 +93,7 @@ backoff, watches silent streams, and triggers authoritative re-fetch on reconnec
    rendering desktop product.**
 2. Full JDT `CompilationUnitEditor` embedding (content assist, quick fixes) is
    deferred — the integration point is identified (shared `IJavaProject`s in local
-   mode); the DCode source editor with highlighting/navigation is implemented.
+   mode); the EVO-Code source editor with highlighting/navigation is implemented.
 3. Editor save is full-file `write_file` (audited); no surgical-edit UI.
 4. Terminal view deferred (no pty streaming in the backend).
 5. Layout persistence relies on the standard Eclipse workbench restore.

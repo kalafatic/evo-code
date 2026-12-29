@@ -1,7 +1,7 @@
 # EVO Platform — Unified CLEAN Implementation Report
 
 **Date:** 2026-12-23  
-**Applications covered:** EVO-Code (DCode), EVO-Studio (DStudio), ENR  
+**Applications covered:** EVO-Code (EVO-Code), EVO-Studio (DStudio), ENR  
 **Repositories:**
 - `/home/petr/git/evo-code-221126`
 - `/home/petr/git/evo-studio-221126`
@@ -19,14 +19,14 @@
 
 ## 1. Storage architecture discovered
 
-### 1.1 EVO-Code (`evo-code-221126`, DCode)
+### 1.1 EVO-Code (`evo-code-221126`, EVO-Code)
 
-Data root: `-Ddcode.home` or `~/.dcode`.
+Data root: `-Devo-code.home` or `~/.evo-code`.
 
 | Store | Location | Contents |
 |---|---|---|
-| SQLite DB | `<dataDir>/dcode.db` | schema v16: workspaces, repositories, sessions, messages, tool_calls, agent_runs, events, change_sets/files, reviews, verifications, build_results, process_executions, processes, strategies, decisions, handoffs, delegations, experiences, model_performance, candidates, interventions, attachments |
-| Core config | `<dataDir>/dcode-config.json` | single global runtime configuration |
+| SQLite DB | `<dataDir>/evo-code.db` | schema v16: workspaces, repositories, sessions, messages, tool_calls, agent_runs, events, change_sets/files, reviews, verifications, build_results, process_executions, processes, strategies, decisions, handoffs, delegations, experiences, model_performance, candidates, interventions, attachments |
+| Core config | `<dataDir>/evo-code-config.json` | single global runtime configuration |
 | Secrets | `<dataDir>/secret.key`, `<dataDir>/secrets.enc` | encrypted vault keys (e.g., `runtime.<id>.authToken/apiKey`) |
 | Agents settings | `<dataDir>/agents.json` | custom agents + default agent |
 | Profiles settings | `<dataDir>/profiles.json` | custom conversation profiles + default profile |
@@ -36,7 +36,7 @@ Data root: `-Ddcode.home` or `~/.dcode`.
 | Attachments | `<dataDir>/attachments/<uuid>` | attachment content files |
 | Candidate worktrees | `<dataDir>/candidates/<id>` | application-owned isolated candidate copies |
 | Workspaces/repos on disk | arbitrary configured roots / repo `localPath` | **user-owned source repositories/Git working trees (never deleted)** |
-| MCP/ENR models | external ENR service (`/api/v1/models/...`) | DCode stores **no local model files or EVO model registrations** |
+| MCP/ENR models | external ENR service (`/api/v1/models/...`) | EVO-Code stores **no local model files or EVO model registrations** |
 
 ### 1.2 EVO-Studio (`evo-studio-221126`, DStudio)
 
@@ -93,7 +93,7 @@ All three applications expose the same logical CLEAN contract (`preview → expl
 Preview JSON (also persisted as a `PREVIEW` manifest):
 ```json
 {
-  "application": "DCODE|DSTUDIO|ENR",
+  "application": "EVO-CODE|DSTUDIO|ENR",
   "operationId": "clean-...",
   "generatedAt": "ISO-8601",
   "scope": "GLOBAL",
@@ -148,7 +148,7 @@ Preview JSON (also persisted as a `PREVIEW` manifest):
 - Sessions/chats: delete obsolete saved sessions, messages, executions, reviews, events, tool calls, candidates/worktrees and orphan metadata; active sessions/executions and their messages are reported BLOCK and retained.
 - Project/repository registrations: delete obsolete application registrations and associated application-owned metadata/history; **never** delete user source trees, `.git` directories, repository working trees or Eclipse/EGit repositories. No Git cleanup commands are run.
 - EVO models (ENR): delete only obsolete **ENR-owned** registrations/artifacts proven by explicit authoritative ownership metadata (`owner="ENR"`), matching registration directory, containment inside ENR `modelsDir` and no symlink escape. Legacy/unowned/external/local-scan/Ollama models are preserved and reported EXCLUDE; digest-shared models are preserved BLOCK; models with active inference sessions/streams or referenced by active model configuration are BLOCK; loaded idle ENR-owned obsolete models are safely unloaded and close/VRAM release verified before deletion.
-- EVO-Code/DStudio hold no local EVO model stores; their EVO model categories are reported with zero deletions (DCode explicitly reports the ENR-owned boundary as EXCLUDE). Non-EVO models are never modified.
+- EVO-Code/DStudio hold no local EVO model stores; their EVO model categories are reported with zero deletions (EVO-Code explicitly reports the ENR-owned boundary as EXCLUDE). Non-EVO models are never modified.
 - Caches: only application-owned paths with strict containment/normalized roots (EVO-Code attachments/candidate worktrees/config temp; EVO-Studio `harness-runs`; ENR `.part`/staging/migration temp/config corrupt/temp). No broad wildcard deletion.
 - SQLite operations use transactions; EVO-Code/EVO-Studio run cleanup SQL on fresh connections in one transaction, and verify `PRAGMA integrity_check = ok`. DB references are removed before exclusively owned files.
 - All applications preserve existing Architecture: EVO-Code OSGi bundles/manual service registration; EVO-Studio core/infrastructure/teip/ui layering with coordinator wiring; ENR plain Maven service/facade + HTTP API. No Spring/Node/Python, no duplicate cleanup engine.
@@ -159,7 +159,7 @@ Preview JSON (also persisted as a `PREVIEW` manifest):
 
 | Category | EVO-Code | EVO-Studio | ENR |
 |---|---|---|---|
-| SETTINGS | `agents.json` (10 newest custom), `profiles.json` (10%), `runtimes.json` (10% + orphan vault credentials), `harnesses.json` (10%), `evo-code-config.json` maps (`providers`, `profiles`, `agents`, `models.aliases` + orphan route mappings) with protected built-ins; EVO-Code config backups keep 10 newest; `dcode-config.json` retained single docs | `execution_configs` (10 newest per scope GLOBAL/PROJECT/TASK), `agent_profiles` (10 newest + default clear), `harnesses` (10 newest + config/selection cleanup), `inference_engines` (10 newest + config/selection cleanup), orphan harness/engine configs; `dstudio.properties` retained | `enr-config.json` `profiles` (built-in/active protected), `models.profiles` (`default` protected), `providers` (`native`/`ollama` protected) keep 10 newest; config backups 10 newest; `ProviderRegistry state.json` providers 10 newest (redacted) |
+| SETTINGS | `agents.json` (10 newest custom), `profiles.json` (10%), `runtimes.json` (10% + orphan vault credentials), `harnesses.json` (10%), `evo-code-config.json` maps (`providers`, `profiles`, `agents`, `models.aliases` + orphan route mappings) with protected built-ins; EVO-Code config backups keep 10 newest; `evo-code-config.json` retained single docs | `execution_configs` (10 newest per scope GLOBAL/PROJECT/TASK), `agent_profiles` (10 newest + default clear), `harnesses` (10 newest + config/selection cleanup), `inference_engines` (10 newest + config/selection cleanup), orphan harness/engine configs; `dstudio.properties` retained | `enr-config.json` `profiles` (built-in/active protected), `models.profiles` (`default` protected), `providers` (`native`/`ollama` protected) keep 10 newest; config backups 10 newest; `ProviderRegistry state.json` providers 10 newest (redacted) |
 | SESSIONS | Non-active sessions deleted; session-scoped events/processes/strategies/decisions/experiences/model_performance/candidates cleanup; active sessions BLOCK | Non-active executions + execution_events/idempotency/snapshots/reviews/review_files deleted; active executions BLOCK; orphan rows cleaned | No persisted sessions; live in-memory sessions reported BLOCK/excluded, no deletion |
 | CHATS | Messages of obsolete sessions deleted; active session messages BLOCK; orphan messages cleaned; session attachment rows/content cleaned | Non-active inference_sessions + inference_messages deleted; active sends BLOCK; orphan messages cleaned | No persisted chats; found 0 |
 | PROJECTS | Workspaces (project registrations) without active sessions deleted; active-session workspaces BLOCK; working trees untouched | `projects` rows without active execution references deleted; project-linked non-active history/config cleaned; active-project references BLOCK; actual working trees untouched | No project registry; found 0 |
@@ -180,7 +180,7 @@ Preview JSON (also persisted as a `PREVIEW` manifest):
 ### EVO-Code
 
 New:
-- `plugins/eu.kalafatic.dcode.core/src/eu/kalafatic/dcode/core/service/CleanupCategory.java`
+- `plugins/eu.kalafatic.evocode.core/src/eu/kalafatic/evocode/core/service/CleanupCategory.java`
 - `.../CleanupScope.java`
 - `.../CleanupAction.java`
 - `.../CleanupItem.java`
@@ -190,13 +190,13 @@ New:
 - `.../CleanupExecutionResult.java`
 - `.../CleanupManifestSummary.java`
 - `.../CleanupService.java`
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeCleanupService.java`
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/clean/CleanSupport.java`
-- `plugins/eu.kalafatic.dcode.server/web/js/clean.js`
-- `tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/server/UnifiedCleanServiceTest.java`
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeCleanupService.java`
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/clean/CleanSupport.java`
+- `plugins/eu.kalafatic.evocode.server/web/js/clean.js`
+- `tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/server/UnifiedCleanServiceTest.java`
 
 Modified:
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/agent/AgentRegistry.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/agent/AgentRegistry.java`
 - `.../agent/DefaultAgentRegistry.java`
 - `.../profile/ProfileRegistry.java`
 - `.../profile/DefaultProfileRegistry.java`
@@ -204,17 +204,17 @@ Modified:
 - `.../runtime/DefaultRuntimeRegistry.java`
 - `.../runtime/RuntimeManager.java`
 - `.../system/EvoCodeConfigurationService.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/registry/HarnessRegistry.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/registry/HarnessRegistry.java`
 - `.../registry/DefaultHarnessRegistry.java`
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java`
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java`
 - `.../internal/ServerActivator.java`
-- `plugins/eu.kalafatic.dcode.client/src/eu/kalafatic/dcode/client/DCodeApiClient.java`
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/DCodeActionBarAdvisor.java`
+- `plugins/eu.kalafatic.evocode.client/src/eu/kalafatic/evocode/client/EvoCodeApiClient.java`
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/EvoCodeActionBarAdvisor.java`
 - `.../views/SessionsView.java`
 - `.../views/SessionNavigatorView.java`
 - `.../views/WorkspaceExplorerView.java`
 - `.../views/ModelsView.java`
-- `plugins/eu.kalafatic.dcode.server/web/index.html`
+- `plugins/eu.kalafatic.evocode.server/web/index.html`
 - `.../web/settings.html`
 - `.../web/js/app.js`
 - `.../web/js/explorer.js`
@@ -285,7 +285,7 @@ Modified:
 ## 5. UI surfaces
 
 ### EVO-Code
-- **RCP main menu:** top-level `CLEAN` menu with `CLEAN…` action invoking the shared backend preview/confirm/execute API (`DCodeActionBarAdvisor`).
+- **RCP main menu:** top-level `CLEAN` menu with `CLEAN…` action invoking the shared backend preview/confirm/execute API (`EvoCodeActionBarAdvisor`).
 - **RCP context menus:** Sessions/Session Navigator → `CLEAN…` (`SESSIONS_CHATS`); Workspace Explorer workspace → `CLEAN…` (`PROJECTS`), repository → `CLEAN…` (`REPOSITORIES`); Models → `CLEAN…` (`EVO_MODELS`).
 - **RCP preview dialog:** category table + exact item IDs/locations/sizes/blocked/excluded reasons + explicit confirm + report.
 - **Web main menu:** topbar `CLEAN` action; settings Persistence card `CLEAN` button.
@@ -310,7 +310,7 @@ Commands (Java 25):
 ```bash
 ./mvnw -o -B verify -Dtest=UnifiedCleanServiceTest
 ./mvnw -o -B verify -Dtest='UnifiedCleanServiceTest,AgentRegistryTest,RuntimeRegistryTest,RuntimeStoreManagerTest,EvoCodeConfigurationServiceTest,ProviderRegistryAndRoutingTest,PersistenceRoundTripTest,SessionLifecycleManagementTest,AttachmentPersistenceTest'
-./mvnw -o -B verify -Dtest='FrontendDeliveryTest,OsgiWiringTest,ModelManagementApiTest,DCodeApiClientTest'
+./mvnw -o -B verify -Dtest='FrontendDeliveryTest,OsgiWiringTest,ModelManagementApiTest,EvoCodeApiClientTest'
 ```
 Results:
 - `UnifiedCleanServiceTest`: **5/5 PASS**
@@ -352,15 +352,15 @@ Coverage: settings retention/ties/fallback/protected entries; backups retention;
 ## 7. Limitations and remaining issues
 
 1. **Live UI interaction not verified:** RCP dialogs/menus and Web CLEAN pages were compiled and the backend/HTTP flow tested, but no interactive Eclipse Workbench or browser E2E automation was executed.
-2. **EVO-Code EVO model categories:** DCode owns no local EVO model store/artifacts; its EVO model rows explicitly report the ENR boundary as EXCLUDE. EVO model deletion is performed by ENR CLEAN.
+2. **EVO-Code EVO model categories:** EVO-Code owns no local EVO model store/artifacts; its EVO model rows explicitly report the ENR boundary as EXCLUDE. EVO model deletion is performed by ENR CLEAN.
 3. **EVO-Code settings timestamp fallback:** existing agents/profiles/runtimes/harnesses JSON entries lack `updatedAt`; cleanup supports optional `updatedAt`/`createdAt` fields and deterministic fallback (0, id ascending). Existing files keep their content; new fields are preserved when present.
-4. **EVO-Code/EVO-Studio direct cleanup of settings files/DB:** implemented as one backend CLEAN service per product (DCode in server bundle; DStudio in infrastructure wired through coordinator) and reused by all UI surfaces; no second engine per application. Registry reload hooks are invoked after JSON cleanup for agents/profiles/runtimes/harnesses.
+4. **EVO-Code/EVO-Studio direct cleanup of settings files/DB:** implemented as one backend CLEAN service per product (EVO-Code in server bundle; DStudio in infrastructure wired through coordinator) and reused by all UI surfaces; no second engine per application. Registry reload hooks are invoked after JSON cleanup for agents/profiles/runtimes/harnesses.
 5. **ENR strict ownership means legacy manifests without explicit `owner="ENR"` are preserved/excluded** per the strict ownership requirement; re-registration through current ENR creates authoritative `owner="ENR"` metadata. Documents/legacy models are not inferred from location/extension.
 6. **Pre-existing GPU failures:** two `GpuAllocationLifecycleTest` failures remain in ENR full suite; unrelated to CLEAN and reproduced independently.
 7. **Protected entries and retention count:** built-in/active runtime entries are retained with explicit reasons and excluded from the 10-user-entry retention budget; they remain operational dependencies.
 8. **Context scope reductions:** `CACHES` cleanup is performed in `GLOBAL` (and dependent session cleanup); no dedicated `CACHES` scope in the family contract.
 9. **Repository cleanup:** only application registrations/metadata are deleted; no user working trees, `.git` directories, clones or Git cleanup commands are ever performed by CLEAN.
-10. **Production data untouched:** no production `~/.dcode`, `~/.dstudio`, `~/.enr` or user repositories were mutated during implementation/testing.
+10. **Production data untouched:** no production `~/.evo-code`, `~/.dstudio`, `~/.enr` or user repositories were mutated during implementation/testing.
 
 ---
 
@@ -369,7 +369,7 @@ Coverage: settings retention/ties/fallback/protected entries; backups retention;
 Example preview/execute response shape (EVO-Code GLOBAL, abbreviated):
 ```json
 {
-  "application": "DCODE",
+  "application": "EVO-CODE",
   "operationId": "clean-20261223-075034-12ab34cd",
   "scope": "GLOBAL",
   "settingsRetention": 10,
@@ -396,7 +396,7 @@ Example preview/execute response shape (EVO-Code GLOBAL, abbreviated):
       "excluded": 0,
       "items": [
         {"category":"SESSIONS","subCategory":"sessions","objectId":"active-session-id",
-         "location":"dcode.db#sessions/active-session-id","action":"BLOCK",
+         "location":"evo-code.db#sessions/active-session-id","action":"BLOCK",
          "reason":"active session (RUNNING) — not deleted"}
       ]
     },
@@ -409,9 +409,9 @@ Example preview/execute response shape (EVO-Code GLOBAL, abbreviated):
       "excluded": 1,
       "items": [
         {"category":"EVO_MODEL_REGISTRATIONS","subCategory":"enr-owned",
-         "objectId":"enr-model-registrations","location":"ENR runtime (not DCode-owned)",
+         "objectId":"enr-model-registrations","location":"ENR runtime (not EVO-Code-owned)",
          "action":"EXCLUDE",
-         "reason":"EVO model ownership belongs to ENR; DCode holds no local EVO model registrations"}
+         "reason":"EVO model ownership belongs to ENR; EVO-Code holds no local EVO model registrations"}
       ]
     }
   ]
@@ -421,7 +421,7 @@ Example execute result:
 ```json
 {
   "operationId": "clean-20261223-075034-12ab34cd",
-  "application": "DCODE",
+  "application": "EVO-CODE",
   "status": "COMPLETED",
   "manifestPath": "/tmp/.../cleanup/manifests/clean-20261223-075034-12ab34cd.json",
   "items": [

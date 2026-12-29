@@ -4,12 +4,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>eu.kalafatic.dcode</groupId>
-    <artifactId>eu.kalafatic.dcode.parent</artifactId>
+    <groupId>eu.kalafatic.evocode</groupId>
+    <artifactId>eu.kalafatic.evocode.parent</artifactId>
     <version>2.6.12-SNAPSHOT</version>
     <packaging>pom</packaging>
-    <name>DCode - Parent</name>
-    <description>Parent POM for DCode Darwin Code - Native Coding Harness Platform</description>
+    <name>EVO-Code - Parent</name>
+    <description>Parent POM for EVO-Code Darwin Code - Native Coding Harness Platform</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -21,22 +21,22 @@
     </properties>
 
     <modules>
-        <module>targetplatform/eu.kalafatic.dcode.target</module>
-        <module>plugins/eu.kalafatic.dcode.core</module>
+        <module>targetplatform/eu.kalafatic.evocode.target</module>
+        <module>plugins/eu.kalafatic.evocode.core</module>
         <module>plugins/org.slf4j.nop</module>
-        <module>plugins/eu.kalafatic.dcode.repositories</module>
-        <module>plugins/eu.kalafatic.dcode.config</module>
-        <module>plugins/eu.kalafatic.dcode.client</module>
-        <module>plugins/eu.kalafatic.dcode.cli</module>
-        <module>plugins/eu.kalafatic.dcode.harness</module>
-        <module>plugins/eu.kalafatic.dcode.java.tooling</module>
-        <module>plugins/eu.kalafatic.dcode.persistence</module>
-        <module>plugins/eu.kalafatic.dcode.server</module>
-        <module>plugins/eu.kalafatic.dcode.ui</module>
-        <module>plugins/eu.kalafatic.dcode.ui.inference</module>
-        <module>features/eu.kalafatic.dcode.feature</module>
-        <module>product/eu.kalafatic.dcode.product</module>
-        <module>tests/eu.kalafatic.dcode.tests</module>
+        <module>plugins/eu.kalafatic.evocode.repositories</module>
+        <module>plugins/eu.kalafatic.evocode.config</module>
+        <module>plugins/eu.kalafatic.evocode.client</module>
+        <module>plugins/eu.kalafatic.evocode.cli</module>
+        <module>plugins/eu.kalafatic.evocode.harness</module>
+        <module>plugins/eu.kalafatic.evocode.java.tooling</module>
+        <module>plugins/eu.kalafatic.evocode.persistence</module>
+        <module>plugins/eu.kalafatic.evocode.server</module>
+        <module>plugins/eu.kalafatic.evocode.ui</module>
+        <module>plugins/eu.kalafatic.evocode.ui.inference</module>
+        <module>features/eu.kalafatic.evocode.feature</module>
+        <module>product/eu.kalafatic.evocode.product</module>
+        <module>tests/eu.kalafatic.evocode.tests</module>
     </modules>
 
     <repositories>
@@ -62,8 +62,8 @@
                 <configuration>
                     <target>
                         <artifact>
-                            <groupId>eu.kalafatic.dcode</groupId>
-                            <artifactId>eu.kalafatic.dcode.target</artifactId>
+                            <groupId>eu.kalafatic.evocode</groupId>
+                            <artifactId>eu.kalafatic.evocode.target</artifactId>
                             <version>${project.version}</version>
                         </artifact>
                     </target>

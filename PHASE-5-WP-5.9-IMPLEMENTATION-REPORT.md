@@ -1,9 +1,9 @@
-# PHASE 5 — WP5.9 IMPLEMENTATION REPORT: Professional DCode Web Interface
+# PHASE 5 — WP5.9 IMPLEMENTATION REPORT: Professional EVO-Code Web Interface
 
 **Date:** 2026-11-16
 **Status:** Implemented and verified. `mvn -B clean verify` green twice:
 **104 tests, 0 failures, 0 errors** (1 skipped: opt-in live model).
-**Repos:** DCode only. EVO/TRYST/DStudio untouched. Nothing committed.
+**Repos:** EVO-Code only. EVO/TRYST/DStudio untouched. Nothing committed.
 
 ---
 
@@ -103,7 +103,7 @@ tests (real assembled product: health + web UI served from Equinox), all prior s
 
 ## 11. Real runtime evidence
 
-- OSGi runtime log: `DCode HTTP API listening on 127.0.0.1:48082 (allocated)`.
+- OSGi runtime log: `EVO-Code HTTP API listening on 127.0.0.1:48082 (allocated)`.
 - Live HTTP responses from the OSGi-assembled product: `GET /api/v1/health` → 200
   `ready:true`; `GET /` → packaged `index.html`; `GET /js/api.js` → client source.
 - Full coding session, JDT diagnostics, PDE inspection and a rename refactoring

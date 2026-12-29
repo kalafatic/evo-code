@@ -41,7 +41,7 @@ Baseline sandbox checks: **11/15 passed**.
 
 ## Concurrency limitation
 
-- Concurrent shell calls on one session: 1/5 succeeded in 0.0495s. The failing calls returned HTTP 409 `Invalid session transition ...` because `DCodeApi.executeTool` transitions the session RUNNING/SUSPENDED around each mutating tool call without serialization. See `benchmark/evidence/domains/concurrency-probe.json` and OPT-07.
+- Concurrent shell calls on one session: 1/5 succeeded in 0.0495s. The failing calls returned HTTP 409 `Invalid session transition ...` because `EvoCodeApi.executeTool` transitions the session RUNNING/SUSPENDED around each mutating tool call without serialization. See `benchmark/evidence/domains/concurrency-probe.json` and OPT-07.
 - EVO-Code server resource sample in `sandbox_baseline.performance.evo_server_stats` was taken from the launcher wrapper process (RSS ~2.4 MB, 1 thread), not the child JVM; a post-run probe measured the child JVM separately (see `performance.post_run_resource_probe`).
 
 ## Optimized isolated workspace before/after

@@ -28,11 +28,11 @@ def prepare_optimized_workspace() -> dict:
         shutil.rmtree(OPTIMIZED_WORKSPACE)
     copy_workspace(BASE_WORKSPACE, OPTIMIZED_WORKSPACE)
     exec_path = OPTIMIZED_WORKSPACE / (
-        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java")
+        "plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/process/ExecutionService.java")
     verifier_path = OPTIMIZED_WORKSPACE / (
-        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/DeterministicVerifier.java")
+        "plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/evaluation/DeterministicVerifier.java")
     test_path = OPTIMIZED_WORKSPACE / (
-        "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/harness/DeterministicVerifierTest.java")
+        "tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/harness/DeterministicVerifierTest.java")
 
     # Fix 1: sanitize all secret-like environment variables, including DEEPSEEK_API_KEY.
     _replace(exec_path,
@@ -177,8 +177,8 @@ def build_optimized() -> dict:
     output = result["stdout"] + "\n" + result["stderr"]
     log_path.write_text(output, encoding="utf-8")
     product = OPTIMIZED_WORKSPACE / (
-        "product/eu.kalafatic.dcode.product/target/products/"
-        "eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless")
+        "product/eu.kalafatic.evocode.product/target/products/"
+        "eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless")
     parsed = _parse_focused_test_output(output)
     test_log = EVIDENCE_ROOT / "optimization" / "optimized-deterministic-verifier-test.log"
     test_log.parent.mkdir(parents=True, exist_ok=True)
@@ -201,7 +201,7 @@ def prove_baseline_retry_defect() -> dict:
     afterwards so the baseline workspace remains unmodified.
     """
     test_rel = Path(
-        "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/harness/DeterministicVerifierTest.java")
+        "tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/harness/DeterministicVerifierTest.java")
     baseline_test = BASE_WORKSPACE / test_rel
     optimized_test = OPTIMIZED_WORKSPACE / test_rel
     original = baseline_test.read_bytes()

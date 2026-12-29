@@ -24,7 +24,7 @@ candidate layer and the preceding correctness/validation work.
   evaluates each via `EvaluationEngine`, persists candidates with lineage, and selects the
   strongest valid candidate (mandatory `PASS`/`PASS_WITH_LIMITATIONS` gate), rejecting the
   rest. It is a coordinator over existing primitives — not a second execution engine.
-- Exported `eu.kalafatic.dcode.harness.evolution`.
+- Exported `eu.kalafatic.evocode.harness.evolution`.
 
 ### Prior increments retained (already verified)
 Multi-agent runtime + during-execution conflict enforcement + controlled integration

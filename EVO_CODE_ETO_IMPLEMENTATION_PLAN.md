@@ -18,7 +18,7 @@ Assignment
        -> EtoTaskExecutor default SessionEtoTaskExecutor -> existing SessionExecutor/agent loop
        -> EtoVerificationRunner default ProcessEtoVerificationRunner -> existing ExecutionService
   -> SqliteEtoWorkflowService (V17 SQLite tables; EtoRecoveryService on startup)
-  -> DCodeApi /api/v1/eto + web/js/eto.js workbench view
+  -> EvoCodeApi /api/v1/eto + web/js/eto.js workbench view
 ```
 
 ## 2. Component responsibilities / extension points
@@ -38,7 +38,7 @@ Assignment
 | `EtoRecoveryPolicy` | harness | failure classification and bounded retry/approval policy |
 | `EtoOrchestrator` | harness | stages, clarification gate, resource-aware execution, repair loop, parallel-safe batches, acceptance, delivery report |
 | `EtoReportBuilder` | harness | generates final report exclusively from persisted evidence |
-| `DCodeApi` `/api/v1/eto` | server | create/list/detail/run/pause/resume/cancel/answer/requirements/tasks/tests/resources/acceptance/report/events |
+| `EvoCodeApi` `/api/v1/eto` | server | create/list/detail/run/pause/resume/cancel/answer/requirements/tasks/tests/resources/acceptance/report/events |
 | `web/js/eto.js` | server web UI | workflow overview, requirements, clarification/approval controls, task graph, verification, resources, acceptance, report |
 | ETO tests | tests | E2E-01..10, state machine, persistence/restart, resource contention/expiry, real SessionExecutor integration, UI delivery |
 

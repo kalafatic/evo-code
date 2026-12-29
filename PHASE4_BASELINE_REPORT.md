@@ -18,7 +18,7 @@ Verified Phase 4 baseline build/test evidence:
   `LiveOllamaTest` — live-flag/environment assumptions).
 - Log: `/tmp/evo-llm-benchmark/phase3/traces/final_mvn_verify.log`.
 - Product binary rebuilt at:
-  `product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless`.
+  `product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless`.
 
 ## 2. Production code paths inspected
 
@@ -57,7 +57,7 @@ Verified Phase 4 baseline build/test evidence:
 ## 5. New findings entering Phase 4
 
 1. `SessionExecutor` documented timeout enforcement but had no bounded execution timeout.
-   Implemented `setExecutionTimeoutSeconds` (property `dcode.session.timeoutSeconds`) with
+   Implemented `setExecutionTimeoutSeconds` (property `evo-code.session.timeoutSeconds`) with
    cancellation propagation and durable timeout reason.
 2. Child delegation mutating-tool failure classified any failed mutating tool as failure
    even when a real corrected file change was produced; aligned with SessionExecutor's
@@ -67,7 +67,7 @@ Verified Phase 4 baseline build/test evidence:
    `tools`/`tool_calls` for Ollama (blocking + streaming), with tests.
 4. Reviewer/TESTER could recursively call `delegate_task` despite read-only roles.
    Added role-based delegation permission and maximum delegation depth (`default 2`,
-   property `dcode.delegation.maxDepth`).
+   property `evo-code.delegation.maxDepth`).
 5. A failed shell probe under OS read-only isolation was treated as a mutating failure
    for read-only roles; corrected so sandboxed read-only-exec tools do not fail an
    otherwise successful review while workspace-mutating tools remain blocked.

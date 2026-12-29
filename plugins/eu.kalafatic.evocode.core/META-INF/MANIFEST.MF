@@ -1,0 +1,22 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: EVO-Code Core
+Bundle-SymbolicName: eu.kalafatic.evocode.core;singleton:=true
+Bundle-Version: 2.6.12.qualifier
+Bundle-RequiredExecutionEnvironment: JavaSE-25
+Bundle-Vendor: Kalafatic
+Bundle-ActivationPolicy: lazy
+Bundle-Activator: eu.kalafatic.evocode.core.internal.CoreActivator
+Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=21))"
+Import-Package: org.osgi.framework;version="[1.10.0,2.0.0)"
+Export-Package: eu.kalafatic.evocode.core,
+ eu.kalafatic.evocode.core.config,
+ eu.kalafatic.evocode.core.eto,
+ eu.kalafatic.evocode.core.event,
+ eu.kalafatic.evocode.core.lifecycle,
+ eu.kalafatic.evocode.core.log,
+ eu.kalafatic.evocode.core.model,
+ eu.kalafatic.evocode.core.port,
+ eu.kalafatic.evocode.core.server,
+ eu.kalafatic.evocode.core.service
+Automatic-Module-Name: eu.kalafatic.evocode.core

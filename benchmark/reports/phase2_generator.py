@@ -553,7 +553,7 @@ def compute_model(raw: dict) -> dict:
              "optimized": f"{(concurrency.get('optimized_success'))}/5 concurrent shell calls; "
                           "per-session mutation lock (SessionService.withSessionLock) + SQLite/InMemory impl",
              "source": ["SessionService.java", "SqliteSessionService.java",
-                        "InMemorySessionService.java", "DCodeApi.java",
+                        "InMemorySessionService.java", "EvoCodeApi.java",
                         "ConcurrentToolExecutionTest.java"],
              "status": "IMPLEMENTED_VERIFIED"},
             {"id": "R7", "finding": "ARCH-06 OS-level sandbox isolation",

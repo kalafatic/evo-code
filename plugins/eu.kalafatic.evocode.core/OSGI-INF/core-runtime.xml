@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<scr:component xmlns:scr="http://www.osgi.org/xmlns/scr/v1.4.0"
+               name="eu.kalafatic.evocode.core.CoreRuntime"
+               immediate="true"
+               activate="activate"
+               deactivate="deactivate">
+    <implementation class="eu.kalafatic.evocode.core.CoreRuntime"/>
+    <service>
+        <provide interface="eu.kalafatic.evocode.core.event.EventBus"/>
+        <provide interface="eu.kalafatic.evocode.core.lifecycle.EvoCodeLifecycle"/>
+        <provide interface="eu.kalafatic.evocode.core.config.ConfigurationService"/>
+    </service>
+</scr:component>

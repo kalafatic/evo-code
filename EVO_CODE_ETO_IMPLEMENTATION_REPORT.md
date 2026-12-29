@@ -11,15 +11,15 @@ Detailed source-grounded discovery is in `EVO_CODE_ETO_ARCHITECTURE_DISCOVERY.md
 ### Existing components reused
 
 - **Core contracts/models**: `SessionService`, `WorkspaceService`, `EventBus`, `StandardEvent`,
-  `DCodeEventType`, `ModelDefinition`, `Workspace`, `RepositoryRef`.
+  `EvoCodeEventType`, `ModelDefinition`, `Workspace`, `RepositoryRef`.
 - **Execution/runtime**: `SessionExecutor`, `MultiAgentRuntime`, `ToolCallingAgentLoop`,
   `AgentEngine`, `ToolEngine`, `ToolRegistry`, `ExecutionService`, `ProcessSandbox`.
 - **Provider routing**: `RuntimeManager` (`RuntimeRegistry` + `ProviderRegistry`), `ModelRouter`,
   `OllamaProvider`, `EnrProvider`, `OpenAiCompatibleProvider` — ETO contains no router/provider.
 - **Persistence**: `SqliteDatabaseManager`, `SchemaMigrationService`, existing SQLite services,
   `PersistenceActivator`, other recovery services.
-- **Server/UI**: `DCodeApi`, `DCodeHttpServer`, `StaticContent`, existing web shell in
-  `plugins/eu.kalafatic.dcode.server/web/`.
+- **Server/UI**: `EvoCodeApi`, `EvoCodeHttpServer`, `StaticContent`, existing web shell in
+  `plugins/eu.kalafatic.evocode.server/web/`.
 - **Verification/evidence**: existing `VerificationService`, `BuildResultService`,
   `DeterministicVerifier`, `EvaluationEngine`, and `ExecutionService` process authority.
 
@@ -32,7 +32,7 @@ Detailed source-grounded discovery is in `EVO_CODE_ETO_ARCHITECTURE_DISCOVERY.md
 
 ## B. Implemented Architecture
 
-### Core (`eu.kalafatic.dcode.core.eto`, `eu.kalafatic.dcode.core.service`)
+### Core (`eu.kalafatic.evocode.core.eto`, `eu.kalafatic.evocode.core.service`)
 
 - `EtoState`: 21 persisted states with explicit allowed-transition table and
   `isValidTransition`; invalid transitions throw `InvalidStateTransitionException`.
@@ -42,7 +42,7 @@ Detailed source-grounded discovery is in `EVO_CODE_ETO_ARCHITECTURE_DISCOVERY.md
   `EtoAcceptanceCriterion`.
 - `EtoWorkflowService`: durable store contract for workflows, requirements, clarifications,
   tasks, tests, resource leases, acceptance, events.
-- `DCodeEventType`: added typed ETO events (`ETO_WORKFLOW_CREATED`, `ETO_STAGE_TRANSITION`,
+- `EvoCodeEventType`: added typed ETO events (`ETO_WORKFLOW_CREATED`, `ETO_STAGE_TRANSITION`,
   `ETO_CLARIFICATION_REQUIRED/ANSWERED`, `ETO_RESOURCE_ALLOCATED/RELEASED`, `ETO_TASK_STARTED/
   COMPLETED`, `ETO_VERIFICATION_RESULT`, `ETO_FAILURE`, `ETO_RECOVERY`, `ETO_ACCEPTANCE`,
   `ETO_DELIVERY`).
@@ -58,7 +58,7 @@ Detailed source-grounded discovery is in `EVO_CODE_ETO_ARCHITECTURE_DISCOVERY.md
 - `PersistenceActivator` registers the ETO store with high ranking and runs ETO recovery with
   the existing recovery services (RECEIVED/WAITING/PAUSED/BLOCKED workflows are not touched).
 
-### Harness (`eu.kalafatic.dcode.harness.eto`)
+### Harness (`eu.kalafatic.evocode.harness.eto`)
 
 - `EtoRequirementsEngine`: stable requirement IDs (`REQ-001...`), classification (mandatory,
   optional, conditional, informational, excluded), acceptance criteria extraction, blocking
@@ -96,7 +96,7 @@ Detailed source-grounded discovery is in `EVO_CODE_ETO_ARCHITECTURE_DISCOVERY.md
 
 ### Server and UI
 
-- `DCodeApi`: `/api/v1/eto/workflows` (GET/POST), `/api/v1/eto/workflows/{id}` (GET full detail),
+- `EvoCodeApi`: `/api/v1/eto/workflows` (GET/POST), `/api/v1/eto/workflows/{id}` (GET full detail),
   `/{id}/run|pause|resume|cancel` (POST), `/{id}/requirements|tasks|tests|resources|acceptance|
   events|report` (GET), `/{id}/clarifications/{cid}/answer` (POST with optional autoRun).
 - `ServerActivator` wires the ETO supplier.

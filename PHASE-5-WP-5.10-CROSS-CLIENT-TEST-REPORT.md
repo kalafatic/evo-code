@@ -8,9 +8,9 @@ one session model, one persistence layer.
 
 ## 1. Test setup
 
-One authoritative DCode backend (durable SQLite persistence via the WP5.7 services,
+One authoritative EVO-Code backend (durable SQLite persistence via the WP5.7 services,
 HTTP server) with **two independent API clients** — client A plays the Web client,
-client B plays the RCP client (`eu.kalafatic.dcode.client`, the exact class the
+client B plays the RCP client (`eu.kalafatic.evocode.client`, the exact class the
 workbench uses). Scenario E additionally performs a real server restart over the
 same SQLite database with both clients reconnecting to the new endpoint.
 

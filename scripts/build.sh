@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DCode - Build Script
+# EVO-Code - Build Script
 
 set -euo pipefail
 
@@ -29,7 +29,7 @@ if ! awk -v v="${MVN_VERSION}" 'BEGIN { split(v,a,"."); if (a[1] > 3 || (a[1] ==
     exit 1
 fi
 
-echo "Building DCode with Java: $(java -version 2>&1 | grep -m1 version)"
+echo "Building EVO-Code with Java: $(java -version 2>&1 | grep -m1 version)"
 "${MVN}" -B -DskipTests clean verify
 
-echo "Build successful. Products are under product/eu.kalafatic.dcode.product/target/products."
+echo "Build successful. Products are under product/eu.kalafatic.evocode.product/target/products."

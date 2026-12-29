@@ -35,7 +35,7 @@ class EvoCodeServer:
         self.http_log: list[dict] = []
 
     def _write_config(self) -> None:
-        data_dir = self.home / ".dcode"
+        data_dir = self.home / ".evo-code"
         data_dir.mkdir(parents=True, exist_ok=True)
         cfg = {
             "dataDir": str(data_dir),
@@ -49,13 +49,13 @@ class EvoCodeServer:
             "appVersion": "benchmark",
             "defaultProvider": self.runtime_id,
             "providerEndpoint": self.endpoint,
-            "harnessType": "dcode",
+            "harnessType": "evo-code",
             "agentRole": "MAIN",
             "defaultModel": self.model_id,
             "webServerEnabled": True,
             "webServerAutoStart": True,
         }
-        (data_dir / "dcode-config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        (data_dir / "evo-code-config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
         runtimes = {
             "defaultRuntimeId": self.runtime_id,
             "defaultModelId": self.model_id,

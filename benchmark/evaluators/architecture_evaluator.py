@@ -64,14 +64,14 @@ def evaluate_architecture(source_root: Path | None = None) -> dict:
         p = root / rel
         return p.read_text(encoding="utf-8", errors="replace") if p.exists() else ""
 
-    exec_text = file_text("plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java")
-    verifier_text = file_text("plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/DeterministicVerifier.java")
-    loop_text = file_text("plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/orchestration/ToolCallingAgentLoop.java")
-    context_text = file_text("plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/context/ContextEngine.java")
+    exec_text = file_text("plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/process/ExecutionService.java")
+    verifier_text = file_text("plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/evaluation/DeterministicVerifier.java")
+    loop_text = file_text("plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/orchestration/ToolCallingAgentLoop.java")
+    context_text = file_text("plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/context/ContextEngine.java")
     provider_texts = {}
     for name in ("OllamaProvider.java", "OpenAiCompatibleProvider.java", "EnrProvider.java",
                  "HttpLlmSupport.java"):
-        matches = list((root / "plugins/eu.kalafatic.dcode.config").rglob(name))
+        matches = list((root / "plugins/eu.kalafatic.evocode.config").rglob(name))
         if matches:
             provider_texts[name] = matches[0].read_text(encoding="utf-8", errors="replace")
 
@@ -106,11 +106,11 @@ def evaluate_architecture(source_root: Path | None = None) -> dict:
     protocol_parser_strict = ("MAX_PROTOCOL_ERRORS" in loop_text
                               and "classifyAction" in loop_text
                               and "MALFORMED_TOOL" in loop_text)
-    parser_text = file_text("plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/orchestration/ToolCallParser.java")
-    dcode_api_text = file_text("plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java")
-    sandbox_text = file_text("plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ProcessSandbox.java")
-    concurrency_non_atomic = ("sessions.transition" in dcode_api_text
-                              and "withSessionLock" not in dcode_api_text)
+    parser_text = file_text("plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/orchestration/ToolCallParser.java")
+    evoCodeApiText = file_text("plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java")
+    sandbox_text = file_text("plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/process/ProcessSandbox.java")
+    concurrency_non_atomic = ("sessions.transition" in evoCodeApiText
+                              and "withSessionLock" not in evoCodeApiText)
     env_sanitization_fixed = (has_deepseek
                               and ("isSecretEnvironmentKey" in exec_text)
                               and ("SANITIZED_ENV_SUFFIXES" in exec_text
@@ -126,9 +126,9 @@ def evaluate_architecture(source_root: Path | None = None) -> dict:
     os_sandbox_fixed = ("ProcessSandbox" in exec_text
                         and "SandboxLauncher" in sandbox_text
                         and "landlock" in sandbox_text.lower())
-    concurrency_fixed = ("withSessionLock" in dcode_api_text
+    concurrency_fixed = ("withSessionLock" in evoCodeApiText
                          and "withSessionLock" in file_text(
-                             "plugins/eu.kalafatic.dcode.persistence/src/eu/kalafatic/dcode/persistence/service/SqliteSessionService.java"))
+                             "plugins/eu.kalafatic.evocode.persistence/src/eu/kalafatic/evocode/persistence/service/SqliteSessionService.java"))
     fixes = {
         "env_sanitization": env_sanitization_fixed,
         "deterministic_verifier_retry": verifier_retry_fixed,
@@ -151,7 +151,7 @@ def evaluate_architecture(source_root: Path | None = None) -> dict:
                           "canary value leaking to shell tool.",
             "impact": "Secrets present in the server process environment are readable by "
                       "agent shell commands.",
-            "affected_component": "plugins/eu.kalafatic.dcode.harness/.../ExecutionService.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.harness/.../ExecutionService.java",
             "improvement": "Replace static deny-list with deny-list plus suffix/pattern "
                            "filtering (_API_KEY, _TOKEN, _SECRET, _PASSWORD) and explicit "
                            "DEEPSEEK_API_KEY coverage.",
@@ -166,7 +166,7 @@ def evaluate_architecture(source_root: Path | None = None) -> dict:
                         "it returns FAIL before checking later successful retries. Live java-bugfix "
                         "run: initial test failed, agent fixed source, final test passed, session still ended FAILED.",
             "impact": "Retry-then-success workflows are falsely marked failed and cannot reach COMPLETED.",
-            "affected_component": "plugins/eu.kalafatic.dcode.harness/.../DeterministicVerifier.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.harness/.../DeterministicVerifier.java",
             "improvement": "Evaluate latest verdict per (repository, kind, command) group so a "
                            "later successful verification supersedes an earlier failed attempt.",
         })

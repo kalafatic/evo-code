@@ -42,8 +42,8 @@ PHASE2_RESULTS = RESULTS_ROOT / "phase2-results.json"
 PHASE2_PARTIAL = RESULTS_ROOT / "phase2-results.partial.json"
 
 PRODUCT_REL = Path(
-    "product/eu.kalafatic.dcode.product/target/products/"
-    "eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless")
+    "product/eu.kalafatic.evocode.product/target/products/"
+    "eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless")
 
 
 def free_port(start: int = 48150) -> int:

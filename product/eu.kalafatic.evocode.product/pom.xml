@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>eu.kalafatic.evocode</groupId>
+        <artifactId>eu.kalafatic.evocode.parent</artifactId>
+        <version>2.6.12-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>eu.kalafatic.evocode.product</artifactId>
+    <packaging>eclipse-repository</packaging>
+    <name>EVO-Code - Product</name>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.eclipse.tycho</groupId>
+                <artifactId>tycho-p2-director-plugin</artifactId>
+                <version>${tycho.version}</version>
+                <executions>
+                    <execution>
+                        <id>materialize-products</id>
+                        <goals>
+                            <goal>materialize-products</goal>
+                        </goals>
+                        <configuration>
+                            <products>
+                                <product>
+                                    <id>eu.kalafatic.evocode.ui.rcp</id>
+                                </product>
+                                <product>
+                                    <id>eu.kalafatic.evocode.server.headless</id>
+                                </product>
+                                <product>
+                                    <id>eu.kalafatic.evocode.cli.client</id>
+                                </product>
+                            </products>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

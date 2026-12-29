@@ -8,7 +8,7 @@ Phase-3 evidence root: `/tmp/evo-llm-benchmark/phase3`
 ## 1. Executive summary
 
 The Phase-2 EVO-Code orchestration failure was reproduced and fixed at its root cause:
-`DCodeApi.executeTool` held the per-session mutation lock across tool execution, including
+`EvoCodeApi.executeTool` held the per-session mutation lock across tool execution, including
 `delegate_task` child execution, while the child agent appended messages to the same SQLite
 session and blocked on the same monitor. The session lock is now held only around the
 state-transition phase; tool/model/child execution runs outside it. Durable delegation
@@ -25,7 +25,7 @@ All Java changes were verified with Java 25 Maven/Tycho (`mvn -B verify`, see §
 ## 2. Root-cause analysis
 
 ### 2.1 Parent/child session-lock deadlock
-- `plugins/eu.kalafatic.dcode.server/.../DCodeApi.java`: `executeTool` wrapped the whole
+- `plugins/eu.kalafatic.evocode.server/.../EvoCodeApi.java`: `executeTool` wrapped the whole
   tool invocation in `sessions.withSessionLock(sessionId, ...)`. For `delegate_task` that
   lock remained held while `MultiAgentRuntime.run` waited for its child.
 - The child `ToolCallingAgentLoop` writes assistant/tool messages through
@@ -187,20 +187,20 @@ assumptions/disabling live flags); log: `/tmp/evo-llm-benchmark/phase3/traces/fi
 
 See the final implementation report in the repository root for the exact complete list.
 Key production files:
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/agent/MultiAgentRuntime.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/execution/SessionExecutor.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/orchestration/ToolCallingAgentLoop.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tools/DelegateTaskTool.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tool/{Tool,ToolContext,ToolEngine}.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/{ExecutionService,ProcessSandbox}.java`
-- `plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/tools/{ShellTool,BuildTool,TestTool,WriteFileTool,EditFileTool}.java`
-- `plugins/eu.kalafatic.dcode.core/src/eu/kalafatic/dcode/core/model/{AgentRole,SessionState}.java`
-- `plugins/eu.kalafatic.dcode.core/src/eu/kalafatic/dcode/core/service/DelegationService.java`
-- `plugins/eu.kalafatic.dcode.persistence/src/eu/kalafatic/dcode/persistence/service/SqliteDelegationService.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/{ReasoningConfig,OllamaProvider,OpenAiCompatibleProvider,EnrProvider}.java`
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/runtime/RuntimeAdapterFactory.java`
-- `plugins/eu.kalafatic.dcode.java.tooling/src/eu/kalafatic/dcode/java/tooling/jdt/JavaWorkspaceManager.java`
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/agent/MultiAgentRuntime.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/execution/SessionExecutor.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/orchestration/ToolCallingAgentLoop.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tools/DelegateTaskTool.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tool/{Tool,ToolContext,ToolEngine}.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/process/{ExecutionService,ProcessSandbox}.java`
+- `plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/tools/{ShellTool,BuildTool,TestTool,WriteFileTool,EditFileTool}.java`
+- `plugins/eu.kalafatic.evocode.core/src/eu/kalafatic/evocode/core/model/{AgentRole,SessionState}.java`
+- `plugins/eu.kalafatic.evocode.core/src/eu/kalafatic/evocode/core/service/DelegationService.java`
+- `plugins/eu.kalafatic.evocode.persistence/src/eu/kalafatic/evocode/persistence/service/SqliteDelegationService.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/{ReasoningConfig,OllamaProvider,OpenAiCompatibleProvider,EnrProvider}.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/runtime/RuntimeAdapterFactory.java`
+- `plugins/eu.kalafatic.evocode.java.tooling/src/eu/kalafatic/evocode/java/tooling/jdt/JavaWorkspaceManager.java`
 
 ## 8. Limitations
 

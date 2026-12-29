@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVO-Code Settings</title>
+<link rel="stylesheet" href="evo-ui/css/evo.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/settings.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">E</span> EVO-Code <small>Settings &amp; persistence</small></div>
+  <nav class="page-nav" aria-label="EVO-Code pages">
+    <a href="config.html" data-evo-code-page="config">Configuration</a>
+    <a class="page-back" href="index.html" data-evo-code-page="inference"
+       title="Back to the inference workspace">‹ Inference</a>
+    <a class="active" href="settings.html" data-evo-code-page="settings">Settings</a>
+    <a href="controlroom.html" data-evo-code-page="controlroom">Control Room</a>
+  </nav>
+  <div class="spacer"></div>
+  <div id="connChip"><span class="dot" id="dot"></span><span id="connText">connecting…</span></div>
+  <button class="small" id="themeBtn" title="Toggle light/dark theme">theme</button>
+</header>
+<main>
+  <div id="banner"></div>
+  <div class="grid">
+    <div class="card">
+      <h4>Connection</h4>
+      <div class="kv"><span class="k">State</span><span class="v" id="cState">—</span></div>
+      <div class="kv"><span class="k">Endpoint</span><span class="v" id="cEndpoint">—</span></div>
+      <div class="kv"><span class="k">Backend</span><span class="v" id="cBackend">—</span></div>
+      <div class="kv"><span class="k">Version</span><span class="v" id="cVersion">—</span></div>
+      <div class="row" style="margin-top:8px;margin-bottom:0">
+        <button class="small" id="retryBtn">Retry</button>
+        <button class="small" id="tokenBtn">Set token</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>Defaults</h4>
+      <div class="row"><label>Runtime</label><select id="selRuntime"></select><button class="small" id="scanBtn">Scan</button></div>
+      <div class="row"><label>Model</label><select id="selModel"></select><button class="small" id="browseBtn">Browse</button></div>
+      <div class="row"><label>Harness</label><select id="selHarness"></select></div>
+      <div class="row"><label>Agent</label><select id="selAgent"></select></div>
+      <div class="row"><label>Profile</label><select id="selProfile"></select></div>
+      <div class="row" style="margin-bottom:0">
+        <button class="primary" id="applyDefaults">Apply defaults</button>
+        <span class="muted">Persisted by the backend.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>Persistence</h4>
+      <div class="kv"><span class="k">Owner</span><span class="v">EVO-Code backend</span></div>
+      <div class="kv"><span class="k">Sessions</span><span class="v">server-side</span></div>
+      <div class="kv"><span class="k">Reviews</span><span class="v">server-side</span></div>
+      <div class="kv"><span class="k">UI layout</span><span class="v">Eclipse workspace</span></div>
+      <div class="kv"><span class="k">Credentials</span><span class="v">Eclipse secure storage</span></div>
+      <div class="muted" style="margin-top:6px">Workspaces, sessions, reviews, providers, runtimes, models, agents and profiles are owned and persisted by the EVO-Code backend; this page is the same frontend an external browser sees.</div>
+      <div class="row" style="margin-top:8px;margin-bottom:0">
+        <button class="primary" id="btnClean" title="Preview and execute unified CLEAN">CLEAN</button>
+        <span class="muted">Keeps the 10 newest settings; removes obsolete sessions, chats, registrations and caches.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>Appearance</h4>
+      <div class="row"><label>Theme</label>
+        <select id="themeSelect">
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+      <div class="muted">Applied immediately and persisted in this browser; shared with the
+        Inference page and restored after a restart.</div>
+    </div>
+
+    <div class="card">
+      <h4>Runtimes</h4>
+      <table id="runtimeTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
+    </div>
+
+    <div class="card">
+      <h4>Providers</h4>
+      <table id="providerTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
+      <div class="row" style="margin-top:8px;margin-bottom:0">
+        <button class="small" id="scanBtn2">Scan local runtimes</button>
+        <span class="muted" id="scanHint">Ollama · ENR · EVO-Code</span>
+      </div>
+    </div>
+
+    <div class="card" id="workspaces">
+      <h4>Workspaces (projects)</h4>
+      <table id="workspaceTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
+      <div class="row" style="margin-top:8px">
+        <input id="wsName" type="text" placeholder="workspace name" style="width:130px"/>
+        <input id="wsPath" type="text" placeholder="root folder (server path)" style="width:190px"/>
+        <button class="small" id="wsBrowseBtn" title="Select a folder (EVO-Code desktop app)">Browse…</button>
+      </div>
+      <div class="row" style="margin-top:6px;margin-bottom:0">
+        <button class="small" id="wsCreateBtn">Create workspace</button>
+        <button class="small" id="wsRefreshBtn">Refresh</button>
+        <span class="muted">Use makes a workspace active on the inference page.</span>
+      </div>
+      <div class="muted" style="margin-top:6px">The root folder is the server-side
+        folder the inference workspace browses. Folder browsing is available in the
+        EVO-Code desktop app; in an external browser type the folder path.</div>
+    </div>
+
+    <div class="card">
+      <h4>Harnesses</h4>
+      <table id="harnessTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
+      <div class="muted" style="margin-top:6px">Set the default harness and enable/disable
+        execution; the EVO-Code native harness is integrated, external CLI harnesses are
+        reported honestly.</div>
+    </div>
+
+    <div class="card">
+      <h4>Agents</h4>
+      <table id="agentTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
+    </div>
+
+    <div class="card">
+      <h4>Conversation profiles</h4>
+      <table id="profileTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
+    </div>
+
+    <div class="card">
+      <h4>Ports</h4>
+      <table id="portTable"><tbody><tr><td class="muted">loading…</td></tr></tbody></table>
+    </div>
+  </div>
+</main>
+<div id="toast"></div>
+<script src="js/api.js"></script>
+<script src="js/clean.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const val = (o, ...keys) => { if (o == null) return ""; for (const k of keys) { if (o[k] !== undefined && o[k] !== null) return o[k]; } return ""; };
+const arrOf = v => Array.isArray(v) ? v : (v && Array.isArray(v.models) ? v.models : (v && Array.isArray(v.data) ? v.data : (v && Array.isArray(v.items) ? v.items : [])));
+const API = "/api/v1";
+const TOKEN_KEY = "evo-code.web.token";
+/* Single shared client (js/api.js) — the same bearer token as the main page. */
+async function api(path, options) {
+  const opts = options || {};
+  if (opts.method === "POST") {
+    const body = opts.body;
+    if (body === undefined || body === null) { return EvoCodeApi.post(path); }
+    if (typeof body === "string") { return EvoCodeApi.post(path, JSON.parse(body)); }
+    return EvoCodeApi.post(path, body);
+  }
+  if (opts.method === "DELETE") { return EvoCodeApi.del(path); }
+  return EvoCodeApi.get(path);
+}
+function applyTheme() {
+  let theme = "light";
+  try { theme = localStorage.getItem("evo-code.theme") || "light"; } catch (e) { /* ignore */ }
+  document.documentElement.dataset.theme = theme;
+}
+$("themeBtn").onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("evo-code.theme", next); } catch (e) { /* ignore */ }
+};
+const themeSelect = $("themeSelect");
+if (themeSelect) {
+  let currentTheme = "light";
+  try { currentTheme = localStorage.getItem("evo-code.theme") || "light"; } catch (e) { /* ignore */ }
+  themeSelect.value = currentTheme === "light" ? "light" : "dark";
+  themeSelect.onchange = () => {
+    document.documentElement.dataset.theme = themeSelect.value;
+    try { localStorage.setItem("evo-code.theme", themeSelect.value); } catch (e) { /* ignore */ }
+  };
+}
+/* WebKit-safe token modal (window.prompt is unreliable in the SWT Browser). */
+function askToken(current) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    const modal = document.createElement("div");
+    modal.className = "modal";
+    const title = document.createElement("div");
+    title.className = "modal-title";
+    title.textContent = "Server bearer token";
+    const input = document.createElement("input");
+    input.type = "password";
+    input.placeholder = "leave empty to clear";
+    input.value = current || "";
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const cancel = document.createElement("button");
+    cancel.textContent = "Cancel";
+    const apply = document.createElement("button");
+    apply.className = "primary";
+    apply.textContent = "Apply";
+    const close = (value) => { overlay.remove(); resolve(value); };
+    cancel.onclick = () => close(null);
+    apply.onclick = () => close(input.value.trim());
+    overlay.onclick = (event) => { if (event.target === overlay) { close(null); } };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { apply.click(); }
+      else if (event.key === "Escape") { cancel.click(); }
+    });
+    actions.appendChild(cancel);
+    actions.appendChild(apply);
+    modal.appendChild(title);
+    modal.appendChild(input);
+    modal.appendChild(actions);
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    input.focus();
+  });
+}
+function storedToken() {
+  try { return localStorage.getItem(TOKEN_KEY) || ""; } catch (e) { return ""; }
+}
+function statusOf(r) {
+  const s = val(r, "status");
+  if (s && typeof s === "object") {
+    if (s.reachable === false) return "DISCONNECTED";
+    if (s.healthy === false) return "DEGRADED";
+    return "CONNECTED";
+  }
+  return String(s || "");
+}
+
+let S = { runtimes: [], providers: [], harnesses: [], agents: [], profiles: [], ports: [], workspaces: [], models: [] };
+let sel = { runtime: "", model: "", harness: "", agent: "", profile: "" };
+let toastTimer = null;
+function toast(text) {
+  const el = $("toast"); el.textContent = text; el.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.display = "none", 2600);
+}
+function banner(text, kind) {
+  const el = $("banner");
+  if (!text) { el.className = ""; el.style.display = "none"; return; }
+  el.textContent = text; el.className = kind || "warn";
+}
+function badge(text) {
+  const s = String(text || "").toUpperCase();
+  const cls = /CONNECTED|AVAILABLE|READY|UP|RUNNING|OK/.test(s) ? "ok"
+    : /DISCONNECTED|ERROR|UNAVAILABLE|DOWN|FAILED|DISABLED/.test(s) ? "err" : "";
+  return "<span class=\"badge " + cls + "\">" + esc(s || "—") + "</span>";
+}
+function fillSelect(select, items, selected, emptyLabel) {
+  select.innerHTML = "";
+  if (!items.length) {
+    const option = document.createElement("option");
+    option.value = ""; option.textContent = emptyLabel || "—";
+    select.appendChild(option); return;
+  }
+  for (const item of items) {
+    const option = document.createElement("option");
+    option.value = item.id; option.textContent = item.label;
+    if (item.runtimeId) option.dataset.runtimeId = item.runtimeId;
+    select.appendChild(option);
+  }
+  if (selected && items.some(i => i.id === selected)) select.value = selected;
+}
+
+function runtimeItems() {
+  return S.runtimes.map(r => ({ id: String(val(r, "id")),
+    label: String(val(r, "name", "id")) + (val(r, "default") === true ? " ★" : "") }));
+}
+function modelItems() {
+  return S.models.map(m => ({ id: String(val(m, "id")), runtimeId: String(val(m, "runtimeId", "providerId")),
+    label: (val(m, "runtimeName") ? String(val(m, "runtimeName")) + " :: " : "") + String(val(m, "name", "id")) }));
+}
+function harnessItems() {
+  return S.harnesses.map(h => ({ id: String(val(h, "id")),
+    label: String(val(h, "name", "id")) + (val(h, "default") === true ? " ★" : "")
+      + (val(h, "usable") === false ? " · not usable" : "") }));
+}
+function agentItems() {
+  return S.agents.map(a => ({ id: String(val(a, "id")),
+    label: String(val(a, "name", "id")) + (val(a, "default") === true ? " ★" : "") }));
+}
+function profileItems() {
+  return S.profiles.map(p => ({ id: String(val(p, "id")),
+    label: String(val(p, "name", "id")) + (val(p, "default") === true ? " ★" : "") }));
+}
+
+function renderRuntimeTable() {
+  if (!S.runtimes.length) { $("runtimeTable").innerHTML = "<tbody><tr><td class=\"muted\">none</td></tr></tbody>"; return; }
+  const rows = S.runtimes.map(r => {
+    const id = String(val(r, "id"));
+    const enabled = val(r, "enabled") !== false && val(r, "enabled") !== "false";
+    return "<tr><td>" + esc(val(r, "name", "id")) + (val(r, "default") === true ? " ★" : "")
+      + "</td><td>" + esc(val(r, "type")) + "</td><td style=\"max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\">" + esc(val(r, "endpoint", "baseUrl")) + "</td>"
+      + "<td>" + badge(statusOf(r)) + "</td>"
+      + "<td style=\"text-align:right\"><button class=\"switch " + (enabled ? "on" : "") + "\" data-id=\"" + esc(id) + "\" data-enabled=\"" + (enabled ? "1" : "0") + "\"></button></td></tr>";
+  }).join("");
+  $("runtimeTable").innerHTML = "<tbody>" + rows + "</tbody>";
+  document.querySelectorAll("#runtimeTable .switch").forEach(sw => sw.onclick = async () => {
+    const enable = sw.dataset.enabled !== "1";
+    try {
+      await api(API + "/runtimes/" + encodeURIComponent(sw.dataset.id) + "/" + (enable ? "enable" : "disable"), { method: "POST", body: "{}" });
+      sw.dataset.enabled = enable ? "1" : "0"; sw.classList.toggle("on", enable);
+      toast("Runtime " + sw.dataset.id + (enable ? " enabled" : " disabled"));
+    } catch (e) { toast("Failed: " + e.message); }
+  });
+}
+function harnessStatus(h) {
+  if (val(h, "enabled") === false) return "DISABLED";
+  if (val(h, "usable") === true) return "AVAILABLE";
+  if (val(h, "integrated") === true) return "AVAILABLE";
+  return val(h, "available") === true ? "EXTERNAL" : "UNAVAILABLE";
+}
+function renderHarnessTable() {
+  if (!S.harnesses.length) { $("harnessTable").innerHTML = "<tbody><tr><td class=\"muted\">none</td></tr></tbody>"; return; }
+  const rows = S.harnesses.map(h => {
+    const id = String(val(h, "id"));
+    const enabled = val(h, "enabled") !== false && val(h, "enabled") !== "false";
+    const caps = arrOf(h.capabilities);
+    return "<tr><td>" + esc(val(h, "name", "id")) + (val(h, "default") === true ? " ★" : "")
+      + "</td><td>" + esc(val(h, "description")) + "</td>"
+      + "<td>" + esc(Array.isArray(caps) ? caps.join(", ") : caps) + "</td>"
+      + "<td>" + badge(harnessStatus(h)) + "</td>"
+      + "<td style=\"text-align:right\">"
+      + (val(h, "default") !== true ? "<button class=\"small\" data-default=\"" + esc(id) + "\">Set default</button> " : "")
+      + "<button class=\"switch " + (enabled ? "on" : "") + "\" data-id=\"" + esc(id) + "\" data-enabled=\"" + (enabled ? "1" : "0") + "\"></button></td></tr>";
+  }).join("");
+  $("harnessTable").innerHTML = "<tbody>" + rows + "</tbody>";
+  document.querySelectorAll("#harnessTable [data-default]").forEach(btn => btn.onclick = async () => {
+    try {
+      await api(API + "/harnesses/" + encodeURIComponent(btn.dataset.default) + "/default", { method: "POST", body: "{}" });
+      toast("Default harness set.");
+      boot();
+    } catch (e) { toast("Failed: " + e.message); }
+  });
+  document.querySelectorAll("#harnessTable .switch").forEach(sw => sw.onclick = async () => {
+    const enable = sw.dataset.enabled !== "1";
+    try {
+      await api(API + "/harnesses/" + encodeURIComponent(sw.dataset.id) + "/" + (enable ? "enable" : "disable"), { method: "POST", body: "{}" });
+      sw.dataset.enabled = enable ? "1" : "0"; sw.classList.toggle("on", enable);
+      toast("Harness " + sw.dataset.id + (enable ? " enabled" : " disabled"));
+    } catch (e) { toast("Failed: " + e.message); }
+  });
+}
+function listTable(elId, items, columns) {
+  if (!items.length) { $(elId).innerHTML = "<tbody><tr><td class=\"muted\">none</td></tr></tbody>"; return; }
+  const rows = items.map(item => "<tr>" + columns.map(c => {
+    const v = c.render ? c.render(item) : val(item, c.key);
+    return "<td>" + (c.esc !== false ? esc(v) : v) + "</td>";
+  }).join("") + "</tr>").join("");
+  $(elId).innerHTML = "<tbody>" + rows + "</tbody>";
+}
+function renderAll() {
+  renderRuntimeTable();
+  listTable("providerTable", S.providers, [{ key: "id" }, { key: "name" }, { key: "type" }, { key: "baseUrl" }]);
+  renderHarnessTable();
+  listTable("agentTable", S.agents, [{ key: "name" }, { key: "role" }]);
+  listTable("profileTable", S.profiles, [{ key: "name" }, { key: "id" }]);
+  listTable("portTable", arrOf(S.ports), [{ key: "service" }, { key: "expected" }, { key: "actual" }, { key: "bind" }, { key: "state" }]);
+  renderWorkspaceTable();
+  fillSelect($("selRuntime"), runtimeItems(), sel.runtime, "no runtime");
+  fillSelect($("selModel"), modelItems(), sel.model, "no model");
+  fillSelect($("selHarness"), harnessItems(), sel.harness, "no harness");
+  fillSelect($("selAgent"), agentItems(), sel.agent, "no agent");
+  fillSelect($("selProfile"), profileItems(), sel.profile, "no profile");
+}
+
+const ACTIVE_WORKSPACE_KEY = "evo-code.workspace.id";
+function activeWorkspaceId() {
+  try { return localStorage.getItem(ACTIVE_WORKSPACE_KEY) || ""; } catch (e) { return ""; }
+}
+function setActiveWorkspace(id) {
+  try { localStorage.setItem(ACTIVE_WORKSPACE_KEY, id || ""); } catch (e) { /* ignore */ }
+}
+function goToInference() {
+  if (window.EvoCodeNav && window.EvoCodeNav.switchPage) {
+    window.EvoCodeNav.switchPage("inference", "index.html");
+  } else {
+    window.location.href = "index.html";
+  }
+}
+function basename(path) {
+  const parts = String(path || "").split(/[\\/]+/).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : "workspace";
+}
+function pickFolder(initial) {
+  if (!window.EvoCodeNav) { return null; }
+  return window.EvoCodeNav.pickFolder(initial || "");
+}
+function renderWorkspaceTable() {
+  const table = $("workspaceTable");
+  if (!table) { return; }
+  if (!S.workspaces.length) {
+    table.innerHTML = "<tbody><tr><td class=\"muted\">none — create one below</td></tr></tbody>";
+    return;
+  }
+  const active = activeWorkspaceId();
+  const rows = S.workspaces.map(ws => {
+    const id = String(val(ws, "id"));
+    const root = String(val(ws, "rootPath") || "");
+    const isActive = active === id;
+    return "<tr><td>" + esc(val(ws, "name"))
+      + (isActive ? " <span class=\"badge ok\">ACTIVE</span>" : "")
+      + "</td><td style=\"word-break:break-all\">" + esc(root || "(no root folder)")
+      + "</td><td style=\"text-align:right\"><button class=\"small\" data-use=\""
+      + esc(id) + "\" title=\"Use this workspace on the inference page\">Use</button></td></tr>";
+  }).join("");
+  table.innerHTML = "<tbody>" + rows + "</tbody>";
+  document.querySelectorAll("#workspaceTable [data-use]").forEach(btn => btn.onclick = () => {
+    if (window.EvoCodeNav && window.EvoCodeNav.selectWorkspace) {
+      window.EvoCodeNav.selectWorkspace(btn.dataset.use);
+    } else {
+      setActiveWorkspace(btn.dataset.use);
+      goToInference();
+    }
+  });
+}
+
+async function loadAllModels() {
+  sel.model = sel.model || "";
+  if (!S.runtimes.length) {
+    try { S.models = arrOf(await api(API + "/models")); } catch (e) { S.models = []; }
+    return;
+  }
+  const all = [];
+  for (const runtime of S.runtimes) {
+    const runtimeId = String(val(runtime, "id"));
+    try {
+      const models = arrOf(await api(API + "/models?runtimeId=" + encodeURIComponent(runtimeId)));
+      for (const m of models) all.push(Object.assign({}, m, { runtimeName: String(val(runtime, "name", "id")) }));
+    } catch (e) { /* runtime unavailable */ }
+  }
+  if (!all.length) {
+    try {
+      for (const m of arrOf(await api(API + "/models"))) {
+        const rid = String(val(m, "runtimeId", "providerId"));
+        const rt = S.runtimes.find(r => String(val(r, "id")) === rid);
+        all.push(Object.assign({}, m, { runtimeName: rt ? String(val(rt, "name", "id")) : rid }));
+      }
+    } catch (e) { /* ignore */ }
+  }
+  S.models = all;
+}
+
+async function loadDefaults() {
+  const defRuntime = S.runtimes.find(r => val(r, "default") === true);
+  sel.runtime = sel.runtime || (defRuntime ? String(val(defRuntime, "id")) : "");
+  const defHarness = S.harnesses.find(h => val(h, "default") === true);
+  sel.harness = sel.harness || (defHarness ? String(val(defHarness, "id")) : "");
+  const defAgent = S.agents.find(a => val(a, "default") === true);
+  sel.agent = sel.agent || (defAgent ? String(val(defAgent, "id")) : "");
+  const defProfile = S.profiles.find(p => val(p, "default") === true);
+  sel.profile = sel.profile || (defProfile ? String(val(defProfile, "id")) : "");
+  const defModel = defRuntime ? String(val(defRuntime, "defaultModel")) : "";
+  if (defModel && !sel.model) sel.model = defModel;
+}
+
+async function boot() {
+  banner("");
+  try {
+    const health = await api(API + "/health");
+    $("cState").textContent = health.ready ? "READY" : (val(health, "status") || "UP");
+    $("cEndpoint").textContent = window.location.origin;
+    $("cBackend").textContent = val(health, "application") || "EVO-CODE";
+    $("cVersion").textContent = val(health, "version") || "?";
+    $("dot").className = "dot ok";
+    $("connText").textContent = "READY · " + window.location.origin;
+    S.runtimes = arrOf(await api(API + "/runtimes"));
+    S.providers = arrOf(await api(API + "/providers"));
+    S.harnesses = arrOf(await api(API + "/harnesses"));
+    S.agents = arrOf(await api(API + "/agents"));
+    S.profiles = arrOf(await api(API + "/profiles"));
+    S.ports = arrOf(await api(API + "/ports"));
+    try { S.workspaces = arrOf(await api(API + "/workspaces")); } catch (e) { S.workspaces = []; }
+    await loadDefaults();
+    renderAll();
+    await loadAllModels();
+    renderAll();
+    banner("");
+  } catch (e) {
+    $("cState").textContent = "unreachable";
+    $("connText").textContent = e.message;
+    $("dot").className = "dot err";
+    banner("Cannot reach the EVO-Code backend (" + e.message + "). Use Retry to reload.", "err");
+  }
+}
+
+$("retryBtn").onclick = boot;
+$("tokenBtn").onclick = async () => {
+  const value = await askToken(storedToken());
+  if (value === null) { return; }
+  EvoCodeApi.setToken(value || null);
+  boot();
+};
+$("wsRefreshBtn").onclick = async () => { try { S.workspaces = arrOf(await api(API + "/workspaces")); renderAll(); } catch (e) { toast("Refresh failed: " + e.message); } };
+$("scanBtn").onclick = $("scanBtn2").onclick = async () => {
+  try {
+    $("scanHint").textContent = "scanning…";
+    await api(API + "/runtimes/scan", { method: "POST", body: JSON.stringify({ endpoints: [] }) });
+    S.runtimes = arrOf(await api(API + "/runtimes"));
+    await loadAllModels();
+    renderAll();
+    $("scanHint").textContent = "scan complete";
+    toast("Scanned local runtimes.");
+  } catch (e) { $("scanHint").textContent = "scan failed: " + e.message; }
+};
+$("browseBtn").onclick = async () => {
+  try { await loadAllModels(); renderAll(); toast("Loaded all available models."); }
+  catch (e) { toast("Browse failed: " + e.message); }
+};
+$("selRuntime").onchange = () => { sel.runtime = $("selRuntime").value; };
+$("selModel").onchange = () => {
+  sel.model = $("selModel").value;
+  const option = $("selModel").selectedOptions[0];
+  if (option && option.dataset.runtimeId) { sel.runtime = option.dataset.runtimeId; $("selRuntime").value = option.dataset.runtimeId; }
+};
+$("selHarness").onchange = () => { sel.harness = $("selHarness").value; };
+$("selAgent").onchange = () => { sel.agent = $("selAgent").value; };
+$("selProfile").onchange = () => { sel.profile = $("selProfile").value; };
+$("applyDefaults").onclick = async () => {
+  try {
+    if (sel.runtime) await api(API + "/runtimes/" + encodeURIComponent(sel.runtime) + "/default", { method: "POST", body: JSON.stringify(sel.model ? { modelId: sel.model } : {}) });
+    if (sel.harness) await api(API + "/harnesses/" + encodeURIComponent(sel.harness) + "/default", { method: "POST", body: "{}" });
+    if (sel.agent) await api(API + "/agents/" + encodeURIComponent(sel.agent) + "/default", { method: "POST", body: "{}" });
+    if (sel.profile) await api(API + "/profiles/" + encodeURIComponent(sel.profile) + "/default", { method: "POST", body: "{}" });
+    toast("Defaults applied and persisted by the backend.");
+    boot();
+  } catch (e) { toast("Failed: " + e.message); }
+};
+$("wsPath").oninput = () => {
+  if (!$("wsName").value.trim()) { $("wsName").value = basename($("wsPath").value.trim()); }
+};
+$("wsBrowseBtn").onclick = () => {
+  if (!window.EvoCodeNav || !window.EvoCodeNav.hasFolderBridge()) {
+    toast("Folder browsing is available in the EVO-Code desktop app. Type the server-side folder path.");
+    return;
+  }
+  const selected = pickFolder($("wsPath").value.trim());
+  if (selected) {
+    $("wsPath").value = selected;
+    if (!$("wsName").value.trim()) { $("wsName").value = basename(selected); }
+  }
+};
+$("wsCreateBtn").onclick = async () => {
+  let name = $("wsName").value.trim();
+  const rootPath = $("wsPath").value.trim();
+  if (!name && rootPath) { name = basename(rootPath); $("wsName").value = name; }
+  if (!name) { toast("Workspace name is required."); return; }
+  try {
+    const created = await api(API + "/workspaces", { method: "POST", body: JSON.stringify({ name, rootPath: rootPath || undefined }) });
+    setActiveWorkspace(created && created.id ? created.id : "");
+    toast("Workspace created and selected.");
+    $("wsName").value = ""; $("wsPath").value = "";
+    S.workspaces = arrOf(await api(API + "/workspaces"));
+    renderAll();
+  } catch (e) { toast("Create failed: " + e.message); }
+};
+applyTheme();
+boot();
+const cleanBtn = $("btnClean");
+if (cleanBtn) {
+  cleanBtn.onclick = () => EvoCodeClean.open("GLOBAL", () => boot());
+}
+</script>
+<script src="shared/nav.js"></script>
+</body>
+</html>

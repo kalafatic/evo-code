@@ -6,7 +6,7 @@ Date: 2026-12-22
 
 ### 1.1 Parent/session execution timeout (`SessionExecutor`)
 - Added configurable per-run timeout (`setExecutionTimeoutSeconds(long)`; system
-  property `dcode.session.timeoutSeconds`, default 0 = unbounded).
+  property `evo-code.session.timeoutSeconds`, default 0 = unbounded).
 - Timeout scheduling uses identity-checked per-run cancellation token so a completed run
   or later continuation cannot be cancelled by an earlier timer.
 - On timeout: cancellation propagates through the existing cancellation supplier to
@@ -21,7 +21,7 @@ Date: 2026-12-22
 
 ### 1.2 Delegation timeout/cancellation/reason propagation (`MultiAgentRuntime`)
 - Per-child hard deadline (`setChildTimeoutSeconds`, property
-  `dcode.delegation.childTimeoutSeconds`, default 600s): subtracts from parent wait,
+  `evo-code.delegation.childTimeoutSeconds`, default 600s): subtracts from parent wait,
   cancels child future, marks child agent run `FAILED`, persists delegation `FAILED` with
   `"Child delegation timed out after Ns"` and publishes `DELEGATION_COMPLETED` with
   `reason=TIMEOUT` and error.
@@ -33,12 +33,12 @@ Date: 2026-12-22
   delegation record; current-call pending dependencies continue to wait for the current
   child result.
 - Role/depth guard: TESTER/REVIEWER cannot delegate; maximum nested delegation depth
-  (default 2, property `dcode.delegation.maxDepth`) prevents recursive delegation chains.
+  (default 2, property `evo-code.delegation.maxDepth`) prevents recursive delegation chains.
 - Mutating-tool failure classification: a failed mutating tool fails the child only when
   no produced workspace file exists (matching SessionExecutor completion certification);
   successful child delegations now persist a null error (previously the mutating-failure
   text could be recorded even when the child succeeded).
-- Direct tool execution context (`DCodeApi.executeTool`) propagates role-based
+- Direct tool execution context (`EvoCodeApi.executeTool`) propagates role-based
   `delegationAllowed`, so ARCHITECT/MAIN can delegate while TESTER/REVIEWER cannot.
 
 ### 1.3 Process and sandbox lifecycle
@@ -56,7 +56,7 @@ Date: 2026-12-22
 | 2 | Child times out independently | `DelegationRuntimeRegressionTest.childTimeoutIsEnforcedAndPropagatedAsStructuredFailure`; `MultiAgentRuntime` child deadline |
 | 3 | Parent cancellation propagates to active children | `LifecycleTimeoutCancellationTest.parentCancellationPropagatesToActiveChildAndRecordsReason`; `MultiAgentRuntimeTest.cancellationPropagatesToSubagents` |
 | 4 | Child cancellation reflected in parent result | `MultiAgentRuntimeTest.cancellationPropagatesToSubagents`; parent result state `CANCELLED`; `LifecycleTimeoutCancellationTest` message/event assertions |
-| 5 | HTTP client disconnect does not leave orphaned work | Product probe `http_disconnect_probe.json` — PASS; `DCodeApi` releases session activity/lock before response write; `DelegationHttpLockTest` verifies follow-up usable session |
+| 5 | HTTP client disconnect does not leave orphaned work | Product probe `http_disconnect_probe.json` — PASS; `EvoCodeApi` releases session activity/lock before response write; `DelegationHttpLockTest` verifies follow-up usable session |
 | 6 | Process timeout terminates actual process tree | `ExecutionServiceTest.timeoutTerminatesActualProcessTree` (spawns background sleep child, verifies dead after timeout) |
 | 7 | Nested delegation cancellation through hierarchy | `LifecycleTimeoutCancellationTest.nestedDelegationCancellationPropagatesThroughHierarchy`; all hierarchy delegations terminal non-active |
 | 8 | Application shutdown during active delegation | Product probe `shutdown_restart_probe.json` — PASS; simulated restart recovery test `DelegationRecoveryTest.restartRecoveryLeavesNoActiveSessionOrDelegationAndPreservesCompletedWork` |

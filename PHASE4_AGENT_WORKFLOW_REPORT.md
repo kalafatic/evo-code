@@ -38,7 +38,7 @@ endpoint, with a real ARCHITECT final model turn):
 ## 2. Production path exercised
 
 The run used the freshly built real headless EVO-Code product
-(`product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless`)
+(`product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless`)
 as an isolated process with a fresh home, SQLite database, workspace and high port. No mock
 provider, harness, or evaluator was used in the agent path.
 
@@ -186,7 +186,7 @@ session reached a terminal state and all roles/evaluation succeeded.
   read-only failure classification, per-role delegation permission/depth context.
 - `OllamaProvider` native Ollama `tools`/`tool_calls` request/stream parsing and message
   round-trip.
-- `DCodeApi` direct tool context role/delegation policy propagation.
+- `EvoCodeApi` direct tool context role/delegation policy propagation.
 - `ShellTool` cwd validation, `BuildTool`/`TestTool` script detection and read-only execution
   support, `ContextEngine` completion rule.
 - Challenge scripts compile to a temporary directory outside the workspace so read-only

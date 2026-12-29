@@ -11,13 +11,13 @@ model). Verified twice.
 
 ## 1. RCP unit/integration tests (new)
 
-### `DCodeApiClientTest` (6, green) — the workbench's client contract against a real
+### `EvoCodeApiClientTest` (6, green) — the workbench's client contract against a real
 assembled backend (NanoHTTPD + real services + real git repos):
 
 - workspaces/sessions lifecycle through the typed client (core model mapping)
 - tools execute through the shared ToolEngine + audit trail endpoint
 - git operations (status/diff/commit) through the new endpoints
-- file read with path-containment errors (typed `DCodeApiException`)
+- file read with path-containment errors (typed `EvoCodeApiException`)
 - auth handling
 - SSE client: ordered, monotonic-id events delivered
 
@@ -38,12 +38,12 @@ documented environment limitation as WP5.4.)
 
 ### `RcpWorkbenchSmokeTest` (1, green) — real Eclipse workbench startup on DISPLAY=:1:
 
-- `PlatformUI.createAndRunWorkbench` with `DCodeWorkbenchAdvisor`
-- workbench created; the DCode window advisor runs (`preWindowOpen` probe)
+- `PlatformUI.createAndRunWorkbench` with `EvoCodeWorkbenchAdvisor`
+- workbench created; the EVO-Code window advisor runs (`preWindowOpen` probe)
 - perspective and all 9 views registered
 - graceful close, clean exit code
 
-### `DCodeBundlesResolvedTest` (1, green) — all 9 DCode bundles resolved in the OSGi
+### `EvoCodeBundlesResolvedTest` (1, green) — all 9 EVO-Code bundles resolved in the OSGi
 runtime.
 
 ## 2. Regression
@@ -62,7 +62,7 @@ java.tooling, persistence, server, web-UI backend, OSGi wiring, headless runtime
 
 ## 4. Skipped tests
 
-1. Live model completion (`-Ddcode.live.model` opt-in) — no chat-capable local
+1. Live model completion (`-Devo-code.live.model` opt-in) — no chat-capable local
    model on this machine (documented since WP5.4).
 2. Browser-DOM / visual window assertions — no browser harness; workbench DOM-level
    rendering covered only by the advisor-probe test.

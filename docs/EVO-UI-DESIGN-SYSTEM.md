@@ -2,7 +2,7 @@
 
 ## Canonical stylesheet
 
-`plugins/eu.kalafatic.dcode.server/web/evo-ui/css/evo.css` is the single canonical
+`plugins/eu.kalafatic.evocode.server/web/evo-ui/css/evo.css` is the single canonical
 EVO Family design system stylesheet served by EVO-Code at `/evo-ui/css/evo.css` (the
 same HTTP origin as the API and the embedded SWT Browser page).
 
@@ -44,7 +44,7 @@ and applied theme colours.
 - Resizable splitters and persisted panel visibility/sizes/active tabs.
 - Bottom dock: Console / Events / Problems; normal / minimized / maximized / hidden;
   persisted category/state; console pause/resume, auto-scroll, clear, copy, export.
-- Density modes persisted in `dcode.density`; theme persisted in `dcode.theme`.
+- Density modes persisted in `evo-code.density`; theme persisted in `evo-code.theme`.
 
 ## Keyboard shortcuts (web workbench)
 
@@ -56,5 +56,5 @@ and applied theme colours.
 | `Ctrl+J` | Toggle / restore bottom panel |
 | `Ctrl+Shift+D` | Cycle UI density |
 
-Bridge functions used by the RCP editor (`dcodeSwitchPage`, `dcodePickFolder`,
-`dcodeSelectWorkspace`) are unchanged.
+Bridge functions used by the RCP editor (`evoCodeSwitchPage`, `evoCodePickFolder`,
+`evoCodeSelectWorkspace`) are unchanged.

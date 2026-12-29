@@ -1,0 +1,24 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: EVO-Code Server
+Bundle-SymbolicName: eu.kalafatic.evocode.server;singleton:=true
+Bundle-Version: 2.6.12.qualifier
+Bundle-RequiredExecutionEnvironment: JavaSE-25
+Bundle-Vendor: Kalafatic
+Bundle-ActivationPolicy: lazy
+Bundle-Activator: eu.kalafatic.evocode.server.internal.ServerActivator
+Require-Capability: osgi.ee;filter:="(&(osgi.ee=JavaSE)(version=21))"
+Require-Bundle: eu.kalafatic.evocode.core;bundle-version="2.6.12",
+ eu.kalafatic.evocode.config;bundle-version="2.6.12",
+ eu.kalafatic.evocode.repositories;bundle-version="2.6.12",
+ eu.kalafatic.evocode.harness;bundle-version="2.6.12",
+ eu.kalafatic.evocode.persistence;bundle-version="2.6.12",
+ org.eclipse.equinox.app;bundle-version="[1.5.0,2.0.0)"
+Import-Package: org.osgi.framework;version="[1.10.0,2.0.0)"
+Bundle-ClassPath: .,
+ lib/nanohttpd-2.3.1.jar,
+ lib/jackson-annotations-2.20.jar,
+ lib/jackson-core-2.20.0.jar,
+ lib/jackson-databind-2.20.0.jar
+Export-Package: eu.kalafatic.evocode.server
+Automatic-Module-Name: eu.kalafatic.evocode.server

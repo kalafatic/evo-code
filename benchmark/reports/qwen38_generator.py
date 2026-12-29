@@ -329,7 +329,7 @@ def build_diagnostics(raw: dict, model: dict) -> tuple[list[dict], Counter]:
         add("high", "PROVIDER_FAILURE",
             "EvaluationEngine system-only request rejected by Qwen3.8 chat renderer",
             f"{len(eval_error_msgs)} EVO-Code run(s) report: " + "; ".join(eval_error_msgs[:4]),
-            "plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java",
+            "plugins/eu.kalafatic.evocode.harness/.../EvaluationEngine.java",
             "EvaluationEngine.evaluateWith sends only a system ChatMessage; Qwen3.8 Ollama renderer requires a user query, returning HTTP 500 so independent evaluation is always INCONCLUSIVE on baseline.",
             "YES — preserved run evidence; reproduced by source inspection",
             "Not applicable (EVO-Code internal evaluation path)",
@@ -788,7 +788,7 @@ def compute_model(raw: dict) -> dict:
                          f"262144 when the tag has no num_ctx. Source: OllamaProvider.writeValue/stream "
                          f"has no num_ctx option; effectiveContextLength() only reads tag num_ctx or metadata."),
             "impact": "Silent long-prompt truncation and context-budget mismatch for Qwen3.8 tags without num_ctx.",
-            "affected_component": "plugins/eu.kalafatic.dcode.config/.../OllamaProvider.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.config/.../OllamaProvider.java",
             "improvement": "Support explicit runtime num_ctx configuration and report it as effective context; send options.num_ctx in blocking and streaming requests.",
         })
     eval_issue = any("no user query found in messages" in str(m.get("content", ""))
@@ -802,7 +802,7 @@ def compute_model(raw: dict) -> dict:
                          "HTTP 500: {'error':'no user query found in messages'}'. Source: "
                          "EvaluationEngine.evaluateWith sends List.of(ChatMessage.system(prompt)) only."),
             "impact": "Independent model evaluation is always inconclusive on Ollama/Qwen3.8, degrading verification quality.",
-            "affected_component": "plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.harness/.../EvaluationEngine.java",
             "improvement": "Include a bounded user turn after the system evidence/instructions so the Qwen3.8 chat template has a user query.",
         })
     est_issue = next((d for d in diagnostics if "actual prompt tokens exceeded" in d["title"]), None)
@@ -812,7 +812,7 @@ def compute_model(raw: dict) -> dict:
             "title": "ContextEngine 4-chars/token estimate underestimates Qwen3.8 prompt tokens",
             "evidence": est_issue["what_happened"] + " Source: ContextEngine CHARS_PER_TOKEN=4 and no tokenizer.",
             "impact": "Prompt budget safety margin shrinks; long agent loops can exceed the effective context despite estimated fit.",
-            "affected_component": "plugins/eu.kalafatic.dcode.harness/.../ContextEngine.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.harness/.../ContextEngine.java",
             "improvement": "Use a conservative/calibrated token estimate for Qwen3.8 or provider-reported prompt tokens to adjust subsequent budget.",
         })
     architecture["findings"] = arch_findings + qwen_arch
@@ -1039,7 +1039,7 @@ def build_roadmap(raw: dict, model: dict) -> list[dict]:
                          f"aliases; isolated fix reports context {after.get('reported_context')} and sends "
                          f"num_ctx={after.get('request_num_ctx')} (before reported {before.get('reported_context')}, "
                          f"request num_ctx={before.get('request_num_ctx')})."),
-            "affected_component": "plugins/eu.kalafatic.dcode.config/.../OllamaProvider.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.config/.../OllamaProvider.java",
             "root_cause": "OllamaProvider listModels() reads model native context when the tag has no num_ctx; writeValue/complete/stream never send options.num_ctx, so EVO-Code ContextBudget and Ollama's actual context can disagree.",
             "proposal": "Support explicit runtime configuration keys num_ctx/numCtx/contextLength: report that value as effective context in listModels and send options.num_ctx on every /api/chat request (both blocking and streaming).",
             "expected_benefit": "Predictable context budgeting for Qwen3.8 across tags and servers; prevents silent long-prompt truncation without requiring a model alias.",
@@ -1059,7 +1059,7 @@ def build_roadmap(raw: dict, model: dict) -> list[dict]:
             "id": "OPT-01", "priority": "HIGH", "status": "PROPOSED",
             "problem": "Ollama tag/or-server context mismatch can silently truncate long Qwen3.8 prompts.",
             "evidence": f"Context experiment runs: {json.dumps(ctx.get('runs') or {})}",
-            "affected_component": "plugins/eu.kalafatic.dcode.config/.../OllamaProvider.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.config/.../OllamaProvider.java",
             "root_cause": "No explicit num_ctx option in provider options; context comes from tag metadata only.",
             "proposal": "Add explicit runtime num_ctx configuration support and propagate to ContextBudget.",
             "expected_benefit": "Avoid silent truncation; deterministic context budgeting.",
@@ -1085,7 +1085,7 @@ def build_roadmap(raw: dict, model: dict) -> list[dict]:
                          "{\"error\":\"no user query found in messages\"}'. Source: EvaluationEngine.evaluateWith uses "
                          "List.of(ChatMessage.system(prompt)) only. Optimized isolated runtime run "
                          f"persisted EVALUATION_COMPLETED verdict PASS={eval_pass}; decision={_short((eval_decisions[0].get('summary') if eval_decisions else ''), 220)}."),
-            "affected_component": "plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java",
+            "affected_component": "plugins/eu.kalafatic.evocode.harness/.../EvaluationEngine.java",
             "root_cause": "The Qwen3.8 chat template requires at least one user-role message; a system-only evaluation request is invalid for this model.",
             "proposal": "Send the evidence/instructions as the system message and append a bounded user-role evaluation request so Qwen3.8 accepts the request; keep evaluation result parsing unchanged.",
             "expected_benefit": "Independent model verification becomes usable with Qwen3.8 instead of always degrading to deterministic-only/INCONCLUSIVE.",
@@ -1184,7 +1184,7 @@ def build_roadmap(raw: dict, model: dict) -> list[dict]:
             "id": "OPT-08", "priority": "HIGH", "status": "PROPOSED",
             "problem": "EVO-Code sessions can end FAILED after Qwen3.8 repeatedly invokes delegate_task (e.g. task 'final'), even when independent hidden acceptance and tests pass.",
             "evidence": "; ".join(d["what_happened"] for d in recovery_mismatch[:4]),
-            "affected_component": "plugins/eu.kalafatic.dcode.harness/.../ToolCallingAgentLoop.java + DelegateTaskTool/schema/prompt",
+            "affected_component": "plugins/eu.kalafatic.evocode.harness/.../ToolCallingAgentLoop.java + DelegateTaskTool/schema/prompt",
             "root_cause": "Qwen3.8 native tool calling sometimes emits repeated delegate_task calls at finalization; the loop guard aborts the session and verification/state coupling marks FAILED although workspace verification passed.",
             "proposal": "Make terminal no-progress delegation recoverable: clarify final-answer vs delegation instructions/tool schema, treat repeated delegate_task with task 'final' or zero-progress as an explicit incomplete/finalization path, and preserve verified workspace evidence in session outcome (do not claim cognitive completion without evidence).",
             "expected_benefit": "Eliminates false FAILED sessions for correct implementations and improves autonomous API completion and trust in session state.",
@@ -1199,7 +1199,7 @@ def build_roadmap(raw: dict, model: dict) -> list[dict]:
             "id": "OPT-06", "priority": "MEDIUM", "status": "PROPOSED",
             "problem": "Accepted EVO-Code sessions that modify source stop at WAITING_FOR_APPROVAL, reducing autonomous API completion.",
             "evidence": f"{sum(1 for r in model['programming_summary'] if r.get('awaiting_approval'))} runs ended awaiting human approval; hidden acceptance still evaluated independently.",
-            "affected_component": "Session approval policy / DCodeApi session flow",
+            "affected_component": "Session approval policy / EvoCodeApi session flow",
             "root_cause": "Product safety policy requires human approval for change sets.",
             "proposal": "Provide an explicit configurable approval mode for benchmark/CI environments (not silent default) so autonomous runs can complete with auditable approval.",
             "expected_benefit": "Higher autonomous completion rate in controlled CI while retaining default safety.",

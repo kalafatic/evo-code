@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<site>
+   <feature id="eu.kalafatic.evocode.feature" version="0.0.0">
+      <category name="evo-code"/>
+   </feature>
+   <category-def name="evo-code" label="EVO-Code"/>
+</site>

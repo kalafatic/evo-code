@@ -10,10 +10,10 @@ This document outlines the comprehensive functional validation plan for the EVO-
 
 The repository contains a complete OSGi-based Eclipse RCP platform with the following key components:
 
-- **Core Bundles**: eu.kalafatic.dcode.core, eu.kalafatic.dode.config, eu.kalafatic.dcode.repositories, eu.kalafatic.dcode.persistence, eu.kalafatic.dcode.harness, eu.kalafatic.dcode.java.tooling
-- **Runtime Bundles**: eu.kalafatic.dcode.server (headless server), eu.kalafatic.dcode.ui (RCP UI)
-- **Client Bundles**: eu.kalafatic.dcode.client, eu.kalafatic.dcode.cli
-- **Test Bundles**: eu.kalafatic.dcode.tests
+- **Core Bundles**: eu.kalafatic.evocode.core, eu.kalafatic.dode.config, eu.kalafatic.evocode.repositories, eu.kalafatic.evocode.persistence, eu.kalafatic.evocode.harness, eu.kalafatic.evocode.java.tooling
+- **Runtime Bundles**: eu.kalafatic.evocode.server (headless server), eu.kalafatic.evocode.ui (RCP UI)
+- **Client Bundles**: eu.kalafatic.evocode.client, eu.kalafatic.evocode.cli
+- **Test Bundles**: eu.kalafatic.evocode.tests
 
 ### 2. Architecture Verification
 

@@ -59,31 +59,31 @@ backend path the UI drives is fully verified here.
 
 ## 3. Scenario A — Darwin → evo-code — **PARTIAL**
 
-- Darwin **implements** `eu.kalafatic.evolution.controller.harness.DCodeCodingHarnessAdapter` +
-  `DCodeClient` (Phase 6 WP-6.8), delegating via the same `/api/v1` surface (workspace → session →
+- Darwin **implements** `eu.kalafatic.evolution.controller.harness.EvoCodeCodingHarnessAdapter` +
+  `EvoCodeClient` (Phase 6 WP-6.8), delegating via the same `/api/v1` surface (workspace → session →
   start → messages → changes).
 - Darwin (EvolutionServer) is **running** on `28080`.
-- **Defect:** `DCodeCodingHarnessAdapter.DEFAULT_ENDPOINT = "http://localhost:48080"` — the wrong
+- **Defect:** `EvoCodeCodingHarnessAdapter.DEFAULT_ENDPOINT = "http://localhost:48080"` — the wrong
   port (48080 is the DStudio block; evo-code is 58080). With the default, Darwin would target an
   unreachable endpoint.
-- Full end-to-end (Darwin DEVELOPER mode routing a task to DCode) was **not exercised** — it
-  requires Darwin's DEVELOPER mode to be configured to select the DCode harness and a live task
+- Full end-to-end (Darwin DEVELOPER mode routing a task to EVO-Code) was **not exercised** — it
+  requires Darwin's DEVELOPER mode to be configured to select the EVO-Code harness and a live task
   through the Darwin UI/API.
 
 ## 4. Scenario C — TRYST → evo-code — **BLOCKED (environment)**
 
-- TRYST **implements** `eu.kalafatic.tryst.infrastructure.dcode.DCodeCodingHarnessAdapter` +
-  `DCodeHttpClient` (Phase 6 WP-6.6), delegating IMPLEMENTING to evo-code and collecting the diff.
+- TRYST **implements** `eu.kalafatic.tryst.infrastructure.evo-code.EvoCodeCodingHarnessAdapter` +
+  `EvoCodeHttpClient` (Phase 6 WP-6.6), delegating IMPLEMENTING to evo-code and collecting the diff.
 - **TRYST is not running** (no `38080`), so the distributed workflow (TRYST Web → RCP Server →
   evo-code → ENR → DeepSeek → back) could not be executed end-to-end.
 - The evo-code side of that flow (workspace/session/start/messages/changes over `/api/v1`) is the
   exact path verified in Scenario B.
-- **Inconsistency:** `DCodeCodingHarnessAdapter.DEFAULT_ENDPOINT = "http://localhost:58080"`
-  (correct) but `DCodeHttpClient`'s own fallback is `"http://localhost:48080"` (wrong).
+- **Inconsistency:** `EvoCodeCodingHarnessAdapter.DEFAULT_ENDPOINT = "http://localhost:58080"`
+  (correct) but `EvoCodeHttpClient`'s own fallback is `"http://localhost:48080"` (wrong).
 
 ## 5. Cross-scenario findings
 
-- **Session isolation:** sessions are keyed by workspace and persisted in SQLite; the DCode
+- **Session isolation:** sessions are keyed by workspace and persisted in SQLite; the EVO-Code
   session ID is the correlation handle returned to callers. (Concurrency not stress-tested here.)
 - **Inference consistency:** all paths use ENR; DeepSeek is the only cloud provider configured.
   Ollama local models (`qwen3.8-32k`) remain the alternative for the JSON-tool-call agent loop.
@@ -93,14 +93,14 @@ backend path the UI drives is fully verified here.
 
 ## 6. Missing telemetry / observations
 
-1. **No end-to-end correlation-ID propagation** beyond the DCode session ID: the ENR request ID and
-   the DeepSeek chat-completion ID (`chatcmpl-…`) are not threaded back into the DCode session or
+1. **No end-to-end correlation-ID propagation** beyond the EVO-Code session ID: the ENR request ID and
+   the DeepSeek chat-completion ID (`chatcmpl-…`) are not threaded back into the EVO-Code session or
    the caller's task ID.
 2. **`/api/v1/sessions/{id}/changes` is repository-based**: for a filesystem-only workspace (no
    registered repository) it returns `{"repositories":[]}` even though files were modified — the
    change/diff reporting requires a repository (TRYST's adapter adds one; the filesystem-only model
    does not).
-3. **Token usage** is captured at the DeepSeek/ENR layer but not surfaced in the DCode session
+3. **Token usage** is captured at the DeepSeek/ENR layer but not surfaced in the EVO-Code session
    result.
 4. **No duplicated inference** was observed in the single-caller path.
 

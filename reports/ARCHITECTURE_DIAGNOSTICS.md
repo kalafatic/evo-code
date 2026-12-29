@@ -33,16 +33,16 @@ Source snapshot: `/tmp/opencode/qwen38-bench/workspace-base` (isolated baseline 
 
 | ID | Severity | Category | Finding | Component | Smallest improvement |
 |---|---|---|---|---|---|
-| ARCH-Q1 | high | CONTEXT_FAILURE | OllamaProvider does not send/derive an explicit num_ctx context window | plugins/eu.kalafatic.dcode.config/.../OllamaProvider.java | Support explicit runtime num_ctx configuration and report it as effective context; send options.num_ctx in blocking and streaming requests. |
-| ARCH-Q2 | medium | PROVIDER_FAILURE | EvaluationEngine sends only a system message, rejected by Qwen3.8 chat renderer | plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java | Include a bounded user turn after the system evidence/instructions so the Qwen3.8 chat template has a user query. |
-| ARCH-Q3 | medium | CONTEXT_FAILURE | ContextEngine 4-chars/token estimate underestimates Qwen3.8 prompt tokens | plugins/eu.kalafatic.dcode.harness/.../ContextEngine.java | Use a conservative/calibrated token estimate for Qwen3.8 or provider-reported prompt tokens to adjust subsequent budget. |
+| ARCH-Q1 | high | CONTEXT_FAILURE | OllamaProvider does not send/derive an explicit num_ctx context window | plugins/eu.kalafatic.evocode.config/.../OllamaProvider.java | Support explicit runtime num_ctx configuration and report it as effective context; send options.num_ctx in blocking and streaming requests. |
+| ARCH-Q2 | medium | PROVIDER_FAILURE | EvaluationEngine sends only a system message, rejected by Qwen3.8 chat renderer | plugins/eu.kalafatic.evocode.harness/.../EvaluationEngine.java | Include a bounded user turn after the system evidence/instructions so the Qwen3.8 chat template has a user query. |
+| ARCH-Q3 | medium | CONTEXT_FAILURE | ContextEngine 4-chars/token estimate underestimates Qwen3.8 prompt tokens | plugins/eu.kalafatic.evocode.harness/.../ContextEngine.java | Use a conservative/calibrated token estimate for Qwen3.8 or provider-reported prompt tokens to adjust subsequent budget. |
 
 ## Qwen3.8-specific diagnostics (measured)
 
 ### D-001 — high — EvaluationEngine system-only request rejected by Qwen3.8 chat renderer
 
 - **What happened:** 5 EVO-Code run(s) report: qwen38-evo-code-java-bugfix-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-bugfix-r3: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-feature-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}; qwen38-evo-code-java-multimodule-r1: [DETERMINISTIC VERIFICATION] deterministic verification passed: 1 successful build/test execution(s). LLM evaluation unavailable: Independent evaluation could not run: Provider returned HTTP 500: {"error":"no user query found in messages"}
-- **Where:** plugins/eu.kalafatic.dcode.harness/.../EvaluationEngine.java
+- **Where:** plugins/eu.kalafatic.evocode.harness/.../EvaluationEngine.java
 - **Cause:** EvaluationEngine.evaluateWith sends only a system ChatMessage; Qwen3.8 Ollama renderer requires a user query, returning HTTP 500 so independent evaluation is always INCONCLUSIVE on baseline.
 - **Reproducible:** YES — preserved run evidence; reproduced by source inspection
 - **Competing implementations:** Not applicable (EVO-Code internal evaluation path)

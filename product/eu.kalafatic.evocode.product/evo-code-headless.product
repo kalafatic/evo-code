@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?pde version="3.5"?>
+<product name="EVO-Code Headless" uid="eu.kalafatic.evocode.server.headless"
+         id="eu.kalafatic.evocode.server.headless"
+         application="eu.kalafatic.evocode.server.application"
+         version="2.6.12.qualifier" useFeatures="true"
+         includeLaunchers="true">
+
+   <aboutInfo>
+      <text>
+         EVO-Code — Darwin Code. Headless server runtime.
+      </text>
+   </aboutInfo>
+
+   <configIni use="default">
+   </configIni>
+
+   <!-- Non-zero CLI exit codes must not block on an (invisible) GTK error
+        dialog: launcher.suppressErrors makes the native launcher report the
+        code on stderr and exit (verified live, headless).
+        -data gives the Eclipse Resources workspace a stable instance area so
+        JDT Core can be initialized headlessly (no SWT/Workbench). -->
+   <launcherArgs>
+      <programArgs>--launcher.suppressErrors -data @user.home/.evo-code/workspace</programArgs>
+   </launcherArgs>
+
+   <launcher name="evo-code-headless"/>
+
+   <features>
+      <feature id="eu.kalafatic.evocode.feature"/>
+      <feature id="org.eclipse.rcp"/>
+   </features>
+
+   <configurations>
+      <plugin id="org.apache.felix.scr" autoStart="true" startLevel="2"/>
+      <plugin id="org.eclipse.core.runtime" autoStart="true" startLevel="4"/>
+      <plugin id="org.eclipse.equinox.common" autoStart="true" startLevel="2"/>
+      <plugin id="org.eclipse.equinox.event" autoStart="true" startLevel="2"/>
+      <plugin id="org.eclipse.equinox.simpleconfigurator" autoStart="true" startLevel="1"/>
+      <plugin id="eu.kalafatic.evocode.core" autoStart="true" startLevel="4"/>
+      <plugin id="eu.kalafatic.evocode.config" autoStart="true" startLevel="4"/>
+      <plugin id="eu.kalafatic.evocode.client" autoStart="true" startLevel="4"/>
+      <plugin id="eu.kalafatic.evocode.repositories" autoStart="true" startLevel="4"/>
+      <plugin id="eu.kalafatic.evocode.harness" autoStart="true" startLevel="4"/>
+      <plugin id="eu.kalafatic.evocode.persistence" autoStart="true" startLevel="4"/>
+      <plugin id="eu.kalafatic.evocode.java.tooling" autoStart="true" startLevel="4"/>
+      <plugin id="eu.kalafatic.evocode.server" autoStart="true" startLevel="4"/>
+   </configurations>
+</product>

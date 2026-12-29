@@ -16,14 +16,14 @@ export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export PATH="$JAVA_HOME/bin:$PATH"
 ./mvnw -B verify                                   # full suite (hermetic)
 ./mvnw -B verify \
-  -Ddcode.enr.endpoint=http://127.0.0.1:8111 \
-  -Ddcode.live.model=smollm:135m                   # + live ENR/Ollama suites
+  -Devo-code.enr.endpoint=http://127.0.0.1:8111 \
+  -Devo-code.live.model=smollm:135m                   # + live ENR/Ollama suites
 ```
 
 Products (after build):
 
-- Headless: `product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless`
-- RCP: `product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.ui.rcp/linux/gtk/x86_64/dcode`
+- Headless: `product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless`
+- RCP: `product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.ui.rcp/linux/gtk/x86_64/evo-code`
 
 ## 2. Start ENR
 
@@ -46,76 +46,76 @@ uses Ollama models.
 ## 3. Headless mode (B1)
 
 ```bash
-cd product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64
-./dcode-headless -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java -nosplash -consoleLog
+cd product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64
+./evo-code-headless -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java -nosplash -consoleLog
 # daemonized:
-nohup ./dcode-headless -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java -nosplash --launcher.suppressErrors &
+nohup ./evo-code-headless -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java -nosplash --launcher.suppressErrors &
 ```
 
-- HTTP API: `http://127.0.0.1:58080/api/v1/*` (port from `dcode-config.json httpPort`, else
+- HTTP API: `http://127.0.0.1:58080/api/v1/*` (port from `evo-code-config.json httpPort`, else
   `PortAllocator` from 58080; fallback range 58080–58580).
-- The server persists its **actual bound endpoint** to `~/.dcode/server-endpoint.json` after a
+- The server persists its **actual bound endpoint** to `~/.evo-code/server-endpoint.json` after a
   successful bind (used by the thin CLI to discover it).
 - Health: `curl http://127.0.0.1:58080/api/v1/health`
-- Graceful stop: `dcode-cli stop` (HTTP shutdown) or SIGTERM to the java process. Killing the
+- Graceful stop: `evo-code-cli stop` (HTTP shutdown) or SIGTERM to the java process. Killing the
   launcher wrapper alone does **not** stop the JVM child.
 
-`dcode-headless` is now the **server only** (daemon or interactive `dcode>` REPL). It no longer
+`evo-code-headless` is now the **server only** (daemon or interactive `evo-code>` REPL). It no longer
 accepts command arguments; a command argument prints a pointer to the thin CLI.
 
-## 3b. Thin CLI (dcode-cli)
+## 3b. Thin CLI (evo-code-cli)
 
 The thin CLI is a separate client process that talks to the running server over HTTP — it never
 initializes a runtime.
 
 ```bash
-cd product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.cli.client/linux/gtk/x86_64
-./dcode-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java status
-./dcode-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java runtimes
-./dcode-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java models
-./dcode-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java sessions
-./dcode-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java stop
+cd product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.cli.client/linux/gtk/x86_64
+./evo-code-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java status
+./evo-code-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java runtimes
+./evo-code-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java models
+./evo-code-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java sessions
+./evo-code-cli -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java stop
 ```
 
-- Endpoint discovery: `~/.dcode/server-endpoint.json` → `dcode-config.json httpPort` → default
+- Endpoint discovery: `~/.evo-code/server-endpoint.json` → `evo-code-config.json httpPort` → default
   58080, each probed for a live, ready server.
 - Unavailable server → clear message + non-zero exit (never starts a server).
-- `start`: spawns `dcode-headless` (resolved from `-Ddcode.server.launcher=<path>`, else
-  `dcode-headless` on PATH) with `-vm <java.home>/bin/java`, then polls for readiness.
+- `start`: spawns `evo-code-headless` (resolved from `-Devo-code.server.launcher=<path>`, else
+  `evo-code-headless` on PATH) with `-vm <java.home>/bin/java`, then polls for readiness.
 - `stop`: `POST /api/v1/server/shutdown`, then polls until the endpoint is unreachable.
 - `restart`: stop then start.
 
 ## 4. RCP mode (B3)
 
 ```bash
-cd product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.ui.rcp/linux/gtk/x86_64
-DISPLAY=:1 ./dcode -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java -consoleLog
+cd product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.ui.rcp/linux/gtk/x86_64
+DISPLAY=:1 ./evo-code -vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java -consoleLog
 ```
 
 The RCP embeds the same server bundle; when the configured port is taken it binds the next free
-port in the 58xxx block and publishes `dcode.server.port`. The UI connects to the local backend
+port in the 58xxx block and publishes `evo-code.server.port`. The UI connects to the local backend
 automatically. Web lifecycle: `Tools ▸ Web Interface ▸ Start/Stop/Restart/Status/Open`.
 
 ## 5. Web server lifecycle (B4)
 
-Config keys in `<dataDir>/dcode-config.json` (default `~/.dcode/dcode-config.json`):
+Config keys in `<dataDir>/evo-code-config.json` (default `~/.evo-code/evo-code-config.json`):
 
 - `webServer.enabled` — false disables the web/API server entirely (state DISABLED).
 - `webServer.autoStart` — false leaves the server STOPPED at startup; start it via
   `server-start`, the RCP menu, or the CLI.
 
 ```bash
-./dcode-headless ... server-status     # STOPPED / RUNNING / DISABLED / FAILED + URL
-./dcode-headless ... server-start
-./dcode-headless ... server-stop
-./dcode-headless ... server-restart
+./evo-code-headless ... server-status     # STOPPED / RUNNING / DISABLED / FAILED + URL
+./evo-code-headless ... server-start
+./evo-code-headless ... server-stop
+./evo-code-headless ... server-restart
 ```
 
-Override the data dir with `-vmargs -Ddcode.home=<dir>` (after `-vmargs`, not a program arg).
+Override the data dir with `-vmargs -Devo-code.home=<dir>` (after `-vmargs`, not a program arg).
 
 ## 6. Connecting to ENR and Ollama (Phase E/F)
 
-Runtime registrations live in `~/.dcode/runtimes.json`.
+Runtime registrations live in `~/.evo-code/runtimes.json`.
 
 - Native ENR: `POST /api/v1/runtimes` `{"type":"enr","endpoint":"http://127.0.0.1:8111"}`
 - Ollama: `{"type":"ollama","endpoint":"http://127.0.0.1:11434"}`
@@ -199,8 +199,8 @@ instructions reliably — do not use it for agent tasks.
 
 ```bash
 ./mvnw -B verify                                  # hermetic (208 tests)
-./mvnw -B verify -Ddcode.enr.endpoint=http://127.0.0.1:8111 \
-                 -Ddcode.live.model=smollm:135m   # + live ENR + Ollama
+./mvnw -B verify -Devo-code.enr.endpoint=http://127.0.0.1:8111 \
+                 -Devo-code.live.model=smollm:135m   # + live ENR + Ollama
 ```
 
 Regression coverage from this campaign:
@@ -212,10 +212,10 @@ Regression coverage from this campaign:
 - `Unable to acquire application service` / launcher fails: wrong JDK — pass
   `-vm /usr/lib/jvm/java-21-openjdk-amd64/bin/java` (product requires JavaSE 17+).
 - Port already bound: PortAllocator falls back within 58080–58580; check with
-  `ss -tlnp | grep 5808` and use `dcode-headless stop`.
+  `ss -tlnp | grep 5808` and use `evo-code-headless stop`.
 - JDT tools missing in headless: expected (no Eclipse resources workspace). In RCP they register
   after the workbench opens the workspace.
 - `Invalid session transition COMPLETED -> RUNNING`: completed sessions are terminal by design;
   create a new session.
 - Live tests skipped: ensure ENR/Ollama are reachable and pass the two `-D` properties; results
-  are under `tests/eu.kalafatic.dcode.tests/target/surefire-reports/`.
+  are under `tests/eu.kalafatic.evocode.tests/target/surefire-reports/`.

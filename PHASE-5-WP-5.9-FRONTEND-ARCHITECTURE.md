@@ -1,19 +1,19 @@
 # PHASE 5 — WP5.9.2 FRONTEND ARCHITECTURE
 
 **Date:** 2026-11-16
-**Scope:** DCode web interface — presentation layer only. The backend remains the sole
+**Scope:** EVO-Code web interface — presentation layer only. The backend remains the sole
 authority for sessions, tasks, execution, tools and persistence.
 
 ---
 
 ## 1. Principles
 
-1. **Same-origin deployment.** The web UI is served by the DCode NanoHTTPD server from
+1. **Same-origin deployment.** The web UI is served by the EVO-Code NanoHTTPD server from
    the server bundle's `web/` folder. The frontend derives its API base from
    `window.location` — no hard-coded host, port or environment URL, no CORS, and it
    works on any configured bind address.
 2. **No frontend framework.** Plain ES5-style JavaScript with namespaced modules
-   (`window.DCodeApi`, `window.DCodeSse`, …), plain CSS with an IDE-inspired theme.
+   (`window.EvoCodeApi`, `window.EvoCodeSse`, …), plain CSS with an IDE-inspired theme.
    No React/Vue/Angular, no build pipeline, no Node tooling.
 3. **Backend-authoritative state.** The UI keeps only presentation state (open tabs,
    expanded tree nodes, the in-memory auth token). Every data read goes through
@@ -25,7 +25,7 @@ authority for sessions, tasks, execution, tools and persistence.
 ## 2. Static layout
 
 ```
-plugins/eu.kalafatic.dcode.server/
+plugins/eu.kalafatic.evocode.server/
 └── web/
     ├── index.html          application shell (top bar, left nav, work area, right
     │                       context panel, bottom console/events/problems)
@@ -114,45 +114,45 @@ authoritative is stored in the browser.
 - **settings.html now shares the main SPA's assets**: it links `css/app.css` (UPM
   design tokens, dark default, `[data-theme="light"]`) plus the new
   `css/settings.css` (card/kv/badge/switch/table components); its former dark-only
-  inline palette is removed. A `theme` button toggles the same `dcode.theme`
+  inline palette is removed. A `theme` button toggles the same `evo-code.theme`
   localStorage key as the main page (immediate, persisted, no restart).
-- **One API client, one token**: settings.html uses `js/api.js` (`DCodeApi`)
+- **One API client, one token**: settings.html uses `js/api.js` (`EvoCodeApi`)
   instead of its own fetch helper; the bearer token is stored under
-  `dcode.web.token` in localStorage (read at load, written by `setToken`) so a
+  `evo-code.web.token` in localStorage (read at load, written by `setToken`) so a
   single sign-in covers both pages of the same browser — mirroring the DStudio web
   client. `window.prompt` is replaced by a WebKit-safe token modal.
 - **help.html** is theme-aware (`data-theme="dark"` default, UPM tokens with light
   overrides) and gains a theme toggle.
-- **Port migration**: DCode now owns the 58xxx family block (HTTP 58080,
+- **Port migration**: EVO-Code now owns the 58xxx family block (HTTP 58080,
   management 58380, aux 58680); DStudio owns 48xxx. The migration touches
-  `DCodePorts`, `RuntimeScanner.DEFAULT_ENDPOINTS`, `RuntimeConnection`
+  `EvoCodePorts`, `RuntimeScanner.DEFAULT_ENDPOINTS`, `RuntimeConnection`
   fallback, `ConnectionDialog` and `ScanRuntimesDialog`; docs updated
   (BUILD_AND_LAUNCH.md, TESTING_GUIDE, AGENTS.md, PHASE-5 baseline §4.5).
-  Live-verified: DCode headless binds 58080 with `/api/v1/ports` reporting the
+  Live-verified: EVO-Code headless binds 58080 with `/api/v1/ports` reporting the
   new expected values.
 
 ### 7.1 Addendum 2026-11-22 (b) — port lifecycle and CLI port resolution
 
 - `ServerActivator` persists the actually bound HTTP port in
-  `dcode-config.json` (`CoreConfiguration.withHttpPort`) whenever it was
+  `evo-code-config.json` (`CoreConfiguration.withHttpPort`) whenever it was
   allocated or taken by deterministic fallback, so the next start reuses it.
   A configured-but-occupied port falls back inside the 58xxx block (58080 +
   500) with a warning; nothing is ever silently rebound to an unrelated port.
 - `HeadlessApplication` CLI commands resolve the target port through the
-  authoritative chain: `dcode.server.port` (published by the server bundle) →
-  `-Ddcode.port` override → persisted `httpPort` → `DCodePorts.HTTP`.
+  authoritative chain: `evo-code.server.port` (published by the server bundle) →
+  `-Devo-code.port` override → persisted `httpPort` → `EvoCodePorts.HTTP`.
   `sessions`/`status`/`stop` in a second process now observe the real running
   server even after fallback allocation (previously they hardcoded 58080 and
   failed with "failed: null").
 
 ### 7.2 Addendum 2026-11-22 (c) — Frontend round and RCP runtime fixes
 
-- New `web/js/markdown.js` (window.DCodeMarkdown): XSS-safe markdown renderer with a
+- New `web/js/markdown.js` (window.EvoCodeMarkdown): XSS-safe markdown renderer with a
   dependency-free syntax highlighter and copy controls. The **direct chat** now
   renders assistant answers as markdown with highlighted code blocks, per-message and
   per-code-block copy, streaming updates included.
 - Sessions view gains a **search filter** (title/workspace/id); Settings gains an
-  **Appearance** card (theme select, shared `dcode.theme`).
+  **Appearance** card (theme select, shared `evo-code.theme`).
 - **Persistence bundle slf4j fix**: the bundle embedded its own `slf4j-api-1.7.36`
   (legacy API → "StaticLoggerBinder" warning); it now imports `org.slf4j` from the
   shared slf4j.api bundle. The legacy warning is gone (0 SLF4J lines in headless
@@ -173,13 +173,13 @@ authoritative is stored in the browser.
   bundle classpath only — no mode-specific code paths.
 - New `FrontendDeliveryTest` asserts bundle-vs-source equality (stale packaging
   fails the build) and the `web-20261122-r4` build constant consistency between
-  `js/api.js` and `DCodeApi.FRONTEND_VERSION` (`/api/v1/health` → `frontendVersion`).
+  `js/api.js` and `EvoCodeApi.FRONTEND_VERSION` (`/api/v1/health` → `frontendVersion`).
 - The build badge in the topbar and the bottom status bar expose the revision at
   runtime in the UI itself.
 
 ### 7.4 Addendum 2026-11-22 (e) — Eclipse Run/Debug finalization
 
-- DCode's serving already used `Bundle.getEntry` (`StaticContent.BundleEntry`), the
+- EVO-Code's serving already used `Bundle.getEntry` (`StaticContent.BundleEntry`), the
   single OSGi mechanism now shared with DStudio: packaged jars and PDE
   directory-installed workspace bundles expose the same `web/…` paths from the
   same authoritative source tree. The temporary `source.web/ = web/` entry was
@@ -187,15 +187,15 @@ authoritative is stored in the browser.
 - `/api/v1/health` reports `frontendVersion`, `resourceSource: "osgi-bundle"`,
   `executionMode: "pde"|"product"` (diagnostic only).
 - Shared launch configuration committed at
-  `features/eu.kalafatic.dcode.feature/DCode_RCP_Application.launch` (product
-  `eu.kalafatic.dcode.ui.rcp`, workspace bundles selected, JavaSE-21) — identical
+  `features/eu.kalafatic.evocode.feature/EvoCode_RCP_Application.launch` (product
+  `eu.kalafatic.evocode.ui.rcp`, workspace bundles selected, JavaSE-21) — identical
   for Run As and Debug As after a workspace refresh.
 - `FrontendDeliveryTest` extended with the directory-bundle proof (PDE layout,
   same logical paths, unmodified content).
 
 ### 7.5 Addendum 2026-11-22 (f) — Local no-auth policy and navigation fix
 
-- DCode already had the required behavior (`DCodeApi.isAuthorized` returns true
+- EVO-Code already had the required behavior (`EvoCodeApi.isAuthorized` returns true
   when no server token is configured), so PDE Run/Debug and packaged RCP access
   the API without credentials. Verified live in the RCP product: server RUNNING,
   WebKit browser created, `/api/v1/health` 200 without a token.
@@ -203,4 +203,4 @@ authoritative is stored in the browser.
   no-auth policy (loopback trusted; remote token gate unchanged).
 - Grouped navigation now uses a 2-column grid so the group labels no longer clip
   (`css/app.css`); verified in the served stylesheet of the running RCP.
-- Screenshot: `/tmp/opencode/ui/dcode-noauth.png`.
+- Screenshot: `/tmp/opencode/ui/evo-code-noauth.png`.

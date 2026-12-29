@@ -1,4 +1,4 @@
-# DCode Build and Launch Guide
+# EVO-Code Build and Launch Guide
 
 ## Verified toolchain
 
@@ -6,7 +6,7 @@
 - Maven 3.9.12 via the included `./mvnw`
 - Linux GTK x86_64
 
-DCode uses Tycho 4.0.8. The machine-wide Maven 3.8.7 cannot resolve
+EVO-Code uses Tycho 4.0.8. The machine-wide Maven 3.8.7 cannot resolve
 `tycho-extras:4.0.8`, so a Maven wrapper pinned to 3.9.12 is included.
 
 ```bash
@@ -29,14 +29,14 @@ Override the Maven executable with `MVN_CMD` if needed.
 
 | Product | Directory | Launcher |
 |---|---|---|
-| DCode RCP | `product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.ui.rcp/linux/gtk/x86_64` | `dcode` |
-| DCode Headless | `product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64` | `dcode-headless` |
+| EVO-Code RCP | `product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.ui.rcp/linux/gtk/x86_64` | `evo-code` |
+| EVO-Code Headless | `product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64` | `evo-code-headless` |
 
 Product identities:
 
-- RCP product/application: `eu.kalafatic.dcode.ui.rcp` / `eu.kalafatic.dcode.ui.application`
-- Headless product/application: `eu.kalafatic.dcode.server.headless` /
-  `eu.kalafatic.dcode.server.application`
+- RCP product/application: `eu.kalafatic.evocode.ui.rcp` / `eu.kalafatic.evocode.ui.application`
+- Headless product/application: `eu.kalafatic.evocode.server.headless` /
+  `eu.kalafatic.evocode.server.application`
 
 ## Launch configurations
 
@@ -47,10 +47,10 @@ other projects or repository variants are imported into the same workspace.
 
 | Launch | Purpose |
 |---|---|
-| `DCode_RCP_Application.launch` | Full DCode RCP product |
-| `DCode_Headless_Server.launch` | DCode headless product |
-| `DCode_Tests.launch` | PDE JUnit 5 run of `eu.kalafatic.dcode.tests` |
-| `DCode_Maven_Build.launch` | `clean verify -DskipTests` with JDK 21 |
+| `EvoCode_RCP_Application.launch` | Full EVO-Code RCP product |
+| `EvoCode_Headless_Server.launch` | EVO-Code headless product |
+| `EvoCode_Tests.launch` | PDE JUnit 5 run of `eu.kalafatic.evocode.tests` |
+| `EvoCode_Maven_Build.launch` | `clean verify -DskipTests` with JDK 21 |
 
 ## Headless runtime
 
@@ -62,16 +62,16 @@ scripts/run-headless.sh
 Or directly:
 
 ```bash
-cd product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64
-./dcode-headless -nosplash -consoleLog
+cd product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64
+./evo-code-headless -nosplash -consoleLog
 ```
 
 Verified: the headless runtime starts core services, the native coding harness, and the
-DCode HTTP API on `127.0.0.1:58080` (allocated port; family 58xxx block — DStudio owns 48xxx). The process runs until stopped.
+EVO-Code HTTP API on `127.0.0.1:58080` (allocated port; family 58xxx block — DStudio owns 48xxx). The process runs until stopped.
 
 ## Configuration fix applied
 
-`dcode-headless.product` had no `<configurations>` section. The exported `config.ini`
+`evo-code-headless.product` had no `<configurations>` section. The exported `config.ini`
 listed bundles without starting `org.eclipse.core.runtime`, `org.eclipse.equinox.app` or the
 SCR extender, so the launcher failed with
 `Unable to acquire application service`. A configurations block was added for:
@@ -81,7 +81,7 @@ SCR extender, so the launcher failed with
 - `org.eclipse.equinox.common`
 - `org.eclipse.equinox.event`
 - `org.eclipse.equinox.simpleconfigurator`
-- `eu.kalafatic.dcode.server`
+- `eu.kalafatic.evocode.server`
 
 The exported headless product now starts successfully.
 

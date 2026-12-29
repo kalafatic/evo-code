@@ -32,10 +32,10 @@
   is **DeepSeek** via ENR. Recommendation: clarify whether "llm.evo" is shorthand for the configured
   DeepSeek provider, or a planned component to be implemented.
 
-### ISSUE-4 — Wrong default endpoint in Darwin's DCode adapter (HIGH, cross-repo)
-- `DCodeCodingHarnessAdapter.DEFAULT_ENDPOINT = "http://localhost:48080"` (48080 is the DStudio
+### ISSUE-4 — Wrong default endpoint in Darwin's EVO-Code adapter (HIGH, cross-repo)
+- `EvoCodeCodingHarnessAdapter.DEFAULT_ENDPOINT = "http://localhost:48080"` (48080 is the DStudio
   block; evo-code is 58080). With the default, Darwin targets an unreachable endpoint.
-- Also in TRYST: `DCodeHttpClient`'s constructor fallback is `http://localhost:48080` while the
+- Also in TRYST: `EvoCodeHttpClient`'s constructor fallback is `http://localhost:48080` while the
   adapter default is `58080` (inconsistent).
 - Recommendation: correct both to `http://localhost:58080`. (Modifying EVO/TRYST requires their
   repos' authorization — not performed here.)
@@ -48,14 +48,14 @@
 
 ### ISSUE-6 — No end-to-end correlation chain (MEDIUM)
 - The caller's task ID (TRYST) and the ENR/DeepSeek request/completion IDs are not propagated into
-  the DCode session result. Only the DCode session ID crosses boundaries.
+  the EVO-Code session result. Only the EVO-Code session ID crosses boundaries.
 
 ### ISSUE-7 — Plaintext API key in ENR state (HIGH, security)
 - `~/.enr/state.json` stores the DeepSeek API key **in plaintext** (`"api_key": "sk-…"`). It should
   be encrypted/redacted at rest. (Value not reproduced here.)
 
 ### ISSUE-8 — Token usage not surfaced to the caller (LOW)
-- DeepSeek token counts are captured at the ENR layer but not included in the DCode session result
+- DeepSeek token counts are captured at the ENR layer but not included in the EVO-Code session result
   returned to the caller.
 
 ## Severity summary

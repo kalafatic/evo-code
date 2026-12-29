@@ -4,14 +4,14 @@
 
 ## D-5.10-1 — RCP consumes the platform over HTTP, not in-process services
 
-The workbench uses `DCodeApiClient` (HTTP) against the local embedded server or a
+The workbench uses `EvoCodeApiClient` (HTTP) against the local embedded server or a
 remote endpoint — the same contract as the web UI. This guarantees one authoritative
 backend, makes local/remote mode identical, and structurally prevents duplicate
 service instances in the UI.
 
 ## D-5.10-2 — Client bundle with typed core-model mapping
 
-`eu.kalafatic.dcode.client` maps API JSON onto the core domain records (Session,
+`eu.kalafatic.evocode.client` maps API JSON onto the core domain records (Session,
 Workspace, RepositoryRef) so clients reuse the shared domain model rather than
 maintaining client-side copies. Jackson is exported once from this bundle (single
 classloader identity for all JVM clients).
@@ -25,7 +25,7 @@ No new services were introduced.
 
 ## D-5.10-4 — Source editor on JFace text infrastructure, JDT editor deferred
 
-The DCode source editor uses `SourceViewer` + line-number ruler + a Java syntax
+The EVO-Code source editor uses `SourceViewer` + line-number ruler + a Java syntax
 scanner; full `CompilationUnitEditor` embedding (content assist/quick fixes) is
 deferred with the integration point documented (shared IJavaProjects in local
 mode). Not claimed as implemented.

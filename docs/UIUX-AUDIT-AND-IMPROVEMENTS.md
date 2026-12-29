@@ -1,6 +1,6 @@
-# DCode — UI/UX and Interaction Improvement Report
+# EVO-Code — UI/UX and Interaction Improvement Report
 
-Date: 2026-11-20 · Scope: RCP IDE, Web IDE, DCode client library, backend contract verification
+Date: 2026-11-20 · Scope: RCP IDE, Web IDE, EVO-Code client library, backend contract verification
 Status key: **PASS** (verified), **PARTIAL** (implemented, partially verified),
 **FAIL** (not met), **DEFERRED** (explicitly postponed)
 
@@ -25,22 +25,22 @@ Status key: **PASS** (verified), **PARTIAL** (implemented, partially verified),
 - **Harness selection**: harness catalog (`/api/v1/harnesses`) with honest
   availability/integration status; only usable harnesses execute tasks.
 - **Port standardization**: family = `8x80 + offset` (EVO +20000/28xxx, TRYST
-  +30000/38xxx, DStudio +40000/48xxx, DCode +50000/58xxx).
+  +30000/38xxx, DStudio +40000/48xxx, EVO-Code +50000/58xxx).
   *(Correction 2026-11-22: the convention is the reverse of what this round
-  implemented — DStudio owns 48xxx (TEIP 48080), DCode owns 58xxx (58080); DCode
+  implemented — DStudio owns 48xxx (TEIP 48080), EVO-Code owns 58xxx (58080); EVO-Code
   migrated to 58xxx afterwards.)*
-  - **DStudio migrated to 58xxx**: TEIP 58080, diagnostics 58180, DCode adapter
+  - **DStudio migrated to 58xxx**: TEIP 58080, diagnostics 58180, EVO-Code adapter
     endpoint now `http://localhost:48080`, conflict dialog text updated, and a
     persisted-config migration remaps legacy 48080/48180 values on load
     (explicit custom ports preserved). Tests updated + legacy-migration test added.
     **DStudio build BLOCKED by pre-existing incomplete in-progress changes in its
     working tree** (untracked, non-compiling agent/execution files — unrelated to
     the port migration).
-  - **DCode port audit**: HTTP 48080 (fallback range stays in 48xxx), management
+  - **EVO-Code port audit**: HTTP 48080 (fallback range stays in 48xxx), management
     48380, auxiliary 48680 documented; `PortInspector` identifies occupying
     processes (Linux /proc); `GET /api/v1/ports` reports expected/actual/bind/
     protocol/state/conflict; RCP Port & Network Monitor view added. Live: actual
-    48081 reported honestly while another DCode instance held the default.
+    48081 reported honestly while another EVO-Code instance held the default.
 - **Professional IDE layout**: editor area visible with Project Explorer left,
   Runtime & Models below it, AI Workspace right, Sessions + Agent Explorer right
   column, bottom folder (Console · Ports · Activity · Changes); standard menus
@@ -70,11 +70,11 @@ DEFERRED.
   submission on the active session through the selected harness; backend SSE is
   the execution state source). Runtime/model/harness/session are always visible
   in the header chips.
-- **Harness selection**: backend `GET /api/v1/harnesses` catalog (DCode native =
+- **Harness selection**: backend `GET /api/v1/harnesses` catalog (EVO-Code native =
   integrated & usable; OpenCode/Claude Code/Aider = honest availability detection
   on PATH, marked “not integrated” — never silently substitutable). AI Workspace
   harness combo only executes usable harnesses and explains why others are
-  disabled. Live: dcode usable; opencode/aider detected available; claude absent.
+  disabled. Live: evo-code usable; opencode/aider detected available; claude absent.
 - **Runtime Manager dialog** (Add/Edit/Remove/Enable/Disable/Test/Set default/
   Scan/Refresh in one guided surface) + toolbar buttons on the selector bar.
 - **Status consistency**: the selector chip, status line and Connection view all
@@ -105,7 +105,7 @@ display-gated).
   the backend (shared with the Web IDE); failures keep the selection and explain the
   state inline. **PASS**
 - **Local runtime scanning** (`POST /api/v1/runtimes/scan` + `RuntimeScanner`):
-  classifies endpoints as DCode/ENR/Ollama/OpenAI-compatible/HTTP/unreachable with
+  classifies endpoints as EVO-Code/ENR/Ollama/OpenAI-compatible/HTTP/unreachable with
   model counts and sample models; RCP Scan dialog (Runtimes/Models/Selector views)
   registers findings in one click, skipping already-registered endpoints; Web IDE has
   the same Scan modal. Live scan correctly found Ollama 0.40.16 (5 sample models) and
@@ -115,7 +115,7 @@ display-gated).
   right, console/changes/activity bottom. **PASS**
 - **Wrong-endpoint recovery**: Connection view and dialog now offer “Scan local…”
   and, when the embedded server is running, “Use local server” — one click away from
-  the exact error scenario of connecting to `127.0.0.1:8111` (ENR) instead of DCode.
+  the exact error scenario of connecting to `127.0.0.1:8111` (ENR) instead of EVO-Code.
   **PASS**
 
 ---
@@ -124,13 +124,13 @@ display-gated).
 
 Audited: RCP (9 views, 3 dialogs, menu bar, status line, perspective), Web IDE
 (explorer, sessions, runtimes, models, tools, activity, chat, direct chat, console,
-modals), DCode API client, backend routes, SSE infrastructure.
+modals), EVO-Code API client, backend routes, SSE infrastructure.
 
 Prioritized findings (all fixed in this work package unless marked otherwise):
 
 | # | Finding | Severity | Resolution |
 |---|---------|----------|------------|
-| 1 | RCP connected to `127.0.0.1:8111` (an ENR server) and produced a repeating `list workspaces: HTTP 404` error stream | critical | **PASS** — explicit connection state model + backend identity probe detects non-DCode endpoints; permanent 404s are never auto-retried; errors deduplicated |
+| 1 | RCP connected to `127.0.0.1:8111` (an ENR server) and produced a repeating `list workspaces: HTTP 404` error stream | critical | **PASS** — explicit connection state model + backend identity probe detects non-EVO-Code endpoints; permanent 404s are never auto-retried; errors deduplicated |
 | 2 | No distinction between TCP connectivity, API compatibility and backend readiness | high | **PASS** — `ConnectionState` model (DISCONNECTED/CONNECTING/CONNECTED/INITIALIZING/READY/DEGRADED/ERROR) in client + UI; backend identity/version/stages surfaced in Connection view (RCP), status line, top bar and connection-details modal (Web) |
 | 3 | Console was an unstructured text sink; exceptions printed raw | high | **PASS** — structured console in both clients: categories (SYSTEM/INFO/SUCCESS/WARNING/ERROR/DEBUG/NETWORK/HARNESS/RUNTIME/TOOL/TASK/INFERENCE/EVENT), timestamps, severity filter, search, pause, auto-scroll, copy, export; human-readable failure diagnostics with expandable technical detail |
 | 4 | Repeated identical errors flooded the console | high | **PASS** — 30 s dedup window with repeat counters (RCP `Ui.reportFailure`, Web `logConsole`); single notification per persistent failure; original technical error retained in the buffer |
@@ -146,35 +146,35 @@ Prioritized findings (all fixed in this work package unless marked otherwise):
 ## 2. Root-Cause Analysis — Workspace HTTP 404
 
 **Trace:** RCP `RuntimeConnection.initialize()` → persisted remote endpoint
-`http://127.0.0.1:8111` → `DCodeApiClient.listWorkspaces()` →
+`http://127.0.0.1:8111` → `EvoCodeApiClient.listWorkspaces()` →
 `GET http://127.0.0.1:8111/api/v1/workspaces` → HTTP 404
 `{"error":{"code":"NOT_FOUND","message":"No such page: /api/v1/workspaces"}}`.
 
-**Root cause:** the configured endpoint was not a DCode server. Port 8111 serves the
+**Root cause:** the configured endpoint was not a EVO-Code server. Port 8111 serves the
 **ENR Control Center** (verified live: root page is the ENR web UI; ENR's own
-`/api/v1/health` returns `{"status":"healthy"}` with no DCode identity fields).
-DCode's client never validated the endpoint identity, so every view refresh issued
+`/api/v1/health` returns `{"status":"healthy"}` with no EVO-Code identity fields).
+EVO-Code's client never validated the endpoint identity, so every view refresh issued
 the same doomed request and printed the raw exception — hence the repeating 404s.
 
 **Contributing factors (all fixed):**
 - No endpoint/identity probe before issuing domain requests.
 - No error classification → every failure logged in full, every refresh retried.
 - No view states → views silently emptied and refetched.
-- `Ui.log` printed `DCodeApiException: HTTP 404` verbatim (not human-readable).
+- `Ui.log` printed `EvoCodeApiException: HTTP 404` verbatim (not human-readable).
 
 **Fix (no error suppression, no fake data):** `BackendProbe` classifies the endpoint
 into the connection state model (connectivity / API availability / compatibility /
-readiness). Non-DCode endpoints produce a single structured ERROR with the detected
+readiness). Non-EVO-Code endpoints produce a single structured ERROR with the detected
 identity and corrective guidance. Permanent contract errors (404/405) are reported
 once and never auto-retried; retries are user-triggered. The backend needed no route
 changes — `/api/v1/workspaces` is implemented; it was simply never reached.
 
 ## 3. API/Client/Backend Contract Verification
 
-- `GET /api/v1/workspaces` — implemented (`DCodeApi.handleWorkspaces`), verified live: 200 with workspace list.
-- `GET /api/v1/health` — implemented, returns `{application: DCODE, version, ready, status, stages}`; used as the compatibility probe.
+- `GET /api/v1/workspaces` — implemented (`EvoCodeApi.handleWorkspaces`), verified live: 200 with workspace list.
+- `GET /api/v1/health` — implemented, returns `{application: EVO-CODE, version, ready, status, stages}`; used as the compatibility probe.
 - Client routes audited: workspaces, repositories, sessions, providers, runtimes, models, tools, inference — all match registered backend routes (no obsolete endpoints found).
-- Live probe matrix (real services): DCode:48081 → **READY (DCODE 2.6.11, UP)**; ENR:8111 → **ERROR “not a DCode server”**; Ollama:11434 → **ERROR “does not provide the DCode API”**; dead port → **ERROR unreachable**. **PASS**
+- Live probe matrix (real services): EVO-Code:48081 → **READY (EVO-CODE 2.6.11, UP)**; ENR:8111 → **ERROR “not a EVO-Code server”**; Ollama:11434 → **ERROR “does not provide the EVO-Code API”**; dead port → **ERROR unreachable**. **PASS**
 
 ## 4. Implemented Improvements (summary)
 
@@ -203,7 +203,7 @@ progress; SSE remains the execution-state source. **PASS**
 Explicit state machine used consistently in RCP (status line, Connection view,
 console) and Web (top bar chip, banner, modal). Distinguishes connectivity, API
 availability, compatibility, backend readiness, workspace availability, and
-runtime/model availability. Successful HTTP ≠ operational DCode. **PASS**
+runtime/model availability. Successful HTTP ≠ operational EVO-Code. **PASS**
 
 ## 7. RCP Verification
 
@@ -223,7 +223,7 @@ runtime/model availability. Successful HTTP ≠ operational DCode. **PASS**
   package: 156 green.
 - New tests: `BackendProbeTest` (7: READY / INITIALIZING / DEGRADED / wrong-service /
   missing-API / unreachable / failure classification).
-- Live verification: real DCode server (persistence, recovery, SSE), real Ollama
+- Live verification: real EVO-Code server (persistence, recovery, SSE), real Ollama
   (streaming, coding task completion, cancellation), real ENR (test/models/chat/
   stream/load; coding task fails with clear diagnostic for 32-token toy model —
   model capacity, not integration).

@@ -15,12 +15,12 @@ EVO-Code now owns an independent engineering-harness configuration subsystem. It
 <dataDir>/evo-code/config/backups/evo-code-config-*.json
 ```
 
-`<dataDir>` is the EVO-Code data directory (default `~/.dcode`; override with `-Devo.code.config.dir`). EVO-Code never reads or writes the ENR configuration file and contains no ENR inference-runtime sections (`runtime`, `security`).
+`<dataDir>` is the EVO-Code data directory (default `~/.evo-code`; override with `-Devo.code.config.dir`). EVO-Code never reads or writes the ENR configuration file and contains no ENR inference-runtime sections (`runtime`, `security`).
 
-A single service (`EvoCodeConfigurationService`) is the authority. It is registered as an OSGi service by `ConfigActivator`, routed through the existing `DCodeApi` server at `/api/v1/config*`, consumed by the existing shared `DCodeApiClient`, and rendered by both:
+A single service (`EvoCodeConfigurationService`) is the authority. It is registered as an OSGi service by `ConfigActivator`, routed through the existing `EvoCodeApi` server at `/api/v1/config*`, consumed by the existing shared `EvoCodeApiClient`, and rendered by both:
 
 - EVO-Code Web Configuration UI (`/config.html`)
-- EVO-Code native SWT/JFace RCP Configuration UI (`EvoCodeConfigurationView`, registered as `eu.kalafatic.dcode.ui.views.configuration`)
+- EVO-Code native SWT/JFace RCP Configuration UI (`EvoCodeConfigurationView`, registered as `eu.kalafatic.evocode.ui.views.configuration`)
 
 Both surfaces have the required ten tabs: **Overview, Providers, Models, Agents, Context, Permissions, Orchestration, Profiles, Diagnostics, Configuration**.
 
@@ -34,7 +34,7 @@ ENR and EVO-Code negotiate runtime capability explicitly over HTTP (`POST <ENR>/
 |---|---|---|
 | Configuration owner | `EVO-CODE` | `ENR` |
 | File | `<dataDir>/evo-code/config/evo-code-config.json` | `<dataDir>/config/enr-config.json` |
-| Default data root | `~/.dcode` (or `evo.code.config.dir`) | `~/.enr/env` (or `enr.config.dir`) |
+| Default data root | `~/.evo-code` (or `evo.code.config.dir`) | `~/.enr/env` (or `enr.config.dir`) |
 | Harness sections | `providers`, `models`, `agents`, `context`, `generation`, `tools`, `orchestration`, `permissions`, `profiles` | `runtime`, `context`, `generation`, `reasoning`, `tools`, `security`, `models`, `providers`, `permissions`, `profiles` |
 | What it decides | Provider endpoint and credentials reference, model aliases/routes, agent roles/models/context/output/permissions/prompts, harness context budgeting/compaction/overflow, tool definitions and loop detection, orchestration/delegation/retries, EVO-Code permissions, workload profiles | Inference runtime/GPU allocation/context allocation/effective context/reasoning defaults/native tool protocol/model profiles and load state |
 | Cross-file reads/writes | None | None |
@@ -101,19 +101,19 @@ Live independence evidence (`config-validation-evidence/evidence/cross_surface_p
 
 | File | Purpose |
 |---|---|
-| `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/system/EvoCodeConfigurationService.java` | Single EVO-Code configuration authority: defaults, validation, atomic persistence, backups, rollback, reset, import/export, effective configuration, diagnostics, negotiation with ENR |
-| `plugins/eu.kalafatic.dcode.config/META-INF/MANIFEST.MF` | Exports `eu.kalafatic.dcode.config.system` |
-| `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/internal/ConfigActivator.java` | Constructs and registers `EvoCodeConfigurationService` as an OSGi service |
-| `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java` | Routes `/api/v1/config*`; maps revision conflicts to HTTP 409 `CONFLICT`; string-JSON facade keeps config JSON OSGi-safe across bundles |
-| `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/internal/ServerActivator.java` | Injects configuration service supplier into `DCodeApi` |
-| `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeHttpServer.java` | Reads PUT request bodies from NanoHTTPD's temporary `content` file as well as POST `postData` |
-| `plugins/eu.kalafatic.dcode.client/src/eu/kalafatic/dcode/client/DCodeApiClient.java` | Shared configuration client methods for Web/RCP/CLI |
-| `plugins/eu.kalafatic.dcode.server/web/config.html`, `web/css/config.css`, `web/js/config.js` | Web Configuration UI |
-| `plugins/eu.kalafatic.dcode.server/web/index.html`, `web/settings.html` | Navigation links to `config.html` |
-| `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/EvoCodeConfigurationPanel.java` | Native SWT/JFace ten-tab configuration panel shared by RCP view and standalone screenshot harness |
-| `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/EvoCodeConfigurationView.java` | Eclipse `ViewPart` wrapper using `RuntimeConnection.instance().api()` |
-| `plugins/eu.kalafatic.dcode.ui/plugin.xml` | Registers view `eu.kalafatic.dcode.ui.views.configuration` |
-| `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/DCodePerspectiveFactory.java` | Adds configuration view shortcut to perspective |
+| `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/system/EvoCodeConfigurationService.java` | Single EVO-Code configuration authority: defaults, validation, atomic persistence, backups, rollback, reset, import/export, effective configuration, diagnostics, negotiation with ENR |
+| `plugins/eu.kalafatic.evocode.config/META-INF/MANIFEST.MF` | Exports `eu.kalafatic.evocode.config.system` |
+| `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/internal/ConfigActivator.java` | Constructs and registers `EvoCodeConfigurationService` as an OSGi service |
+| `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java` | Routes `/api/v1/config*`; maps revision conflicts to HTTP 409 `CONFLICT`; string-JSON facade keeps config JSON OSGi-safe across bundles |
+| `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/internal/ServerActivator.java` | Injects configuration service supplier into `EvoCodeApi` |
+| `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeHttpServer.java` | Reads PUT request bodies from NanoHTTPD's temporary `content` file as well as POST `postData` |
+| `plugins/eu.kalafatic.evocode.client/src/eu/kalafatic/evocode/client/EvoCodeApiClient.java` | Shared configuration client methods for Web/RCP/CLI |
+| `plugins/eu.kalafatic.evocode.server/web/config.html`, `web/css/config.css`, `web/js/config.js` | Web Configuration UI |
+| `plugins/eu.kalafatic.evocode.server/web/index.html`, `web/settings.html` | Navigation links to `config.html` |
+| `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/EvoCodeConfigurationPanel.java` | Native SWT/JFace ten-tab configuration panel shared by RCP view and standalone screenshot harness |
+| `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/EvoCodeConfigurationView.java` | Eclipse `ViewPart` wrapper using `RuntimeConnection.instance().api()` |
+| `plugins/eu.kalafatic.evocode.ui/plugin.xml` | Registers view `eu.kalafatic.evocode.ui.views.configuration` |
+| `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/EvoCodePerspectiveFactory.java` | Adds configuration view shortcut to perspective |
 
 ### 4.2 REST endpoints
 
@@ -132,7 +132,7 @@ Live independence evidence (`config-validation-evidence/evidence/cross_surface_p
 | GET | `/api/v1/config/effective` | Effective configuration after active-profile overlay plus diagnostics |
 | POST/GET | `/api/v1/config/negotiate` | Calls ENR negotiation contract and adjudicates harness suitability |
 
-Shared `DCodeApiClient` methods: `configurationSnapshot`, `validateConfiguration`, `saveConfiguration`, `resetConfiguration`, `exportConfiguration`, `importConfiguration`, `configurationBackups`, `rollbackConfiguration`, `configurationDiagnostics`, `negotiateConfiguration`.
+Shared `EvoCodeApiClient` methods: `configurationSnapshot`, `validateConfiguration`, `saveConfiguration`, `resetConfiguration`, `exportConfiguration`, `importConfiguration`, `configurationBackups`, `rollbackConfiguration`, `configurationDiagnostics`, `negotiateConfiguration`.
 
 ### 4.3 Runtime negotiation
 
@@ -154,7 +154,7 @@ Behavior:
 - ENR owns allocation; EVO-Code never claims ENR's reduced context as satisfying the harness requirement.
 - If ENR is `CONFLICT` or effective context is below `requiredContext`, EVO-Code returns `CONFLICT` and includes an ENR-owned conflict instructing to change ENR configuration or reduce EVO-Code `requiredContext`.
 - If ENR is unreachable, EVO-Code returns `UNREACHABLE` with an EVO-Code-owned `enr.endpoint` conflict.
-- Default ENR endpoint resolution uses `-Ddcode.enr.endpoint` when set, then runtime registry, then configured `providers.enr.endpoint`, then `EnrProvider.DEFAULT_BASE_URL`.
+- Default ENR endpoint resolution uses `-Devo-code.enr.endpoint` when set, then runtime registry, then configured `providers.enr.endpoint`, then `EnrProvider.DEFAULT_BASE_URL`.
 
 ---
 
@@ -162,7 +162,7 @@ Behavior:
 
 ### 5.1 Web Configuration UI
 
-Files: `plugins/eu.kalafatic.dcode.server/web/config.html`, `web/css/config.css`, `web/js/config.js`.
+Files: `plugins/eu.kalafatic.evocode.server/web/config.html`, `web/css/config.css`, `web/js/config.js`.
 
 Required tabs (all present): **Overview, Providers, Models, Agents, Context, Permissions, Orchestration, Profiles, Diagnostics, Configuration**.
 
@@ -189,11 +189,11 @@ Relative paths from this repository: `../enr-221126/config-validation-evidence/s
 
 Files:
 
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/EvoCodeConfigurationView.java` — Eclipse `ViewPart`, obtains the shared `DCodeApiClient` through `RuntimeConnection.instance().api()`.
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/EvoCodeConfigurationPanel.java` — native SWT/JFace ten-tab panel; shared by the view and the standalone screenshot harness.
-- Registered in `plugins/eu.kalafatic.dcode.ui/plugin.xml` as view `eu.kalafatic.dcode.ui.views.configuration` and added to the perspective view shortcut list.
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/EvoCodeConfigurationView.java` — Eclipse `ViewPart`, obtains the shared `EvoCodeApiClient` through `RuntimeConnection.instance().api()`.
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/EvoCodeConfigurationPanel.java` — native SWT/JFace ten-tab panel; shared by the view and the standalone screenshot harness.
+- Registered in `plugins/eu.kalafatic.evocode.ui/plugin.xml` as view `eu.kalafatic.evocode.ui.views.configuration` and added to the perspective view shortcut list.
 
-The RCP view calls the same `DCodeApiClient` and backend configuration service as the Web UI; no configuration logic is implemented in the view. It includes validation, save/apply, reload, restore defaults, export/import, rollback, diagnostics refresh, provider/agent/orchestration forms and negotiation preview.
+The RCP view calls the same `EvoCodeApiClient` and backend configuration service as the Web UI; no configuration logic is implemented in the view. It includes validation, save/apply, reload, restore defaults, export/import, rollback, diagnostics refresh, provider/agent/orchestration forms and negotiation preview.
 
 Screenshots (ten tabs):
 
@@ -227,7 +227,7 @@ Live verification against the isolated EVO-Code validation server (`127.0.0.1:29
 | Save with stale revision 1 | HTTP 409 `{"code":"CONFLICT","message":"Configuration revision conflict: expected 1 but current revision is 2 (owned by EVO-CODE; reload and merge before saving)",...}` |
 | State after rejected stale save | Still `revision=2`, `activeProfile=ARCHITECTURE` |
 | Rollback to pre-save backup | HTTP 200, `rolledBack=true`, `revision=3`, `activeProfile=DEFAULT` |
-| Second save (`PROGRAMMING`, rev 4) and RCP shared-client refresh | Persisted file, GET API and `DCodeApiClient` probe all report `revision=4`, `activeProfile=PROGRAMMING` |
+| Second save (`PROGRAMMING`, rev 4) and RCP shared-client refresh | Persisted file, GET API and `EvoCodeApiClient` probe all report `revision=4`, `activeProfile=PROGRAMMING` |
 | Rollback to pre-save snapshot | HTTP 200, `rolledBack=true`, `revision=5`, `activeProfile=DEFAULT` |
 
 Evidence: `/home/petr/git/enr-221126/config-validation-evidence/evidence/cross_surface_persistence.json`.
@@ -243,7 +243,7 @@ Evidence: `/home/petr/git/enr-221126/config-validation-evidence/evidence/cross_s
 
 Note: system `mvn` 3.8.7 + Tycho 5 fails in this environment; the project wrapper `./mvnw` with Java 25 is used as established for this repository.
 
-The build updated generated files under `plugins/*/target/` and the product output (for example `plugins/eu.kalafatic.dcode.ui/target/*`, `plugins/eu.kalafatic.dcode.ui.inference/target/*`, `plugins/org.slf4j.nop/target/*`). These are build artifacts, not source changes; they were preserved.
+The build updated generated files under `plugins/*/target/` and the product output (for example `plugins/eu.kalafatic.evocode.ui/target/*`, `plugins/eu.kalafatic.evocode.ui.inference/target/*`, `plugins/org.slf4j.nop/target/*`). These are build artifacts, not source changes; they were preserved.
 
 ---
 
@@ -251,13 +251,13 @@ The build updated generated files under `plugins/*/target/` and the product outp
 
 ### 7.1 Configuration test class
 
-`tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/EvoCodeConfigurationServiceTest.java` — **6 tests, 0 failures, 0 errors**:
+`tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/config/EvoCodeConfigurationServiceTest.java` — **6 tests, 0 failures, 0 errors**:
 
 1. `builtInDefaultsOwnershipAndValidation` — ownership, schema version, sections, built-in profiles, built-in agent roles, read-only roles have `write=false` and `osWorkspaceIsolation=required`, validation valid, no ENR sections `runtime`/`security`.
 2. `persistenceRevisionRollbackResetAndProfiles` — revision increment, restart persistence from disk, stale revision rejection, backup + rollback, custom profile effective override, export, reset defaults, import.
 3. `validationRejectsUnsafeReadOnlyAgentAndBadReservations` — rejects read-only agent write permission, invalid context input budget, blank provider endpoint; invalid save leaves revision untouched.
 4. `negotiationWithActualHttpRuntimeContract` — real HTTP interaction with an ENR-compatible HTTP endpoint (not a Java mock of the service): MiMo 32768 → `READY`, effective 32768, available input 28672, harness effective input 24576; MiMo 65536 → `CONFLICT`, conflict owned by ENR.
-5. `realHttpConfigApiAndSharedClientLifecycle` — starts real `DCodeApi` + `DCodeHttpServer` on a real port, uses shared `DCodeApiClient` over real HTTP: snapshot, save, validate, negotiation, export, backups, rollback, PUT body transport, HTTP 409 stale revision conflict.
+5. `realHttpConfigApiAndSharedClientLifecycle` — starts real `EvoCodeApi` + `EvoCodeHttpServer` on a real port, uses shared `EvoCodeApiClient` over real HTTP: snapshot, save, validate, negotiation, export, backups, rollback, PUT body transport, HTTP 409 stale revision conflict.
 6. `webConfigurationAssetsDeliveredWithRequiredTabs` — verifies all ten required tab labels and configuration JS/CSS assets are delivered from the server bundle, plus `settings.html` link.
 
 ### 7.2 Full test run
@@ -270,13 +270,13 @@ The build updated generated files under `plugins/*/target/` and the product outp
 
 ### 7.3 Live cross-system validation used by this report
 
-The isolated EVO-Code headless server (`product/.../dcode-headless`) was started on `127.0.0.1:29790` with:
+The isolated EVO-Code headless server (`product/.../evo-code-headless`) was started on `127.0.0.1:29790` with:
 
 ```text
 -vm /usr/lib/jvm/java-25-openjdk-amd64/bin/java
 -data /tmp/opencode/evocode_config_validation/workspace
--Ddcode.home=/tmp/opencode/evocode_config_validation
--Ddcode.enr.endpoint=http://127.0.0.1:29781
+-Devo-code.home=/tmp/opencode/evocode_config_validation
+-Devo-code.enr.endpoint=http://127.0.0.1:29781
 ```
 
 The real ENR validation server on `127.0.0.1:29781` (isolated from production ENR on `28780`, PID `3242766` untouched) provided the negotiation endpoint. EVO-Code negotiation results:
@@ -299,26 +299,26 @@ Evidence: `/home/petr/git/enr-221126/config-validation-evidence/evidence/negotia
 
 ### New EVO-Code files
 
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/system/EvoCodeConfigurationService.java`
-- `plugins/eu.kalafatic.dcode.server/web/config.html`
-- `plugins/eu.kalafatic.dcode.server/web/css/config.css`
-- `plugins/eu.kalafatic.dcode.server/web/js/config.js`
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/EvoCodeConfigurationPanel.java`
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/views/EvoCodeConfigurationView.java`
-- `tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/EvoCodeConfigurationServiceTest.java`
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/system/EvoCodeConfigurationService.java`
+- `plugins/eu.kalafatic.evocode.server/web/config.html`
+- `plugins/eu.kalafatic.evocode.server/web/css/config.css`
+- `plugins/eu.kalafatic.evocode.server/web/js/config.js`
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/EvoCodeConfigurationPanel.java`
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/views/EvoCodeConfigurationView.java`
+- `tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/config/EvoCodeConfigurationServiceTest.java`
 
 ### Modified EVO-Code source/config files
 
-- `plugins/eu.kalafatic.dcode.client/src/eu/kalafatic/dcode/client/DCodeApiClient.java` — configuration client methods.
-- `plugins/eu.kalafatic.dcode.config/META-INF/MANIFEST.MF` — exports `eu.kalafatic.dcode.config.system`.
-- `plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/internal/ConfigActivator.java` — registers `EvoCodeConfigurationService`.
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeApi.java` — `/api/v1/config*` routing, string-JSON facade, 409 conflict mapping.
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/DCodeHttpServer.java` — PUT body reading support.
-- `plugins/eu.kalafatic.dcode.server/src/eu/kalafatic/dcode/server/internal/ServerActivator.java` — injects configuration service supplier.
-- `plugins/eu.kalafatic.dcode.server/web/index.html` — Configuration navigation link.
-- `plugins/eu.kalafatic.dcode.server/web/settings.html` — Configuration link.
-- `plugins/eu.kalafatic.dcode.ui/plugin.xml` — registers configuration view.
-- `plugins/eu.kalafatic.dcode.ui/src/eu/kalafatic/dcode/ui/DCodePerspectiveFactory.java` — adds configuration view shortcut.
+- `plugins/eu.kalafatic.evocode.client/src/eu/kalafatic/evocode/client/EvoCodeApiClient.java` — configuration client methods.
+- `plugins/eu.kalafatic.evocode.config/META-INF/MANIFEST.MF` — exports `eu.kalafatic.evocode.config.system`.
+- `plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/internal/ConfigActivator.java` — registers `EvoCodeConfigurationService`.
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeApi.java` — `/api/v1/config*` routing, string-JSON facade, 409 conflict mapping.
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/EvoCodeHttpServer.java` — PUT body reading support.
+- `plugins/eu.kalafatic.evocode.server/src/eu/kalafatic/evocode/server/internal/ServerActivator.java` — injects configuration service supplier.
+- `plugins/eu.kalafatic.evocode.server/web/index.html` — Configuration navigation link.
+- `plugins/eu.kalafatic.evocode.server/web/settings.html` — Configuration link.
+- `plugins/eu.kalafatic.evocode.ui/plugin.xml` — registers configuration view.
+- `plugins/eu.kalafatic.evocode.ui/src/eu/kalafatic/evocode/ui/EvoCodePerspectiveFactory.java` — adds configuration view shortcut.
 
 No destructive Git operations were performed; no commit/push/reset/checkout/clean was run.
 
@@ -331,7 +331,7 @@ No destructive Git operations were performed; no commit/push/reset/checkout/clea
 3. **Live tests skipped by default:** `RealModelEndToEndTest`, `EnrLiveIntegrationTest` (one case), `DeepSeekLiveSmokeTest`, `LiveOllamaTest` remain skipped in the full `verify` run because live model properties are not enabled by default. The new `EvoCodeConfigurationServiceTest` uses real HTTP servers and a real ENR-compatible contract endpoint, not mocked Java services, and additionally the manual validation used the real isolated ENR server.
 4. **RCP screenshot capture** uses the standalone SWT shell harness for automated PNGs because the Tycho build produces the headless server product and there is no interactive Eclipse workbench product launched in this environment. The registered Eclipse `ViewPart` is compiled and covered by `RcpWorkbenchSmokeTest`/bundle resolution tests; the same `EvoCodeConfigurationPanel` renders both the view and the harness.
 5. **Web screenshot capture** uses SWT Browser on `DISPLAY=:1` against the live validation server; the two EVO-Code tabs captured are Overview and Context (all ten tabs are present in HTML/JS and verified by test and RCP screenshots).
-6. **PUT support change in `DCodeHttpServer.readBody`** was required because NanoHTTPD stores PUT bodies in a temporary `content` file instead of `postData`; this was implemented and covered by the new real-HTTP test. It is a minimal shared-server transport fix, not a configuration-specific parallel path.
+6. **PUT support change in `EvoCodeHttpServer.readBody`** was required because NanoHTTPD stores PUT bodies in a temporary `content` file instead of `postData`; this was implemented and covered by the new real-HTTP test. It is a minimal shared-server transport fix, not a configuration-specific parallel path.
 7. **Generated build artifacts** under `plugins/*/target/` and product directories were modified by the required Maven/Tycho builds; they are not hand-edited source changes.
 
 ---
@@ -352,7 +352,7 @@ No destructive Git operations were performed; no commit/push/reset/checkout/clea
    ```bash
    JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ./mvnw -o verify
    ```
-4. Start the headless EVO-Code server against an isolated data directory (for example `/tmp/opencode/evocode_config_validation`) with `-Ddcode.home=<dir>` and optionally `-Ddcode.enr.endpoint=http://127.0.0.1:<ENR-validation-port>`. Open `http://127.0.0.1:29790/config.html` (port depends on `dcode-config.json`).
+4. Start the headless EVO-Code server against an isolated data directory (for example `/tmp/opencode/evocode_config_validation`) with `-Devo-code.home=<dir>` and optionally `-Devo-code.enr.endpoint=http://127.0.0.1:<ENR-validation-port>`. Open `http://127.0.0.1:29790/config.html` (port depends on `evo-code-config.json`).
 5. Exercise the shared API:
    ```bash
    curl -s http://127.0.0.1:29790/api/v1/config | head

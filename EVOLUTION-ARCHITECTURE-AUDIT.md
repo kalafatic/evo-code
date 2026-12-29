@@ -25,14 +25,14 @@ inconsistent · **BROKEN** = defective.
 | Adaptive model routing | IV | `AdaptiveModelSelector`, `ModelPerformanceService` | `AdaptiveModelSelectorTest` (2), `AdaptiveRoutingTest` |
 | Provider substitution | IV | `SessionExecutor.ensureUsable/findSubstitute` | `ModelSubstitutionTest` |
 | Independent evaluation | IV | `EvaluationEngine`, `VerificationService`, `BuildResultService` | `EvolutionEvaluationTest`, `InconclusiveCompletionTest`, `BuildEvidenceTest` |
-| Durable events + replay + SSE | IV | `EventLog`, `SseHub` (Last-Event-ID), `DCodeApi` | `ProcessEventsReplayTest`, `SseReconnectionTest` |
+| Durable events + replay + SSE | IV | `EventLog`, `SseHub` (Last-Event-ID), `EvoCodeApi` | `ProcessEventsReplayTest`, `SseReconnectionTest` |
 | Crash/resume | IV | `SessionRecoveryService`, `SessionExecutor.resume`, `HandoffService` | `CrashRecoveryTest`, `ResumeTest` |
 | **Candidate (independent solution)** | **MISSING** | — | no `Candidate` entity, no isolation, no round/selection |
 | **Candidate isolation** | **MISSING** | — | no per-candidate working environment |
 | **Evolution rounds & lineage** | PART (strategy lineage only) | `Strategy.parentStrategyId` | no candidate lineage/round |
 | **Candidate comparison & winner selection** | MISSING | — | no multi-candidate selection |
 | **Interactive intervention lifecycle** | MISSING | — | no intervention entity/classification/revision binding |
-| **TEIP intervention/evolution contracts** | PART | `DCodeApi`, `SseHub`, `/events` replay | no intervention or candidate TEIP schemas |
+| **TEIP intervention/evolution contracts** | PART | `EvoCodeApi`, `SseHub`, `/events` replay | no intervention or candidate TEIP schemas |
 
 Real-LLM validation: `RealModelEndToEndTest` passes against local `llama3.2:3b` (trivial
 single-turn). Deterministic multi-agent/evaluation tests use `FakeLlmProvider`.

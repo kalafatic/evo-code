@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>eu.kalafatic.evocode</groupId>
+        <artifactId>eu.kalafatic.evocode.parent</artifactId>
+        <version>2.6.12-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>eu.kalafatic.evocode.tests</artifactId>
+    <packaging>eclipse-test-plugin</packaging>
+    <name>EVO-Code - Tests</name>
+
+    <properties>
+        <!-- Live-integration endpoints. Override on the command line:
+             mvn verify -Devo-code.enr.endpoint=http://127.0.0.1:28780 -Devo-code.live.model=qwen3.8-32k:latest -->
+        <evo-code.enr.endpoint>http://127.0.0.1:28780</evo-code.enr.endpoint>
+        <evo-code.live.model></evo-code.live.model>
+        <evo-code.live.deepseek>false</evo-code.live.deepseek>
+    </properties>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.eclipse.tycho</groupId>
+                <artifactId>tycho-surefire-plugin</artifactId>
+                <version>${tycho.version}</version>
+                <configuration>
+                    <useUIHarness>false</useUIHarness>
+                    <useUIThread>false</useUIThread>
+                    <appArgLine>-Dosgi.clean=true</appArgLine>
+                    <systemProperties>
+                        <evo-code.enr.endpoint>${evo-code.enr.endpoint}</evo-code.enr.endpoint>
+                        <evo-code.live.model>${evo-code.live.model}</evo-code.live.model>
+                        <evo-code.live.deepseek>${evo-code.live.deepseek}</evo-code.live.deepseek>
+                    </systemProperties>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,4 +1,4 @@
-# DCode Inference Workspace (OpenCode-like AI coding chat)
+# EVO-Code Inference Workspace (OpenCode-like AI coding chat)
 
 ## Purpose
 
@@ -8,7 +8,7 @@ navigation, workspace search and execution status — no separate dialogs requir
 
 ## Architecture
 
-New presentation bundle **`eu.kalafatic.dcode.ui.inference`** (backend-agnostic, SWT-only):
+New presentation bundle **`eu.kalafatic.evocode.ui.inference`** (backend-agnostic, SWT-only):
 
 - `ChatWorkspaceComposite` — assembles the workspace: toolbar + conversation + search
   row + composer + session navigator (sash layout).
@@ -21,9 +21,9 @@ New presentation bundle **`eu.kalafatic.dcode.ui.inference`** (backend-agnostic,
   Clear / Send / Stop / Run task.
 - `ToolbarBuilder`, `SessionListPanel`, `SearchPanel`.
 
-Product side: `eu.kalafatic.dcode.ui.views.InferenceWorkspaceView` (view id
-`eu.kalafatic.dcode.ui.views.inference`) implements the backend over the DCode HTTP
-API. It is the default right-side view of the DCode perspective.
+Product side: `eu.kalafatic.evocode.ui.views.InferenceWorkspaceView` (view id
+`eu.kalafatic.evocode.ui.views.inference`) implements the backend over the EVO-Code HTTP
+API. It is the default right-side view of the EVO-Code perspective.
 
 ## Execution flow
 
@@ -46,17 +46,17 @@ API. It is the default right-side view of the DCode perspective.
 
 - `SessionService.renameSession/deleteSession` (+ SQLite/in-memory impls,
   `POST /sessions/{id}/rename`, `DELETE /sessions/{id}`).
-- `DCodeEventType.MESSAGE_PARTIAL`; `ToolCallingAgentLoop` streams completions
+- `EvoCodeEventType.MESSAGE_PARTIAL`; `ToolCallingAgentLoop` streams completions
   through `RuntimeRegistry.stream` when available (fallback: blocking complete).
   `EventLog` excludes MESSAGE_PARTIAL from durable storage.
 - Conversation profile registry: `config.profile.*` (`<dataDir>/profiles.json`,
   built-in Default/Concise/Explaining), bound as
-  `{"source":"DCODE_CONVERSATION_PROFILE"}` SYSTEM sections rendered into the
+  `{"source":"EVO_CODE_CONVERSATION_PROFILE"}` SYSTEM sections rendered into the
   agent system prompt; endpoints under `/api/v1/profiles`.
 - `POST /sessions/{id}/start` accepts `agentId`/`profileId` and re-binds them
   (only when changed) so toolbar selections affect every submission.
 
 ## Constraints
 
-- DCode UI knows nothing about Git; change tracking stays filesystem/tool-based.
+- EVO-Code UI knows nothing about Git; change tracking stays filesystem/tool-based.
 - No new dependencies; markdown rendering is SWT-native.

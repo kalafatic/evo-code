@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-16
 **Rule:** ONE PLATFORM — THREE ACCESS MODES. The RCP IDE is a presentation layer over
-the existing DCode services. No second session manager, agent engine, tool engine, git
+the existing EVO-Code services. No second session manager, agent engine, tool engine, git
 implementation, persistence layer, execution lifecycle or Java tooling.
 
 ---
@@ -16,7 +16,7 @@ ToolEngine, SessionExecutor), `java.tooling` (headless Eclipse workspace + 13 JD
 tools), `persistence` (SQLite, durable services), `server` (NanoHTTPD, `/api/v1`, SSE,
 packaged web UI). Service contracts: `SessionService`, `WorkspaceService`,
 `ReviewService`, `ProviderRegistry`, `ToolRegistry`, `ToolEngine`, `RepositoryOperations`,
-`ConfigurationService`, `EventBus`, `DCodeLifecycle`.
+`ConfigurationService`, `EventBus`, `EvoCodeLifecycle`.
 
 ## 2. Existing RCP implementation
 
@@ -29,10 +29,10 @@ core.resources, core.filebuffers, jface.text, org.eclipse.ui via the RCP feature
 
 | Bundle | Responsibility | SWT |
 |---|---|---|
-| `eu.kalafatic.dcode.client` (new) | HTTP API client (`DCodeApiClient`) + SSE client (`DCodeSseClient`) with typed domain mapping onto the core model; JDK HttpClient + Jackson. Shared by any JVM client. | no |
-| `eu.kalafatic.dcode.ui` (new) | Eclipse RCP workbench: `IApplication`, `WorkbenchAdvisor`, perspective, views (workspace/sessions/chat/activity/console/tools/changes/providers/connection), source editor (JFace text infrastructure + Java syntax highlighting), diff editor, harness `MultiPageEditor` (HTML/SWT-Browser Inference + Settings pages), commands, menus, status line. | yes |
-| `eu.kalafatic.dcode.feature` (new) | Feature aggregating all DCode bundles (+ client, ui) | — |
-| `eu.kalafatic.dcode.product` (new) | `eclipse-repository` with the RCP product (and a headless product) | — |
+| `eu.kalafatic.evocode.client` (new) | HTTP API client (`EvoCodeApiClient`) + SSE client (`EvoCodeSseClient`) with typed domain mapping onto the core model; JDK HttpClient + Jackson. Shared by any JVM client. | no |
+| `eu.kalafatic.evocode.ui` (new) | Eclipse RCP workbench: `IApplication`, `WorkbenchAdvisor`, perspective, views (workspace/sessions/chat/activity/console/tools/changes/providers/connection), source editor (JFace text infrastructure + Java syntax highlighting), diff editor, harness `MultiPageEditor` (HTML/SWT-Browser Inference + Settings pages), commands, menus, status line. | yes |
+| `eu.kalafatic.evocode.feature` (new) | Feature aggregating all EVO-Code bundles (+ client, ui) | — |
+| `eu.kalafatic.evocode.product` (new) | `eclipse-repository` with the RCP product (and a headless product) | — |
 
 ## 4. Bundle dependency graph
 
@@ -60,17 +60,17 @@ UI consumes `js/api.js`.
 
 ## 6. Local runtime connection model
 
-The RCP product includes the full DCode bundle set (including `server`). At startup the
+The RCP product includes the full EVO-Code bundle set (including `server`). At startup the
 bundle activators initialize the platform exactly as the headless runtime does;
 `ServerActivator` binds the HTTP server on the configured address (default
-127.0.0.1, port configured or allocated) and publishes `dcode.server.port`. The UI
-reads that system property and points its `DCodeApiClient` at
+127.0.0.1, port configured or allocated) and publishes `evo-code.server.port`. The UI
+reads that system property and points its `EvoCodeApiClient` at
 `http://127.0.0.1:<port>`. No second initialization path, no duplicated services —
 the workbench and the HTTP server share one OSGi runtime.
 
 ## 7. Remote runtime connection model
 
-The same `DCodeApiClient` targets a user-configured base URL (Connection dialog /
+The same `EvoCodeApiClient` targets a user-configured base URL (Connection dialog /
 preference). Remote repository paths are server-side strings — the UI treats them as
 opaque and never assumes local filesystem access; file contents arrive via the files
 endpoint. Status bar shows the runtime mode and health.
@@ -84,27 +84,27 @@ endpoint. RCP↔Web cross-client scenarios are covered by dedicated tests (WP5.1
 
 ## 9. Event integration
 
-`DCodeSseClient` implements the documented SSE contract (monotonic ids, per-session
+`EvoCodeSseClient` implements the documented SSE contract (monotonic ids, per-session
 filtering, keep-alive). Reconnection: exponential backoff, id dedupe, then
 authoritative re-fetch (`GET /sessions/{id}`, messages, changes). Events are processed
 off the UI thread; coalesced UI updates avoid refresh storms.
 
 ## 10. Editor integration
 
-- **DCode source editor** (both modes): JFace `SourceViewer` + `LineNumberRulerColumn`
+- **EVO-Code source editor** (both modes): JFace `SourceViewer` + `LineNumberRulerColumn`
   + a `RuleBasedScanner` Java highlighter; content from the files endpoint; saving via
   the audited `write_file` tool; navigation to file:line from diagnostics/references.
 - **Diff editor**: read-only diff presentation for the changes endpoint data.
-- **Harness MultiPageEditor** (`eu.kalafatic.dcode.ui.editors.multi`, the main working
+- **Harness MultiPageEditor** (`eu.kalafatic.evocode.ui.editors.multi`, the main working
   area, EVO-aligned): opened automatically at startup (`WorkbenchAdvisor.postStartup`;
   a stable input makes restoration/re-open converge on one part — no duplicates).
-  Two pages: **Web** (initial) — an SWT Browser hosting the actual DCode web
+  Two pages: **Web** (initial) — an SWT Browser hosting the actual EVO-Code web
   application over its HTTP endpoint (same frontend, harness, inference, sessions,
   streaming and tool calling as an external browser; bounded non-blocking readiness
   wait with a Reload action) — and **Settings** — the desktop-specific configuration
   page (backend defaults/enablement via the existing API bridge). No second frontend
   exists; the server bundle is activated early (`ServerRuntimeBoot`, background,
-  layering-safe). The boot hook self-starts every DCode platform bundle
+  layering-safe). The boot hook self-starts every EVO-Code platform bundle
   (core → config → repositories → persistence → harness → java.tooling → server)
   through `Platform.getBundle(name)` + `start()` + activator-class load, so the
   OSGi service chain and the web application come up regardless of the launch
@@ -137,14 +137,14 @@ user-initiated):
 
 ## 13. Testing strategy
 
-1. **Client unit tests** (`eu.kalafatic.dcode.tests`): `DCodeApiClient` against a real
-   embedded DCode HTTP stack (same pattern as WP5.9 `WebUiIntegrationTest`): sessions,
+1. **Client unit tests** (`eu.kalafatic.evocode.tests`): `EvoCodeApiClient` against a real
+   embedded EVO-Code HTTP stack (same pattern as WP5.9 `WebUiIntegrationTest`): sessions,
    repositories, tools, files, changes, git endpoints, SSE frames, auth.
 2. **Cross-client tests**: one headless backend + two independent API clients
    (client A = "Web", client B = "RCP client") executing the mandatory scenarios
    (create/continue/observe/restart/multi-repo/tooling).
 3. **RCP runtime test**: Tycho surefire UI execution (`useUIHarness=true`, real X
-   display) that creates the workbench with `DCodeWorkbenchAdvisor`, asserts the
+   display) that creates the workbench with `EvoCodeWorkbenchAdvisor`, asserts the
    perspective and views exist, and performs a full local-mode workflow
    (connect → workspace → session → task monitor via client) — proving the RCP
    product actually starts.

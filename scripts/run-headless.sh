@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DCode - Headless Server Starter
+# EVO-Code - Headless Server Starter
 
 set -euo pipefail
 
@@ -17,11 +17,11 @@ if [[ "${JAVA_MAJOR}" != "21" ]]; then
     exit 1
 fi
 
-PRODUCT_DIR="product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64"
-LAUNCHER="${PRODUCT_DIR}/dcode-headless"
+PRODUCT_DIR="product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64"
+LAUNCHER="${PRODUCT_DIR}/evo-code-headless"
 
 if [[ ! -x "${LAUNCHER}" ]]; then
-    echo "DCode headless product not found: ${LAUNCHER}" >&2
+    echo "EVO-Code headless product not found: ${LAUNCHER}" >&2
     echo "Run scripts/build.sh first." >&2
     exit 1
 fi

@@ -1,28 +1,28 @@
-# DCode – Agent Instructions
+# EVO-Code – Agent Instructions
 
 ## 1. Project identity
 
-DCode (Darwin Code) is a new, independent Java 21 / Eclipse RCP / Equinox OSGi / Tycho
+EVO-Code (Darwin Code) is a new, independent Java 21 / Eclipse RCP / Equinox OSGi / Tycho
 platform: a native AI coding harness with an Eclipse RCP IDE, an independent headless server
 runtime, a browser interface, multi-repository workspaces, SQLite persistence, and family
 integration (EVO, TRYST, DStudio) through TEIP 1.1 and the FHC harness contract.
 
-Phase 5 of the family project builds DCode. See `PHASE-5-ARCHITECTURE-BASELINE.md` for the
+Phase 5 of the family project builds EVO-Code. See `PHASE-5-ARCHITECTURE-BASELINE.md` for the
 verified architecture, ownership matrix and roadmap.
 
 ## 2. Repository layout
 
 ```
-pom.xml                     Tycho parent (groupId eu.kalafatic.dcode, 0.1.0-SNAPSHOT)
-targetplatform/eu.kalafatic.dcode.target   Eclipse 2024-03 target + JUnit 5.10.2
-plugins/eu.kalafatic.dcode.core            Core: domain model, events, lifecycle, ports, config
-plugins/eu.kalafatic.dcode.java.tooling    JDT/PDE tooling (see PHASE-5-WP-5.6-JDT-IMPLEMENTATION-REPORT.md)
-plugins/eu.kalafatic.dcode.server/web      Web UI assets (see PHASE-5-WP-5.9-IMPLEMENTATION-REPORT.md)
-plugins/eu.kalafatic.dcode.client          API/SSE client (JVM clients, incl. RCP)
-plugins/eu.kalafatic.dcode.ui              Eclipse RCP IDE (see PHASE-5-WP-5.10-IMPLEMENTATION-REPORT.md)
+pom.xml                     Tycho parent (groupId eu.kalafatic.evocode, 0.1.0-SNAPSHOT)
+targetplatform/eu.kalafatic.evocode.target   Eclipse 2024-03 target + JUnit 5.10.2
+plugins/eu.kalafatic.evocode.core            Core: domain model, events, lifecycle, ports, config
+plugins/eu.kalafatic.evocode.java.tooling    JDT/PDE tooling (see PHASE-5-WP-5.6-JDT-IMPLEMENTATION-REPORT.md)
+plugins/eu.kalafatic.evocode.server/web      Web UI assets (see PHASE-5-WP-5.9-IMPLEMENTATION-REPORT.md)
+plugins/eu.kalafatic.evocode.client          API/SSE client (JVM clients, incl. RCP)
+plugins/eu.kalafatic.evocode.ui              Eclipse RCP IDE (see PHASE-5-WP-5.10-IMPLEMENTATION-REPORT.md)
 features/, product/                        Feature + materialized RCP/headless products
-plugins/eu.kalafatic.dcode.*               additional bundles (added per work package)
-tests/eu.kalafatic.dcode.tests             Tycho surefire tests (JUnit 5)
+plugins/eu.kalafatic.evocode.*               additional bundles (added per work package)
+tests/eu.kalafatic.evocode.tests             Tycho surefire tests (JUnit 5)
 ```
 
 ## 3. Build commands (verified)
@@ -71,6 +71,6 @@ repositories.
 
 ## 7. Port conventions (family standard, confirmed)
 
-DCode occupies the 48xxx range: HTTP 48080 (fallback range 500), management 48380, aux 48680.
+EVO-Code occupies the 48xxx range: HTTP 48080 (fallback range 500), management 48380, aux 48680.
 DStudio owns the 58xxx block (TEIP 58080); both products run simultaneously without collision.
 Configured values always win; occupied ports fall back through `PortAllocator`.
