@@ -551,9 +551,21 @@ public final class MultiAgentRuntime {
         // shell/build/test processes run under OS read-only workspace isolation.
         boolean readOnly = isReadOnlyRole(task.role());
         services.put("readOnly", readOnly);
+        services.put("isolatedContext", true);
+        String permissionBrief = readOnly
+                ? "Read-only role: do not modify source or workspace; delegate_task is disabled."
+                : "Writable role: modify only within the delegated task scope; coordinate "
+                + "file ownership and preserve unrelated user changes.";
+        services.put("isolatedContextBrief", "Role: " + task.role().name() + "\n"
+                + "Delegated task: " + task.task() + "\n"
+                + "Permissions: " + permissionBrief + "\n"
+                + "Output contract: return a concise summary and verification evidence; "
+                + "parent will independently integrate and validate results.");
         services.put("delegationDepth", context.delegationDepth() + 1);
-        services.put("delegationAllowed", !readOnly
-                || task.role() == AgentRole.ARCHITECT);
+        // Read-only roles (ARCHITECT, TESTER, REVIEWER) may never delegate: a child
+        // could otherwise bypass the parent's read-only boundary by running a writable
+        // role (MAIN/BUILD) on the shared workspace.
+        services.put("delegationAllowed", !readOnly);
         String structured = latestStructuredMetadata(sessionId);
         if (structured != null && !structured.isBlank()) {
             services.put("structuredInputJson", structured);
@@ -655,17 +667,22 @@ public final class MultiAgentRuntime {
                 delegationState);
     }
 
-    /** File paths a specific agent run mutated via write_file/edit_file tool calls. */
+    /**
+     * File paths a specific agent run (including any nested descendant runs it
+     * delegated) mutated via write_file/edit_file tool calls.
+     */
     private List<String> producedFiles(String sessionId, String runId) {
         ToolEngine engine = toolEngineSupplier.get();
         if (engine == null) {
             return List.of();
         }
+        java.util.Set<String> runIds = descendantRunIds(sessionId, runId);
         List<String> files = new ArrayList<>();
         for (ToolCall call : engine.callsOf(sessionId)) {
             if (!MUTATING_TOOLS.contains(call.toolName())
                     || call.state() != ExecutionState.COMPLETED
-                    || !runId.equals(call.agentRunId())) {
+                    || call.agentRunId() == null
+                    || !runIds.contains(call.agentRunId())) {
                 continue;
             }
             String path = extractPath(call.argumentsJson());
@@ -674,6 +691,43 @@ public final class MultiAgentRuntime {
             }
         }
         return files;
+    }
+
+    /**
+     * Resolves the agent run id plus every descendant run id created through the
+     * durable delegation store (parentAgentRunId → agentRunId hierarchy).
+     */
+    private java.util.Set<String> descendantRunIds(String sessionId, String rootRunId) {
+        java.util.Set<String> runIds = new java.util.LinkedHashSet<>();
+        if (rootRunId != null && !rootRunId.isBlank()) {
+            runIds.add(rootRunId);
+        }
+        DelegationService service = delegationSupplier.get();
+        if (service == null) {
+            return runIds;
+        }
+        List<Delegation> delegations;
+        try {
+            delegations = service.listBySession(sessionId);
+        } catch (RuntimeException e) {
+            return runIds;
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (Delegation delegation : delegations) {
+                String childRunId = delegation.agentRunId();
+                if (childRunId == null || childRunId.isBlank()
+                        || runIds.contains(childRunId)) {
+                    continue;
+                }
+                if (runIds.contains(delegation.parentAgentRunId())) {
+                    runIds.add(childRunId);
+                    changed = true;
+                }
+            }
+        }
+        return runIds;
     }
 
     private static final Set<String> MUTATING_TOOLS = Set.of("write_file", "edit_file");

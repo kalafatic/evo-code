@@ -712,5 +712,175 @@ public final class SchemaMigrationService {
                         s.execute("CREATE INDEX idx_eto_events_workflow ON eto_events(workflow_id, created_at)");
                     }
                 }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 18;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Unified adaptive intelligence artifacts and scoped experience/candidate
+                    // metadata. Forward-only, additive; existing rows receive safe defaults.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("CREATE TABLE intent_specs("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "task TEXT NOT NULL DEFAULT '',"
+                                + "objective TEXT NOT NULL DEFAULT '',"
+                                + "expected_outcome TEXT NOT NULL DEFAULT '',"
+                                + "task_class TEXT NOT NULL DEFAULT 'GENERIC',"
+                                + "complexity INTEGER NOT NULL DEFAULT 1,"
+                                + "ambiguity REAL NOT NULL DEFAULT 0,"
+                                + "confidence REAL NOT NULL DEFAULT 0.5,"
+                                + "status TEXT NOT NULL DEFAULT 'ANALYZED',"
+                                + "requirements_json TEXT NOT NULL DEFAULT '[]',"
+                                + "assumptions_json TEXT NOT NULL DEFAULT '[]',"
+                                + "open_questions_json TEXT NOT NULL DEFAULT '[]',"
+                                + "provenance TEXT NOT NULL DEFAULT 'DETERMINISTIC_ANALYSIS',"
+                                + "created_at INTEGER NOT NULL,"
+                                + "updated_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_intent_specs_session ON intent_specs(session_id, updated_at)");
+                        s.execute("CREATE TABLE strategy_decisions("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "strategy TEXT NOT NULL,"
+                                + "task_class TEXT NOT NULL DEFAULT 'GENERIC',"
+                                + "complexity INTEGER NOT NULL DEFAULT 1,"
+                                + "ambiguity REAL NOT NULL DEFAULT 0,"
+                                + "evolution_pressure INTEGER NOT NULL DEFAULT 0,"
+                                + "opportunity_score REAL NOT NULL DEFAULT 0,"
+                                + "reason TEXT NOT NULL DEFAULT '',"
+                                + "plan_summary TEXT NOT NULL DEFAULT '',"
+                                + "created_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_strategy_decisions_session ON strategy_decisions(session_id, created_at)");
+                        s.execute("CREATE TABLE evolution_opportunities("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "score REAL NOT NULL DEFAULT 0,"
+                                + "uncertainty REAL NOT NULL DEFAULT 0,"
+                                + "alternative_count INTEGER NOT NULL DEFAULT 0,"
+                                + "expected_improvement REAL NOT NULL DEFAULT 0,"
+                                + "experiment_cost REAL NOT NULL DEFAULT 0,"
+                                + "measurability REAL NOT NULL DEFAULT 0,"
+                                + "wrong_choice_risk REAL NOT NULL DEFAULT 0,"
+                                + "resources_available REAL NOT NULL DEFAULT 0,"
+                                + "historical_evidence REAL NOT NULL DEFAULT 0,"
+                                + "reasons_json TEXT NOT NULL DEFAULT '[]',"
+                                + "created_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_opportunities_session ON evolution_opportunities(session_id, created_at)");
+                        s.execute("CREATE TABLE exploration_budgets("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "evolution_pressure INTEGER NOT NULL DEFAULT 0,"
+                                + "max_candidates INTEGER NOT NULL DEFAULT 0,"
+                                + "max_generations INTEGER NOT NULL DEFAULT 0,"
+                                + "max_parallel_agents INTEGER NOT NULL DEFAULT 1,"
+                                + "max_model_requests INTEGER NOT NULL DEFAULT 0,"
+                                + "max_tokens INTEGER NOT NULL DEFAULT 0,"
+                                + "max_elapsed_seconds INTEGER NOT NULL DEFAULT 0,"
+                                + "max_cpu_percent REAL NOT NULL DEFAULT 100,"
+                                + "max_gpu_memory_mb REAL NOT NULL DEFAULT 0,"
+                                + "max_host_memory_mb REAL NOT NULL DEFAULT 0,"
+                                + "used_candidates INTEGER NOT NULL DEFAULT 0,"
+                                + "used_generations INTEGER NOT NULL DEFAULT 0,"
+                                + "used_parallel_agents INTEGER NOT NULL DEFAULT 0,"
+                                + "used_model_requests INTEGER NOT NULL DEFAULT 0,"
+                                + "used_tokens INTEGER NOT NULL DEFAULT 0,"
+                                + "used_elapsed_seconds INTEGER NOT NULL DEFAULT 0,"
+                                + "status TEXT NOT NULL DEFAULT 'INACTIVE',"
+                                + "stop_reason TEXT NOT NULL DEFAULT '',"
+                                + "created_at INTEGER NOT NULL,"
+                                + "updated_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_budgets_session ON exploration_budgets(session_id, updated_at)");
+                        s.execute("CREATE TABLE progress_snapshots("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "sequence INTEGER NOT NULL DEFAULT 0,"
+                                + "workspace_fingerprint TEXT NOT NULL DEFAULT '',"
+                                + "build_status TEXT NOT NULL DEFAULT 'UNKNOWN',"
+                                + "test_status TEXT NOT NULL DEFAULT 'UNKNOWN',"
+                                + "evaluation_verdict TEXT NOT NULL DEFAULT '',"
+                                + "findings_hash TEXT NOT NULL DEFAULT '',"
+                                + "plan_revision INTEGER NOT NULL DEFAULT 0,"
+                                + "signals_json TEXT NOT NULL DEFAULT '[]',"
+                                + "no_progress_count INTEGER NOT NULL DEFAULT 0,"
+                                + "action TEXT NOT NULL DEFAULT 'CONTINUE',"
+                                + "rationale TEXT NOT NULL DEFAULT '',"
+                                + "created_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_progress_session ON progress_snapshots(session_id, sequence)");
+                        s.execute("CREATE TABLE reasoning_hypotheses("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "statement TEXT NOT NULL,"
+                                + "predictions TEXT NOT NULL DEFAULT '',"
+                                + "status TEXT NOT NULL DEFAULT 'PROPOSED',"
+                                + "confidence REAL NOT NULL DEFAULT 0.5,"
+                                + "evidence TEXT NOT NULL DEFAULT '',"
+                                + "parent_id TEXT NOT NULL DEFAULT '',"
+                                + "created_at INTEGER NOT NULL,"
+                                + "updated_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_hypotheses_session ON reasoning_hypotheses(session_id, updated_at)");
+                        s.execute("CREATE TABLE context_snapshots("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "agent_run_id TEXT NOT NULL DEFAULT '',"
+                                + "scope TEXT NOT NULL DEFAULT 'session',"
+                                + "estimated_tokens INTEGER NOT NULL DEFAULT 0,"
+                                + "dropped_messages INTEGER NOT NULL DEFAULT 0,"
+                                + "truncated_messages INTEGER NOT NULL DEFAULT 0,"
+                                + "source_summaries_json TEXT NOT NULL DEFAULT '[]',"
+                                + "conflicts_json TEXT NOT NULL DEFAULT '[]',"
+                                + "stale_items_json TEXT NOT NULL DEFAULT '[]',"
+                                + "created_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_context_snapshots_session ON context_snapshots(session_id, created_at)");
+                        s.execute("CREATE TABLE plan_revisions("
+                                + "id TEXT PRIMARY KEY,"
+                                + "session_id TEXT NOT NULL,"
+                                + "workflow_id TEXT NOT NULL DEFAULT '',"
+                                + "revision INTEGER NOT NULL DEFAULT 1,"
+                                + "reason TEXT NOT NULL DEFAULT 'INITIAL',"
+                                + "preserved_task_ids_json TEXT NOT NULL DEFAULT '[]',"
+                                + "task_ids_json TEXT NOT NULL DEFAULT '[]',"
+                                + "plan_json TEXT NOT NULL DEFAULT '{}',"
+                                + "created_at INTEGER NOT NULL)");
+                        s.execute("CREATE INDEX idx_plan_revisions_session ON plan_revisions(session_id, revision)");
+                        s.execute("ALTER TABLE experiences ADD COLUMN scope TEXT NOT NULL DEFAULT 'GLOBAL'");
+                        s.execute("ALTER TABLE experiences ADD COLUMN workspace_id TEXT NOT NULL DEFAULT ''");
+                        s.execute("ALTER TABLE experiences ADD COLUMN task_class TEXT NOT NULL DEFAULT ''");
+                        s.execute("ALTER TABLE experiences ADD COLUMN conditions TEXT NOT NULL DEFAULT ''");
+                        s.execute("ALTER TABLE experiences ADD COLUMN status TEXT NOT NULL DEFAULT 'ACTIVE'");
+                        s.execute("ALTER TABLE experiences ADD COLUMN supersedes_id TEXT NOT NULL DEFAULT ''");
+                        s.execute("ALTER TABLE experiences ADD COLUMN evidence_hash TEXT NOT NULL DEFAULT ''");
+                        s.execute("ALTER TABLE experiences ADD COLUMN retrieval_count INTEGER NOT NULL DEFAULT 0");
+                        s.execute("ALTER TABLE experiences ADD COLUMN last_used_at TEXT");
+                        s.execute("ALTER TABLE candidates ADD COLUMN genome_json TEXT NOT NULL DEFAULT '{}'");
+                        s.execute("ALTER TABLE candidates ADD COLUMN parent_candidate_ids_json TEXT NOT NULL DEFAULT '[]'");
+                        s.execute("ALTER TABLE candidates ADD COLUMN generation INTEGER NOT NULL DEFAULT 0");
+                        s.execute("ALTER TABLE candidates ADD COLUMN experiment_config_json TEXT NOT NULL DEFAULT '{}'");
+                        s.execute("ALTER TABLE candidates ADD COLUMN resource_consumption_json TEXT NOT NULL DEFAULT '{}'");
+                        s.execute("ALTER TABLE candidates ADD COLUMN fitness_json TEXT NOT NULL DEFAULT '{}'");
+                        s.execute("ALTER TABLE candidates ADD COLUMN acceptance_status TEXT NOT NULL DEFAULT 'UNKNOWN'");
+                        s.execute("ALTER TABLE candidates ADD COLUMN lineage_history_json TEXT NOT NULL DEFAULT '[]'");
+                    }
+                }
+            },
+            new Migration() {
+                @Override
+                public int version() {
+                    return 19;
+                }
+
+                @Override
+                public void apply(Connection connection) throws SQLException {
+                    // Actual measured token breakdown for exploration budgets. Additive;
+                    // existing V18 rows receive zero defaults.
+                    try (Statement s = connection.createStatement()) {
+                        s.execute("ALTER TABLE exploration_budgets ADD COLUMN used_prompt_tokens INTEGER NOT NULL DEFAULT 0");
+                        s.execute("ALTER TABLE exploration_budgets ADD COLUMN used_completion_tokens INTEGER NOT NULL DEFAULT 0");
+                        s.execute("ALTER TABLE exploration_budgets ADD COLUMN used_reasoning_tokens INTEGER NOT NULL DEFAULT 0");
+                    }
+                }
             });
 }

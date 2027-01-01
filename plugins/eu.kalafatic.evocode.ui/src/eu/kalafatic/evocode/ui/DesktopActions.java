@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Desktop-facing actions shared by the menu bar and views: open the web interface
  * in the system browser and open a system terminal in the active workspace. The
- * endpoint/port is always taken from the live connection state, never hardcoded.
+ * endpoint/port is always taken from the live connection state, never harevo-coded.
  */
 public final class DesktopActions {
 

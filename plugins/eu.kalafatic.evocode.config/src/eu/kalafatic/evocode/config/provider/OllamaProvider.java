@@ -28,6 +28,15 @@ import java.util.Set;
  */
 public final class OllamaProvider implements RuntimeAdapter {
 
+    /**
+     * Direct-chat requests without an explicit token limit previously omitted
+     * num_predict; Ollama-compatible shims such as ENR default this to a small value
+     * (256), which reasoning models can exhaust before emitting visible text and
+     * produce an empty response. Use a bounded default; explicit request/config values
+     * always win.
+     */
+    public static final int DEFAULT_MAX_PREDICT = 2048;
+
     public static final String DEFAULT_BASE_URL = "http://127.0.0.1:11434";
 
     private final String providerId;
@@ -522,13 +531,15 @@ public final class OllamaProvider implements RuntimeAdapter {
         return java.util.OptionalInt.empty();
     }
 
-    /** Applies common chat options, including an explicitly configured num_ctx. */
+    /** Applies common chat options, including bounded output and configured num_ctx. */
     private void applyRequestOptions(ObjectNode options, ChatRequest request) {
         if (request.temperature() > 0) {
             options.put("temperature", request.temperature());
         }
         if (request.maxTokens() > 0) {
             options.put("num_predict", request.maxTokens());
+        } else {
+            options.put("num_predict", configuredMaxPredict().orElse(DEFAULT_MAX_PREDICT));
         }
         java.util.OptionalInt configuredContext = configuredContextLength();
         if (configuredContext.isPresent()) {
@@ -536,12 +547,40 @@ public final class OllamaProvider implements RuntimeAdapter {
         }
     }
 
+    /** Optional runtime-configuration override for output tokens (num_predict/maxTokens). */
+    private java.util.OptionalInt configuredMaxPredict() {
+        for (java.util.Map.Entry<String, String> entry : configuration.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue().isBlank()) {
+                continue;
+            }
+            String key = entry.getKey().strip().toLowerCase(java.util.Locale.ROOT)
+                    .replace("_", "").replace("-", "");
+            if (!key.equals("numpredict") && !key.equals("maxpredict")
+                    && !key.equals("maxtokens")) {
+                continue;
+            }
+            try {
+                int parsed = Integer.parseInt(entry.getValue().strip());
+                if (parsed > 0) {
+                    return java.util.OptionalInt.of(parsed);
+                }
+            } catch (NumberFormatException ignored) {
+                // invalid configured value: use default
+            }
+        }
+        return java.util.OptionalInt.empty();
+    }
+
     private ObjectNode writeValue(ChatRequest request) {
         ObjectNode body = new ObjectNode(
                 com.fasterxml.jackson.databind.node.JsonNodeFactory.instance);
         body.put("model", request.model());
         ArrayNode messages = body.putArray("messages");
-        for (ChatMessage message : request.messages()) {
+        // Provider-level canonicalization: a single leading system message containing
+        // every system section in order (content preserved) plus the unchanged
+        // non-system conversation. Ollama accepts this form identically.
+        for (ChatMessage message : SystemMessageNormalizer.normalize(request.messages())) {
             ObjectNode entry = messages.addObject();
             entry.put("role", message.role().name().toLowerCase());
             entry.put("content", message.content());

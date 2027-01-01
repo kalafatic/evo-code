@@ -52,7 +52,7 @@ public final class EvoCodeFileEditor extends EditorPart {
         CompositeRuler ruler = new CompositeRuler();
         LineNumberRulerColumn numbers = new LineNumberRulerColumn();
         // Theme-aware colors: follow the active workbench theme instead of a
-        // hardcoded dark palette.
+        // harevo-coded dark palette.
         numbers.setBackground(parent.getDisplay()
                 .getSystemColor(SWT.COLOR_WIDGET_BACKGROUND));
         numbers.setForeground(parent.getDisplay()

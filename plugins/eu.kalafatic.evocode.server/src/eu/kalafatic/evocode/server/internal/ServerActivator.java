@@ -118,6 +118,8 @@ public final class ServerActivator implements BundleActivator {
                         eventBus));
         api.setCandidateSupplier(() -> services.get(
                 eu.kalafatic.evocode.core.service.CandidateService.class));
+        api.setIntelligenceSupplier(() -> services.get(
+                eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService.class));
         api.setAttachmentSupplier(() -> services.get(
                 eu.kalafatic.evocode.core.service.AttachmentService.class));
         api.setSystemConfigSupplier(() -> services.get(
@@ -155,6 +157,8 @@ public final class ServerActivator implements BundleActivator {
         api.setControlRoom(controlRoom);
         controlRoom.setEventLogSupplier(() -> services.get(
                 eu.kalafatic.evocode.persistence.events.EventLog.class));
+        controlRoom.setIntelligenceSupplier(() -> services.get(
+                eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService.class));
 
         // Graceful shutdown via POST /api/v1/server/shutdown (the thin CLI `stop`).
         api.setShutdownAction(() -> {

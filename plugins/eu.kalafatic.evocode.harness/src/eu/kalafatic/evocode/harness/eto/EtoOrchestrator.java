@@ -18,6 +18,8 @@ import eu.kalafatic.evocode.core.event.EvoCodeEventType;
 import eu.kalafatic.evocode.core.event.EventBus;
 import eu.kalafatic.evocode.core.event.StandardEvent;
 import eu.kalafatic.evocode.core.log.EvoCodeLog;
+import eu.kalafatic.evocode.core.intelligence.PlanRevision;
+import eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService;
 import eu.kalafatic.evocode.core.model.AgentRole;
 import eu.kalafatic.evocode.core.model.Message;
 import eu.kalafatic.evocode.core.model.Session;
@@ -80,6 +82,12 @@ public final class EtoOrchestrator {
         return t;
     });
     private final int maxRepairs;
+    private Supplier<AdaptiveIntelligenceService> intelligenceSupplier = () -> null;
+
+    /** Injects optional adaptive intelligence persistence for versioned plan revisions. */
+    public void setIntelligenceSupplier(Supplier<AdaptiveIntelligenceService> supplier) {
+        this.intelligenceSupplier = supplier == null ? () -> null : supplier;
+    }
 
     public EtoOrchestrator(EtoWorkflowService store,
                            Supplier<WorkspaceService> workspaceSupplier,
@@ -124,16 +132,25 @@ public final class EtoOrchestrator {
 
     public EtoWorkflow createWorkflow(String title, String assignment, String workspaceId,
                                       String providerId, String modelId, boolean autoRun) {
+        return createWorkflow(title, assignment, workspaceId, providerId, modelId, autoRun, 0);
+    }
+
+    /** Creates a workflow with an explicit user Evolution Pressure (0..100). */
+    public EtoWorkflow createWorkflow(String title, String assignment, String workspaceId,
+                                      String providerId, String modelId, boolean autoRun,
+                                      int evolutionPressure) {
         if (assignment == null || assignment.isBlank()) {
             throw new IllegalArgumentException("ETO assignment must not be blank");
         }
         String id = UUID.randomUUID().toString();
         String effectiveTitle = title == null || title.isBlank()
                 ? shorten(assignment.replaceAll("\\s+", " "), 80) : title.trim();
+        int pressure = Math.max(0, Math.min(100, evolutionPressure));
+        String initialMeta = "{\"evolutionPressure\":" + pressure + "}";
         EtoWorkflow wf = store.createWorkflow(new EtoWorkflow(id, effectiveTitle, assignment,
                 workspaceId == null ? "" : workspaceId, "", providerId == null ? "" : providerId,
                 modelId == null ? "" : modelId, EtoState.RECEIVED.name(),
-                EtoStage.REQUIREMENTS.name(), 0, "", "", "", "", "{}", "{}", "{}", "", "", "",
+                EtoStage.REQUIREMENTS.name(), 0, "", "", "", "", "{}", initialMeta, "{}", "", "", "",
                 Instant.now(), Instant.now()));
         publish(id, EvoCodeEventType.ETO_WORKFLOW_CREATED,
                 "{\"workflowId\":\"" + id + "\",\"workspaceId\":\"" + escape(wf.workspaceId())
@@ -393,6 +410,21 @@ public final class EtoOrchestrator {
             wf = transition(wf.id(), EtoState.REQUIREMENTS_ANALYSIS, EtoStage.REQUIREMENTS,
                     "starting requirements analysis");
         }
+        if ((wf.discoveryJson() == null || wf.discoveryJson().isBlank()
+                || "{}".equals(wf.discoveryJson().trim()))
+                && wf.workspaceId() != null && !wf.workspaceId().isBlank()) {
+            try {
+                String pre = discoveryEngine.discover(wf.id(), wf.workspaceId(), wf.assignment());
+                if (pre != null && !pre.isBlank() && !"{}".equals(pre.trim())) {
+                    wf = store.updateWorkflow(updated(wf, wf.stateEnum(), wf.stageEnum(),
+                            wf.completionStatus(), wf.report(), wf.businessAnalysis(),
+                            wf.technicalDesign(), pre, wf.planJson(), wf.resourcePlanJson(),
+                            wf.currentTaskId(), wf.blocker(), wf.lastError(), wf.cycle()));
+                }
+            } catch (RuntimeException ignored) {
+                // discovery is best-effort before clarification; stepDiscovery will retry
+            }
+        }
         List<EtoRequirement> existing = store.requirements(wf.id());
         if (existing.isEmpty()) {
             EtoRequirementsEngine.Result result = requirementsEngine.analyze(wf.id(),
@@ -465,12 +497,15 @@ public final class EtoOrchestrator {
     }
 
     private EtoWorkflow stepDiscovery(EtoWorkflow wf) {
-        String discoveryJson = discoveryEngine.discover(wf.id(), wf.workspaceId(),
-                wf.assignment());
-        wf = store.updateWorkflow(updated(wf, wf.stateEnum(), wf.stageEnum(),
-                wf.completionStatus(), wf.report(), wf.businessAnalysis(), wf.technicalDesign(),
-                discoveryJson, wf.planJson(), wf.resourcePlanJson(), wf.currentTaskId(),
-                wf.blocker(), wf.lastError(), wf.cycle()));
+        if (wf.discoveryJson() == null || wf.discoveryJson().isBlank()
+                || "{}".equals(wf.discoveryJson().trim())) {
+            String discoveryJson = discoveryEngine.discover(wf.id(), wf.workspaceId(),
+                    wf.assignment());
+            wf = store.updateWorkflow(updated(wf, wf.stateEnum(), wf.stageEnum(),
+                    wf.completionStatus(), wf.report(), wf.businessAnalysis(),
+                    wf.technicalDesign(), discoveryJson, wf.planJson(), wf.resourcePlanJson(),
+                    wf.currentTaskId(), wf.blocker(), wf.lastError(), wf.cycle()));
+        }
         return transition(wf.id(), EtoState.RESOURCE_PLANNING, EtoStage.RESOURCE_PLANNING,
                 "discovery completed; planning resources");
     }
@@ -581,11 +616,27 @@ public final class EtoOrchestrator {
                 String trace = "tasks=" + taskIds + "; tests=" + testIds;
                 store.updateRequirement(req.withTraceability(trace));
             }
+            meta.put("planRevision", Math.max(1, meta.path("planRevision").asInt(0) + 1));
+            meta.put("planReason", "INITIAL");
+            ArrayNode planTasks = mapper.createArrayNode();
+            for (EtoTask t : plan.tasks()) {
+                ObjectNode tn = planTasks.addObject();
+                tn.put("id", t.id());
+                tn.put("title", t.title());
+                tn.put("status", t.status());
+                tn.set("dependencies", mapper.valueToTree(t.dependencies()));
+                tn.set("requirementIds", mapper.valueToTree(t.requirementIds()));
+                tn.put("acceptanceCriteria", t.acceptanceCriteria());
+            }
+            meta.set("planTasks", planTasks);
+            String planJson = meta.toString();
             wf = store.updateWorkflow(updated(wf, wf.stateEnum(), wf.stageEnum(),
                     wf.completionStatus(), wf.report(), wf.businessAnalysis(),
-                    wf.technicalDesign(), wf.discoveryJson(), meta.toString(),
+                    wf.technicalDesign(), wf.discoveryJson(), planJson,
                     wf.resourcePlanJson(), wf.currentTaskId(), wf.blocker(), wf.lastError(),
                     wf.cycle()));
+            recordPlanRevision(wf, "INITIAL", List.of(),
+                    plan.tasks().stream().map(EtoTask::id).toList(), planJson);
             event(wf.id(), EvoCodeEventType.ETO_STAGE_TRANSITION,
                     "{\"stage\":\"IMPLEMENTATION_PLANNING\",\"tasks\":" + plan.tasks().size()
                             + "}");
@@ -713,15 +764,18 @@ public final class EtoOrchestrator {
                     ? e.getClass().getSimpleName() : e.getMessage());
         }
         resources.releaseTaskLeases(wf.id(), running.id());
+        if (result.sessionId() != null && !result.sessionId().isBlank()
+                && !result.sessionId().equals(current.sessionId())) {
+            // The workflow references the most recent real task session (tasks are
+            // individually isolated; see SessionEtoTaskExecutor).
+            current = store.updateWorkflow(updated(current, current.stateEnum(),
+                    current.stageEnum(), current.completionStatus(), current.report(),
+                    current.businessAnalysis(), current.technicalDesign(),
+                    current.discoveryJson(), current.planJson(), current.resourcePlanJson(),
+                    current.currentTaskId(), current.blocker(), current.lastError(),
+                    current.cycle(), result.sessionId()));
+        }
         if (result.success()) {
-            if (!result.sessionId().isBlank() && current.sessionId().isBlank()) {
-                current = store.updateWorkflow(updated(current, current.stateEnum(),
-                        current.stageEnum(), current.completionStatus(), current.report(),
-                        current.businessAnalysis(), current.technicalDesign(),
-                        current.discoveryJson(), current.planJson(), current.resourcePlanJson(),
-                        current.currentTaskId(), current.blocker(), current.lastError(),
-                        current.cycle(), result.sessionId()));
-            }
             EtoTask done = running.withStatus("COMPLETED", "", result.evidence());
             store.updateTask(done);
             publish(wf.id(), EvoCodeEventType.ETO_TASK_COMPLETED,
@@ -837,6 +891,20 @@ public final class EtoOrchestrator {
             catch (RuntimeException e) {
                 results.add(EtoTaskExecutor.ExecutionResult.failed(e.getMessage()));
             }
+        }
+        // Keep the workflow pointing at a real task session (each parallel task has
+        // its own isolated session).
+        String batchSessionId = results.stream().map(EtoTaskExecutor.ExecutionResult::sessionId)
+                .filter(id -> id != null && !id.isBlank()).findFirst().orElse("");
+        if (!batchSessionId.isBlank() && !batchSessionId.equals(wf.sessionId())) {
+            EtoWorkflow currentWf = require(wf.id());
+            store.updateWorkflow(updated(currentWf, currentWf.stateEnum(),
+                    currentWf.stageEnum(), currentWf.completionStatus(), currentWf.report(),
+                    currentWf.businessAnalysis(), currentWf.technicalDesign(),
+                    currentWf.discoveryJson(), currentWf.planJson(),
+                    currentWf.resourcePlanJson(), currentWf.currentTaskId(),
+                    currentWf.blocker(), currentWf.lastError(), currentWf.cycle(),
+                    batchSessionId));
         }
         EtoTask failedTask = null;
         String firstError = "";
@@ -1122,15 +1190,43 @@ public final class EtoOrchestrator {
             }
         }
         store.replaceTests(wf.id(), tests);
+        meta.put("planRevision", Math.max(1, meta.path("planRevision").asInt(0) + 1));
+        meta.put("planReason", "REPAIR_TASK");
+        meta.put("lastRepairTaskId", id);
+        String revisionPlanJson = meta.toString();
         EtoWorkflow cur = store.updateWorkflow(updated(wf, wf.stateEnum(), EtoStage.ITERATION,
                 wf.completionStatus(), wf.report(), wf.businessAnalysis(), wf.technicalDesign(),
-                wf.discoveryJson(), meta.toString(), wf.resourcePlanJson(), id,
+                wf.discoveryJson(), revisionPlanJson, wf.resourcePlanJson(), id,
                 wf.blocker(), error, wf.cycle() + 1));
+        List<String> preserved = store.tasks(wf.id()).stream()
+                .filter(t -> "COMPLETED".equals(t.status()))
+                .map(EtoTask::id).toList();
+        recordPlanRevision(cur, "REPAIR_TASK", preserved,
+                store.tasks(wf.id()).stream().map(EtoTask::id).toList(), revisionPlanJson);
         publish(wf.id(), EvoCodeEventType.ETO_RECOVERY,
                 "{\"repairTask\":\"" + id + "\",\"failedTask\":\"" + failedTask.id()
                         + "\",\"classification\":\"" + decision.type() + "\"}");
         return transition(wf.id(), EtoState.RECOVERY, EtoStage.ITERATION,
                 "repair task created: " + id);
+    }
+
+    private void recordPlanRevision(EtoWorkflow wf, String reason,
+                                    List<String> preservedTaskIds, List<String> taskIds,
+                                    String planJson) {
+        AdaptiveIntelligenceService intelligence = intelligenceSupplier.get();
+        if (intelligence == null || wf == null) {
+            return;
+        }
+        try {
+            int revision = 1;
+            ObjectNode meta = meta(wf);
+            revision = Math.max(1, meta.path("planRevision").asInt(1));
+            intelligence.savePlanRevision(new PlanRevision(UUID.randomUUID().toString(),
+                    wf.id(), wf.id(), revision, reason, preservedTaskIds, taskIds,
+                    planJson == null ? "{}" : planJson, System.currentTimeMillis()));
+        } catch (RuntimeException e) {
+            EvoCodeLog.warn("eto", "Plan revision persistence failed: " + e.getMessage());
+        }
     }
 
     private EtoWorkflow failWorkflow(EtoWorkflow wf, String error) {

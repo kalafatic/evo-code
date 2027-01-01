@@ -7,41 +7,41 @@ Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.tot
 [INFO] ------------------------------------------------------------------------
 [INFO] Reactor Build Order:
 [INFO] 
-[INFO] DCode - Parent                                                     [pom]
-[INFO] DCode - Target Platform                      [eclipse-target-definition]
-[INFO] DCode - Core                                            [eclipse-plugin]
+[INFO] EVO-Code - Parent                                                     [pom]
+[INFO] EVO-Code - Target Platform                      [eclipse-target-definition]
+[INFO] EVO-Code - Core                                            [eclipse-plugin]
 [INFO] org.slf4j.nop                                           [eclipse-plugin]
-[INFO] DCode - Repositories                                    [eclipse-plugin]
-[INFO] DCode - Config                                          [eclipse-plugin]
-[INFO] DCode - Client                                          [eclipse-plugin]
-[INFO] DCode - CLI                                             [eclipse-plugin]
-[INFO] DCode - Harness                                         [eclipse-plugin]
-[INFO] DCode - Java Tooling                                    [eclipse-plugin]
-[INFO] DCode - Persistence                                     [eclipse-plugin]
-[INFO] DCode - Server                                          [eclipse-plugin]
-[INFO] DCode - Inference Presentation                          [eclipse-plugin]
-[INFO] DCode - UI                                              [eclipse-plugin]
-[INFO] DCode - Feature                                        [eclipse-feature]
-[INFO] DCode - Product                                     [eclipse-repository]
-[INFO] DCode - Tests                                      [eclipse-test-plugin]
+[INFO] EVO-Code - Repositories                                    [eclipse-plugin]
+[INFO] EVO-Code - Config                                          [eclipse-plugin]
+[INFO] EVO-Code - Client                                          [eclipse-plugin]
+[INFO] EVO-Code - CLI                                             [eclipse-plugin]
+[INFO] EVO-Code - Harness                                         [eclipse-plugin]
+[INFO] EVO-Code - Java Tooling                                    [eclipse-plugin]
+[INFO] EVO-Code - Persistence                                     [eclipse-plugin]
+[INFO] EVO-Code - Server                                          [eclipse-plugin]
+[INFO] EVO-Code - Inference Presentation                          [eclipse-plugin]
+[INFO] EVO-Code - UI                                              [eclipse-plugin]
+[INFO] EVO-Code - Feature                                        [eclipse-feature]
+[INFO] EVO-Code - Product                                     [eclipse-repository]
+[INFO] EVO-Code - Tests                                      [eclipse-test-plugin]
 [INFO] 
-[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.parent >------------
-[INFO] Building DCode - Parent 2.6.12-SNAPSHOT                           [1/17]
+[INFO] ------------< eu.kalafatic.evocode:eu.kalafatic.evocode.parent >------------
+[INFO] Building EVO-Code - Parent 2.6.12-SNAPSHOT                           [1/17]
 [INFO]   from pom.xml
 [INFO] --------------------------------[ pom ]---------------------------------
 [INFO] 
-[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.target >------------
-[INFO] Building DCode - Target Platform 2.6.12-SNAPSHOT                  [2/17]
-[INFO]   from targetplatform/eu.kalafatic.dcode.target/pom.xml
+[INFO] ------------< eu.kalafatic.evocode:eu.kalafatic.evocode.target >------------
+[INFO] Building EVO-Code - Target Platform 2.6.12-SNAPSHOT                  [2/17]
+[INFO]   from targetplatform/eu.kalafatic.evocode.target/pom.xml
 [INFO] ---------------------[ eclipse-target-definition ]----------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-target-definition (default-package-target-definition) @ eu.kalafatic.dcode.target ---
+[INFO] --- tycho-packaging:5.0.4:package-target-definition (default-package-target-definition) @ eu.kalafatic.evocode.target ---
 [INFO] 
-[INFO] -------------< eu.kalafatic.dcode:eu.kalafatic.dcode.core >-------------
-[INFO] Building DCode - Core 2.6.12-SNAPSHOT                             [3/17]
-[INFO]   from plugins/eu.kalafatic.dcode.core/pom.xml
+[INFO] -------------< eu.kalafatic.evocode:eu.kalafatic.evocode.core >-------------
+[INFO] Building EVO-Code - Core 2.6.12-SNAPSHOT                             [3/17]
+[INFO]   from plugins/eu.kalafatic.evocode.core/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
-[INFO] Resolving target definition file:/tmp/opencode/qwen38-bench/workspace-optimized/targetplatform/eu.kalafatic.dcode.target/eu.kalafatic.dcode.target.target for environments=[linux/gtk/x86_64], include source mode=honor, referenced repository mode =include, execution environment=StandardEEResolutionHints [executionEnvironment=OSGi profile 'JavaSE-25' { source level: 25, target level: 25}] with Tycho Provisioning Agent (extension>org.eclipse.tycho:tycho-maven-plugin:5.0.4)
+[INFO] Resolving target definition file:/tmp/opencode/qwen38-bench/workspace-optimized/targetplatform/eu.kalafatic.evocode.target/eu.kalafatic.evocode.target.target for environments=[linux/gtk/x86_64], include source mode=honor, referenced repository mode =include, execution environment=StandardEEResolutionHints [executionEnvironment=OSGi profile 'JavaSE-25' { source level: 25, target level: 25}] with Tycho Provisioning Agent (extension>org.eclipse.tycho:tycho-maven-plugin:5.0.4)
 [INFO] ### Using TychoRepositoryTransport for remote P2 access ###
 [INFO]     Cache location:         /home/petr/.m2/repository/.cache/tycho
 [INFO]     Transport mode:         online
@@ -52,42 +52,42 @@ Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.tot
 [INFO] Reading slf4j.api-2.0.17.jar
 [WARNING] p2 repository with URL https://download.eclipse.org/releases/2025-12 is associated with multiple IDs; was '', now is 'eclipse-2024-03'
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.core ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.core ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.core ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.core ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.core ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.core ---
-[INFO] Resolving class path of DCode - Core
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.core ---
+[INFO] Resolving class path of EVO-Code - Core
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.core ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.core/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.core ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.core/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.core ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.core ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.core ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.core ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.core/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.core ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.core/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.core ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.core ---
 [INFO] 1 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.core ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.core/target/eu.kalafatic.dcode.core-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.core ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.core/target/eu.kalafatic.evocode.core-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.core ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.core ---
 [INFO] 
-[INFO] ------------------< eu.kalafatic.dcode:org.slf4j.nop >------------------
+[INFO] ------------------< eu.kalafatic.evocode:org.slf4j.nop >------------------
 [INFO] Building org.slf4j.nop 2.6.12-SNAPSHOT                            [4/17]
 [INFO]   from plugins/org.slf4j.nop/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
@@ -126,533 +126,533 @@ Picked up JAVA_TOOL_OPTIONS: -Djdk.xml.maxGeneralEntitySizeLimit=0 -Djdk.xml.tot
 [INFO] 
 [INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ org.slf4j.nop ---
 [INFO] 
-[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.repositories >---------
-[INFO] Building DCode - Repositories 2.6.12-SNAPSHOT                     [5/17]
-[INFO]   from plugins/eu.kalafatic.dcode.repositories/pom.xml
+[INFO] ---------< eu.kalafatic.evocode:eu.kalafatic.evocode.repositories >---------
+[INFO] Building EVO-Code - Repositories 2.6.12-SNAPSHOT                     [5/17]
+[INFO]   from plugins/eu.kalafatic.evocode.repositories/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.repositories ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.repositories ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.repositories ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.repositories ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.repositories ---
-[INFO] Resolving class path of DCode - Repositories
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.repositories ---
+[INFO] Resolving class path of EVO-Code - Repositories
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.repositories ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.repositories/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.repositories ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.repositories/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.repositories ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.repositories ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.repositories ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.repositories ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.repositories/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.repositories ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.repositories/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.repositories ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.repositories ---
 [INFO] 3 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.repositories ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.repositories/target/eu.kalafatic.dcode.repositories-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.repositories ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.repositories/target/eu.kalafatic.evocode.repositories-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.repositories ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.repositories ---
 [INFO] 
-[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.config >------------
-[INFO] Building DCode - Config 2.6.12-SNAPSHOT                           [6/17]
-[INFO]   from plugins/eu.kalafatic.dcode.config/pom.xml
+[INFO] ------------< eu.kalafatic.evocode:eu.kalafatic.evocode.config >------------
+[INFO] Building EVO-Code - Config 2.6.12-SNAPSHOT                           [6/17]
+[INFO]   from plugins/eu.kalafatic.evocode.config/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.config ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.config ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.config ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.config ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.config ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.config ---
-[INFO] Resolving class path of DCode - Config
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.config ---
+[INFO] Resolving class path of EVO-Code - Config
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.config ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.config/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.config ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.config/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.config ---
-[INFO] Compiling 1 source file to /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.config/target/classes using Eclipse Compiler for Java(TM) 3.46.0.v20260528-0407
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.config ---
+[INFO] Compiling 1 source file to /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.config/target/classes using Eclipse Compiler for Java(TM) 3.46.0.v20260528-0407
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.config ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.config ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.config ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.config/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.config ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.config/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.config ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.config ---
 [INFO] 4 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.config ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.config/target/eu.kalafatic.dcode.config-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.config ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.config/target/eu.kalafatic.evocode.config-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.config ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.config ---
 [INFO] 
-[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.client >------------
-[INFO] Building DCode - Client 2.6.12-SNAPSHOT                           [7/17]
-[INFO]   from plugins/eu.kalafatic.dcode.client/pom.xml
+[INFO] ------------< eu.kalafatic.evocode:eu.kalafatic.evocode.client >------------
+[INFO] Building EVO-Code - Client 2.6.12-SNAPSHOT                           [7/17]
+[INFO]   from plugins/eu.kalafatic.evocode.client/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.client ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.client ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.client ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.client ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.client ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.client ---
-[INFO] Resolving class path of DCode - Client
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.client ---
+[INFO] Resolving class path of EVO-Code - Client
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.client ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.client/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.client ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.client/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.client ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.client ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.client ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.client ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.client/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.client ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.client/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.client ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.client ---
 [INFO] 4 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.client ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.client/target/eu.kalafatic.dcode.client-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.client ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.client/target/eu.kalafatic.evocode.client-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.client ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.client ---
 [INFO] 
-[INFO] -------------< eu.kalafatic.dcode:eu.kalafatic.dcode.cli >--------------
-[INFO] Building DCode - CLI 2.6.12-SNAPSHOT                              [8/17]
-[INFO]   from plugins/eu.kalafatic.dcode.cli/pom.xml
+[INFO] -------------< eu.kalafatic.evocode:eu.kalafatic.evocode.cli >--------------
+[INFO] Building EVO-Code - CLI 2.6.12-SNAPSHOT                              [8/17]
+[INFO]   from plugins/eu.kalafatic.evocode.cli/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.cli ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.cli ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.cli ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.cli ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.cli ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.cli ---
-[INFO] Resolving class path of DCode - CLI
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.cli ---
+[INFO] Resolving class path of EVO-Code - CLI
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.cli ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.cli/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.cli ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.cli/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.cli ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.cli ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.cli ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.cli ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.cli/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.cli ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.cli/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.cli ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.cli ---
 [INFO] 7 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.cli ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.cli/target/eu.kalafatic.dcode.cli-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.cli ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.cli/target/eu.kalafatic.evocode.cli-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.cli ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.cli ---
 [INFO] 
-[INFO] -----------< eu.kalafatic.dcode:eu.kalafatic.dcode.harness >------------
-[INFO] Building DCode - Harness 2.6.12-SNAPSHOT                          [9/17]
-[INFO]   from plugins/eu.kalafatic.dcode.harness/pom.xml
+[INFO] -----------< eu.kalafatic.evocode:eu.kalafatic.evocode.harness >------------
+[INFO] Building EVO-Code - Harness 2.6.12-SNAPSHOT                          [9/17]
+[INFO]   from plugins/eu.kalafatic.evocode.harness/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.harness ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.harness ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.harness ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.harness ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.harness ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.harness ---
-[INFO] Resolving class path of DCode - Harness
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.harness ---
+[INFO] Resolving class path of EVO-Code - Harness
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.harness ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.harness/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.harness ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.harness/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.harness ---
-[INFO] Compiling 1 source file to /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.harness/target/classes using Eclipse Compiler for Java(TM) 3.46.0.v20260528-0407
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.harness ---
+[INFO] Compiling 1 source file to /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.harness/target/classes using Eclipse Compiler for Java(TM) 3.46.0.v20260528-0407
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.harness ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.harness ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.harness ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.harness/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.harness ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.harness/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.harness ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.harness ---
 [INFO] 9 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.harness ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.harness/target/eu.kalafatic.dcode.harness-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.harness ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.harness/target/eu.kalafatic.evocode.harness-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.harness ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.harness ---
 [INFO] 
-[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.java.tooling >---------
-[INFO] Building DCode - Java Tooling 2.6.12-SNAPSHOT                    [10/17]
-[INFO]   from plugins/eu.kalafatic.dcode.java.tooling/pom.xml
+[INFO] ---------< eu.kalafatic.evocode:eu.kalafatic.evocode.java.tooling >---------
+[INFO] Building EVO-Code - Java Tooling 2.6.12-SNAPSHOT                    [10/17]
+[INFO]   from plugins/eu.kalafatic.evocode.java.tooling/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.java.tooling ---
-[INFO] Resolving class path of DCode - Java Tooling
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.java.tooling ---
+[INFO] Resolving class path of EVO-Code - Java Tooling
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.java.tooling ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.java.tooling/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.java.tooling ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.java.tooling/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.java.tooling ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.java.tooling/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.java.tooling ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.java.tooling/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 36 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.java.tooling ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.java.tooling/target/eu.kalafatic.dcode.java.tooling-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.java.tooling ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.java.tooling/target/eu.kalafatic.evocode.java.tooling-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.java.tooling ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.java.tooling ---
 [INFO] 
-[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.persistence >----------
-[INFO] Building DCode - Persistence 2.6.12-SNAPSHOT                     [11/17]
-[INFO]   from plugins/eu.kalafatic.dcode.persistence/pom.xml
+[INFO] ---------< eu.kalafatic.evocode:eu.kalafatic.evocode.persistence >----------
+[INFO] Building EVO-Code - Persistence 2.6.12-SNAPSHOT                     [11/17]
+[INFO]   from plugins/eu.kalafatic.evocode.persistence/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.persistence ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.persistence ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.persistence ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.persistence ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.persistence ---
-[INFO] Resolving class path of DCode - Persistence
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.persistence ---
+[INFO] Resolving class path of EVO-Code - Persistence
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.persistence ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.persistence/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.persistence ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.persistence/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.persistence ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.persistence ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.persistence ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.persistence ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.persistence/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.persistence ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.persistence/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.persistence ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.persistence ---
 [INFO] 6 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.persistence ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.persistence/target/eu.kalafatic.dcode.persistence-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.persistence ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.persistence/target/eu.kalafatic.evocode.persistence-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.persistence ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.persistence ---
 [INFO] 
-[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.server >------------
-[INFO] Building DCode - Server 2.6.12-SNAPSHOT                          [12/17]
-[INFO]   from plugins/eu.kalafatic.dcode.server/pom.xml
+[INFO] ------------< eu.kalafatic.evocode:eu.kalafatic.evocode.server >------------
+[INFO] Building EVO-Code - Server 2.6.12-SNAPSHOT                          [12/17]
+[INFO]   from plugins/eu.kalafatic.evocode.server/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.server ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.server ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.server ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.server ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.server ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.server ---
-[INFO] Resolving class path of DCode - Server
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.server ---
+[INFO] Resolving class path of EVO-Code - Server
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.server ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.server/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.server ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.server/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.server ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.server ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.server ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.server ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.server/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.server ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.server/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.server ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.server ---
 [INFO] 20 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.server ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.server/target/eu.kalafatic.dcode.server-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.server ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.server/target/eu.kalafatic.evocode.server-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.server ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.server ---
 [INFO] 
-[INFO] ---------< eu.kalafatic.dcode:eu.kalafatic.dcode.ui.inference >---------
-[INFO] Building DCode - Inference Presentation 2.6.12-SNAPSHOT          [13/17]
-[INFO]   from plugins/eu.kalafatic.dcode.ui.inference/pom.xml
+[INFO] ---------< eu.kalafatic.evocode:eu.kalafatic.evocode.ui.inference >---------
+[INFO] Building EVO-Code - Inference Presentation 2.6.12-SNAPSHOT          [13/17]
+[INFO]   from plugins/eu.kalafatic.evocode.ui.inference/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.ui.inference ---
-[INFO] Resolving class path of DCode - Inference Presentation
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.ui.inference ---
+[INFO] Resolving class path of EVO-Code - Inference Presentation
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.ui.inference ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.ui.inference/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.ui.inference ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.ui.inference/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.ui.inference ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.ui.inference/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.ui.inference ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.ui.inference/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 7 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.ui.inference ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.ui.inference/target/eu.kalafatic.dcode.ui.inference-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.ui.inference ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.ui.inference/target/eu.kalafatic.evocode.ui.inference-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.ui.inference ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.ui.inference ---
 [INFO] 
-[INFO] --------------< eu.kalafatic.dcode:eu.kalafatic.dcode.ui >--------------
-[INFO] Building DCode - UI 2.6.12-SNAPSHOT                              [14/17]
-[INFO]   from plugins/eu.kalafatic.dcode.ui/pom.xml
+[INFO] --------------< eu.kalafatic.evocode:eu.kalafatic.evocode.ui >--------------
+[INFO] Building EVO-Code - UI 2.6.12-SNAPSHOT                              [14/17]
+[INFO]   from plugins/eu.kalafatic.evocode.ui/pom.xml
 [INFO] ---------------------------[ eclipse-plugin ]---------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.ui ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.ui ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.ui ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.ui ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.ui ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.ui ---
-[INFO] Resolving class path of DCode - UI
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.ui ---
+[INFO] Resolving class path of EVO-Code - UI
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.ui ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.ui/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.ui ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.ui/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.ui ---
 [INFO] Nothing to compile - all classes are up to date
 [INFO] 
-[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-bnd:5.0.4:process (default-process) @ eu.kalafatic.evocode.ui ---
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.ui ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.ui ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.ui/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.ui ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.ui/src/test/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-compiler:5.0.4:testCompile (default-testCompile) @ eu.kalafatic.evocode.ui ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.ui ---
 [INFO] 64 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.ui ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.dcode.ui/target/eu.kalafatic.dcode.ui-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.ui ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/plugins/eu.kalafatic.evocode.ui/target/eu.kalafatic.evocode.ui-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.ui ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.ui ---
 [INFO] 
-[INFO] -----------< eu.kalafatic.dcode:eu.kalafatic.dcode.feature >------------
-[INFO] Building DCode - Feature 2.6.12-SNAPSHOT                         [15/17]
-[INFO]   from features/eu.kalafatic.dcode.feature/pom.xml
+[INFO] -----------< eu.kalafatic.evocode:eu.kalafatic.evocode.feature >------------
+[INFO] Building EVO-Code - Feature 2.6.12-SNAPSHOT                         [15/17]
+[INFO]   from features/eu.kalafatic.evocode.feature/pom.xml
 [INFO] --------------------------[ eclipse-feature ]---------------------------
-[INFO] Resolving dependencies of MavenProject: eu.kalafatic.dcode:eu.kalafatic.dcode.feature:2.6.12-SNAPSHOT @ /tmp/opencode/qwen38-bench/workspace-optimized/features/eu.kalafatic.dcode.feature/pom.xml
+[INFO] Resolving dependencies of MavenProject: eu.kalafatic.evocode:eu.kalafatic.evocode.feature:2.6.12-SNAPSHOT @ /tmp/opencode/qwen38-bench/workspace-optimized/features/eu.kalafatic.evocode.feature/pom.xml
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier-aggregator (default-build-qualifier-aggregator) @ eu.kalafatic.dcode.feature ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier-aggregator (default-build-qualifier-aggregator) @ eu.kalafatic.evocode.feature ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.feature ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.feature ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.feature ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.feature ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.feature ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.feature ---
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.feature ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/features/eu.kalafatic.dcode.feature/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.feature ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/features/eu.kalafatic.evocode.feature/src/main/resources
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.feature ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.feature ---
 [INFO] 111 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-feature (default-package-feature) @ eu.kalafatic.dcode.feature ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/features/eu.kalafatic.dcode.feature/target/eu.kalafatic.dcode.feature-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-feature (default-package-feature) @ eu.kalafatic.evocode.feature ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/features/eu.kalafatic.evocode.feature/target/eu.kalafatic.evocode.feature-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.feature ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.feature ---
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:feature-p2-metadata (default-feature-p2-metadata) @ eu.kalafatic.dcode.feature ---
+[INFO] --- tycho-p2-plugin:5.0.4:feature-p2-metadata (default-feature-p2-metadata) @ eu.kalafatic.evocode.feature ---
 [INFO] 
-[INFO] -----------< eu.kalafatic.dcode:eu.kalafatic.dcode.product >------------
-[INFO] Building DCode - Product 2.6.12-SNAPSHOT                         [16/17]
-[INFO]   from product/eu.kalafatic.dcode.product/pom.xml
+[INFO] -----------< eu.kalafatic.evocode:eu.kalafatic.evocode.product >------------
+[INFO] Building EVO-Code - Product 2.6.12-SNAPSHOT                         [16/17]
+[INFO]   from product/eu.kalafatic.evocode.product/pom.xml
 [INFO] -------------------------[ eclipse-repository ]-------------------------
-[INFO] Resolving dependencies of MavenProject: eu.kalafatic.dcode:eu.kalafatic.dcode.product:2.6.12-SNAPSHOT @ /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/pom.xml
+[INFO] Resolving dependencies of MavenProject: eu.kalafatic.evocode:eu.kalafatic.evocode.product:2.6.12-SNAPSHOT @ /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.evocode.product/pom.xml
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier-aggregator (default-build-qualifier-aggregator) @ eu.kalafatic.dcode.product ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier-aggregator (default-build-qualifier-aggregator) @ eu.kalafatic.evocode.product ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- clean:3.2.0:clean (default-clean-1) @ eu.kalafatic.dcode.product ---
-[INFO] Deleting /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target
+[INFO] --- clean:3.2.0:clean (default-clean-1) @ eu.kalafatic.evocode.product ---
+[INFO] Deleting /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.evocode.product/target
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.product ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.product ---
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.product ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.product ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.evocode.product/src/main/resources
 [INFO] 
-[INFO] --- tycho-p2-publisher:5.0.4:publish-osgi-ee (default-publish-osgi-ee) @ eu.kalafatic.dcode.product ---
+[INFO] --- tycho-p2-publisher:5.0.4:publish-osgi-ee (default-publish-osgi-ee) @ eu.kalafatic.evocode.product ---
 [INFO] Published profile IUs: [a.jre.javase 25.0.0]
 [INFO] 
-[INFO] --- tycho-p2-publisher:5.0.4:publish-products (default-publish-products) @ eu.kalafatic.dcode.product ---
+[INFO] --- tycho-p2-publisher:5.0.4:publish-products (default-publish-products) @ eu.kalafatic.evocode.product ---
 [INFO] publishing result:
    The bundles specified in the product definition are ignored; verify the value of the 'type' or 'useFeatures' attribute.
 [INFO] 
-[INFO] --- tycho-p2-publisher:5.0.4:publish-categories (default-publish-categories) @ eu.kalafatic.dcode.product ---
+[INFO] --- tycho-p2-publisher:5.0.4:publish-categories (default-publish-categories) @ eu.kalafatic.evocode.product ---
 [INFO] 
-[INFO] --- tycho-p2-publisher:5.0.4:attach-artifacts (default-attach-artifacts) @ eu.kalafatic.dcode.product ---
+[INFO] --- tycho-p2-publisher:5.0.4:attach-artifacts (default-attach-artifacts) @ eu.kalafatic.evocode.product ---
 [INFO] 
-[INFO] --- tycho-p2-repository:5.0.4:assemble-repository (default-assemble-repository) @ eu.kalafatic.dcode.product ---
+[INFO] --- tycho-p2-repository:5.0.4:assemble-repository (default-assemble-repository) @ eu.kalafatic.evocode.product ---
 [INFO] 
-[INFO] --- tycho-p2-repository:5.0.4:archive-repository (default-archive-repository) @ eu.kalafatic.dcode.product ---
-[INFO] Building zip: /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/eu.kalafatic.dcode.product-2.6.12-SNAPSHOT.zip
+[INFO] --- tycho-p2-repository:5.0.4:archive-repository (default-archive-repository) @ eu.kalafatic.evocode.product ---
+[INFO] Building zip: /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.evocode.product/target/eu.kalafatic.evocode.product-2.6.12-SNAPSHOT.zip
 [INFO] 
-[INFO] --- tycho-p2-director:5.0.4:materialize-products (materialize-products) @ eu.kalafatic.dcode.product ---
-[INFO] Installing product eu.kalafatic.dcode.ui.rcp for environment linux/gtk/x86_64 to /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.ui.rcp/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
-[INFO] [materialize-products - eu.kalafatic.dcode.ui.rcp - linux/gtk/x86_64] Installing eu.kalafatic.dcode.ui.rcp 2.6.12.202612272040.
-[INFO] [materialize-products - eu.kalafatic.dcode.ui.rcp - linux/gtk/x86_64] Operation completed in 1326 ms.
-[INFO] Installing product eu.kalafatic.dcode.server.headless for environment linux/gtk/x86_64 to /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
-[INFO] [materialize-products - eu.kalafatic.dcode.server.headless - linux/gtk/x86_64] Installing eu.kalafatic.dcode.server.headless 2.6.12.202612272040.
-[INFO] [materialize-products - eu.kalafatic.dcode.server.headless - linux/gtk/x86_64] Operation completed in 1035 ms.
-[INFO] Installing product eu.kalafatic.dcode.cli.client for environment linux/gtk/x86_64 to /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.cli.client/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
-[INFO] [materialize-products - eu.kalafatic.dcode.cli.client - linux/gtk/x86_64] Installing eu.kalafatic.dcode.cli.client 2.6.12.202612272040.
-[INFO] [materialize-products - eu.kalafatic.dcode.cli.client - linux/gtk/x86_64] Operation completed in 851 ms.
+[INFO] --- tycho-p2-director:5.0.4:materialize-products (materialize-products) @ eu.kalafatic.evocode.product ---
+[INFO] Installing product eu.kalafatic.evocode.ui.rcp for environment linux/gtk/x86_64 to /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.ui.rcp/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
+[INFO] [materialize-products - eu.kalafatic.evocode.ui.rcp - linux/gtk/x86_64] Installing eu.kalafatic.evocode.ui.rcp 2.6.12.202612272040.
+[INFO] [materialize-products - eu.kalafatic.evocode.ui.rcp - linux/gtk/x86_64] Operation completed in 1326 ms.
+[INFO] Installing product eu.kalafatic.evocode.server.headless for environment linux/gtk/x86_64 to /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
+[INFO] [materialize-products - eu.kalafatic.evocode.server.headless - linux/gtk/x86_64] Installing eu.kalafatic.evocode.server.headless 2.6.12.202612272040.
+[INFO] [materialize-products - eu.kalafatic.evocode.server.headless - linux/gtk/x86_64] Operation completed in 1035 ms.
+[INFO] Installing product eu.kalafatic.evocode.cli.client for environment linux/gtk/x86_64 to /tmp/opencode/qwen38-bench/workspace-optimized/product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.cli.client/linux/gtk/x86_64 using {org.eclipse.update.install.features=true}
+[INFO] [materialize-products - eu.kalafatic.evocode.cli.client - linux/gtk/x86_64] Installing eu.kalafatic.evocode.cli.client 2.6.12.202612272040.
+[INFO] [materialize-products - eu.kalafatic.evocode.cli.client - linux/gtk/x86_64] Operation completed in 851 ms.
 [INFO] 
-[INFO] ------------< eu.kalafatic.dcode:eu.kalafatic.dcode.tests >-------------
-[INFO] Building DCode - Tests 2.6.12-SNAPSHOT                           [17/17]
-[INFO]   from tests/eu.kalafatic.dcode.tests/pom.xml
+[INFO] ------------< eu.kalafatic.evocode:eu.kalafatic.evocode.tests >-------------
+[INFO] Building EVO-Code - Tests 2.6.12-SNAPSHOT                           [17/17]
+[INFO]   from tests/eu.kalafatic.evocode.tests/pom.xml
 [INFO] ------------------------[ eclipse-test-plugin ]-------------------------
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.dcode.tests ---
+[INFO] --- tycho-packaging:5.0.4:build-qualifier (default-build-qualifier) @ eu.kalafatic.evocode.tests ---
 [INFO] The project's OSGi version is 2.6.12.202612272040
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.dcode.tests ---
+[INFO] --- tycho-packaging:5.0.4:validate-id (default-validate-id) @ eu.kalafatic.evocode.tests ---
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.dcode.tests ---
+[INFO] --- tycho-packaging:5.0.4:validate-version (default-validate-version) @ eu.kalafatic.evocode.tests ---
 [INFO] 
-[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.dcode.tests ---
+[INFO] --- target-platform-configuration:5.0.4:target-platform (default-target-platform) @ eu.kalafatic.evocode.tests ---
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.dcode.tests ---
-[INFO] Resolving class path of DCode - Tests
+[INFO] --- tycho-compiler:5.0.4:validate-classpath (default-validate-classpath) @ eu.kalafatic.evocode.tests ---
+[INFO] Resolving class path of EVO-Code - Tests
 [INFO] 
-[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.dcode.tests ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.dcode.tests/src/main/resources
+[INFO] --- resources:3.3.1:resources (default-resources) @ eu.kalafatic.evocode.tests ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.evocode.tests/src/main/resources
 [INFO] 
-[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.dcode.tests ---
-[INFO] Compiling 1 source file to /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.dcode.tests/target/classes using Eclipse Compiler for Java(TM) 3.46.0.v20260528-0407
+[INFO] --- tycho-compiler:5.0.4:compile (default-compile) @ eu.kalafatic.evocode.tests ---
+[INFO] Compiling 1 source file to /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.evocode.tests/target/classes using Eclipse Compiler for Java(TM) 3.46.0.v20260528-0407
 [INFO] 
-[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.dcode.tests ---
+[INFO] --- tycho-ds:5.0.4:declarative-services (default-declarative-services) @ eu.kalafatic.evocode.tests ---
 [INFO] 
-[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.dcode.tests ---
-[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.dcode.tests/src/test/resources
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ eu.kalafatic.evocode.tests ---
+[INFO] skip non existing resourceDirectory /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.evocode.tests/src/test/resources
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.dcode.tests ---
+[INFO] --- tycho-packaging:5.0.4:update-consumer-pom (default-update-consumer-pom) @ eu.kalafatic.evocode.tests ---
 [INFO] 120 system scoped dependencies were not mapped to maven artifacts
 [INFO] 
-[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.dcode.tests ---
-[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.dcode.tests/target/eu.kalafatic.dcode.tests-2.6.12-SNAPSHOT.jar
+[INFO] --- tycho-packaging:5.0.4:package-plugin (default-package-plugin) @ eu.kalafatic.evocode.tests ---
+[INFO] Building jar: /tmp/opencode/qwen38-bench/workspace-optimized/tests/eu.kalafatic.evocode.tests/target/eu.kalafatic.evocode.tests-2.6.12-SNAPSHOT.jar
 [INFO] 
-[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.dcode.tests ---
+[INFO] --- tycho-p2-plugin:5.0.4:p2-metadata-default (default-p2-metadata-default) @ eu.kalafatic.evocode.tests ---
 [INFO] ------------------------------------------------------------------------
-[INFO] Reactor Summary for DCode - Parent 2.6.12-SNAPSHOT:
+[INFO] Reactor Summary for EVO-Code - Parent 2.6.12-SNAPSHOT:
 [INFO] 
-[INFO] DCode - Parent ..................................... SUCCESS [  0.002 s]
-[INFO] DCode - Target Platform ............................ SUCCESS [  0.021 s]
-[INFO] DCode - Core ....................................... SUCCESS [  5.364 s]
+[INFO] EVO-Code - Parent ..................................... SUCCESS [  0.002 s]
+[INFO] EVO-Code - Target Platform ............................ SUCCESS [  0.021 s]
+[INFO] EVO-Code - Core ....................................... SUCCESS [  5.364 s]
 [INFO] org.slf4j.nop ...................................... SUCCESS [  0.120 s]
-[INFO] DCode - Repositories ............................... SUCCESS [  0.223 s]
-[INFO] DCode - Config ..................................... SUCCESS [  1.122 s]
-[INFO] DCode - Client ..................................... SUCCESS [  0.235 s]
-[INFO] DCode - CLI ........................................ SUCCESS [  0.178 s]
-[INFO] DCode - Harness .................................... SUCCESS [  0.484 s]
-[INFO] DCode - Java Tooling ............................... SUCCESS [  0.387 s]
-[INFO] DCode - Persistence ................................ SUCCESS [  0.639 s]
-[INFO] DCode - Server ..................................... SUCCESS [  0.261 s]
-[INFO] DCode - Inference Presentation ..................... SUCCESS [  0.165 s]
-[INFO] DCode - UI ......................................... SUCCESS [  0.413 s]
-[INFO] DCode - Feature .................................... SUCCESS [  0.195 s]
-[INFO] DCode - Product .................................... SUCCESS [  7.163 s]
-[INFO] DCode - Tests ...................................... SUCCESS [  0.778 s]
+[INFO] EVO-Code - Repositories ............................... SUCCESS [  0.223 s]
+[INFO] EVO-Code - Config ..................................... SUCCESS [  1.122 s]
+[INFO] EVO-Code - Client ..................................... SUCCESS [  0.235 s]
+[INFO] EVO-Code - CLI ........................................ SUCCESS [  0.178 s]
+[INFO] EVO-Code - Harness .................................... SUCCESS [  0.484 s]
+[INFO] EVO-Code - Java Tooling ............................... SUCCESS [  0.387 s]
+[INFO] EVO-Code - Persistence ................................ SUCCESS [  0.639 s]
+[INFO] EVO-Code - Server ..................................... SUCCESS [  0.261 s]
+[INFO] EVO-Code - Inference Presentation ..................... SUCCESS [  0.165 s]
+[INFO] EVO-Code - UI ......................................... SUCCESS [  0.413 s]
+[INFO] EVO-Code - Feature .................................... SUCCESS [  0.195 s]
+[INFO] EVO-Code - Product .................................... SUCCESS [  7.163 s]
+[INFO] EVO-Code - Tests ...................................... SUCCESS [  0.778 s]
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------

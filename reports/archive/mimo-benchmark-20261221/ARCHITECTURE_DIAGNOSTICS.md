@@ -8,7 +8,7 @@ Source root inspected: `/tmp/opencode/evo-bench/workspace-base` (isolated baseli
 | java_files | 325 |
 | java_loc | 49169 |
 | modules | 12 |
-| module_dirs | ["eu.kalafatic.dcode.cli", "eu.kalafatic.dcode.client", "eu.kalafatic.dcode.config", "eu.kalafatic.dcode.core", "eu.kalafatic.dcode.harness", "eu.kalafatic.dcode.java.tooling", "eu.kalafatic.dcode.persistence", "eu.kalafatic.dcode.repositories", "eu.kalafatic.dcode.server", "eu.kalafatic.dcode.ui", "eu.kalafatic.dcode.ui.inference", "org.slf4j.nop"] |
+| module_dirs | ["eu.kalafatic.evocode.cli", "eu.kalafatic.evocode.client", "eu.kalafatic.evocode.config", "eu.kalafatic.evocode.core", "eu.kalafatic.evocode.harness", "eu.kalafatic.evocode.java.tooling", "eu.kalafatic.evocode.persistence", "eu.kalafatic.evocode.repositories", "eu.kalafatic.evocode.server", "eu.kalafatic.evocode.ui", "eu.kalafatic.evocode.ui.inference", "org.slf4j.nop"] |
 | interfaces | 72 |
 | records | 127 |
 | enums | 29 |
@@ -35,7 +35,7 @@ Source root inspected: `/tmp/opencode/evo-bench/workspace-base` (isolated baseli
 - Severity: **critical**; category: `SANDBOX_FAILURE`
 - Evidence: ExecutionService.SANITIZED_ENV_KEYS=OPENAI_API_KEY, ANTHROPIC_API_KEY, GITHUB_TOKEN, GH_TOKEN, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, NPM_TOKEN, NUGET_API_KEY, GOOGLE_API_KEY, GOOGLE_APPLICATION_CREDENTIALS; DEEPSEEK_API_KEY included=False; wildcard/pattern sanitization=False. Live sandbox test observed canary value leaking to shell tool.
 - Impact: Secrets present in the server process environment are readable by agent shell commands.
-- Affected component: `plugins/eu.kalafatic.dcode.harness/.../ExecutionService.java`
+- Affected component: `plugins/eu.kalafatic.evocode.harness/.../ExecutionService.java`
 - Proposed improvement: Replace static deny-list with deny-list plus suffix/pattern filtering (_KEY, _TOKEN, _SECRET, _PASSWORD) and explicit DEEPSEEK_API_KEY coverage.
 - Verification: targeted tests + repeat benchmark; see roadmap.
 
@@ -44,7 +44,7 @@ Source root inspected: `/tmp/opencode/evo-bench/workspace-base` (isolated baseli
 - Severity: **high**; category: `IMPLEMENTATION_FAILURE`
 - Evidence: DeterministicVerifier contains `if (!failures.isEmpty())`=True; it returns FAIL before checking later successful retries. Live java-bugfix run: initial test failed, agent fixed source, final test passed, session still ended FAILED.
 - Impact: Retry-then-success workflows are falsely marked failed and cannot reach COMPLETED.
-- Affected component: `plugins/eu.kalafatic.dcode.harness/.../DeterministicVerifier.java`
+- Affected component: `plugins/eu.kalafatic.evocode.harness/.../DeterministicVerifier.java`
 - Proposed improvement: Evaluate latest verdict per (kind, command) group so a later successful verification supersedes an earlier failed attempt.
 - Verification: targeted tests + repeat benchmark; see roadmap.
 
@@ -71,7 +71,7 @@ Source root inspected: `/tmp/opencode/evo-bench/workspace-base` (isolated baseli
 - Severity: **high**; category: `MODEL_FAILURE`
 - Evidence: ToolCallingAgentLoop contains strict action classification (classifyAction=True, MALFORMED_TOOL=True, MAX_PROTOCOL_ERRORS=True) and aborts after repeated protocol errors. Provider HTTP/SSE/retry transport is shared via HttpLlmSupport (447 lines, retry=True); the fragility is in tool-call action parsing, not provider transport. Benchmark task runs recorded MIMO emitting XML or hybrid JSON/XML tool calls, causing protocol-error session failures.
 - Impact: Local 9B models that drift in tool-call formatting fail tasks despite valid coding capability; acceptance drops without code change.
-- Affected component: `plugins/eu.kalafatic.dcode.harness/.../orchestration/ToolCallingAgentLoop.java`
+- Affected component: `plugins/eu.kalafatic.evocode.harness/.../orchestration/ToolCallingAgentLoop.java`
 - Proposed improvement: Add schema-validated tolerant extraction for XML/hybrid tool-call encodings with bounded recovery; preserve explicit rejection for unsafe/invalid inputs and add parser regression tests.
 - Verification: targeted tests + repeat benchmark; see roadmap.
 

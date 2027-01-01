@@ -20,10 +20,13 @@ import eu.kalafatic.evocode.core.event.StandardEvent;
 import eu.kalafatic.evocode.core.model.MessageRole;
 import eu.kalafatic.evocode.core.model.Session;
 import eu.kalafatic.evocode.core.model.Workspace;
+import eu.kalafatic.evocode.core.intelligence.ContextSnapshot;
+import eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService;
 import eu.kalafatic.evocode.core.service.SessionService;
 import eu.kalafatic.evocode.core.service.AttachmentService;
 import eu.kalafatic.evocode.core.model.ContentAttachment;
 import eu.kalafatic.evocode.harness.context.ContextEngine;
+import eu.kalafatic.evocode.harness.intelligence.ExplorationBudgetTracker;
 import eu.kalafatic.evocode.harness.tool.ToolContext;
 import eu.kalafatic.evocode.harness.tool.ToolEngine;
 import eu.kalafatic.evocode.harness.tool.ToolRegistry;
@@ -105,6 +108,14 @@ public final class ToolCallingAgentLoop {
     private final SessionService sessionService;
     private final ObjectMapper mapper = new ObjectMapper();
     private final int maxIterations;
+    private java.util.function.Supplier<AdaptiveIntelligenceService> intelligenceSupplier =
+            () -> null;
+
+    /** Injects optional adaptive intelligence persistence for context snapshots. */
+    public void setIntelligenceSupplier(
+            java.util.function.Supplier<AdaptiveIntelligenceService> supplier) {
+        this.intelligenceSupplier = supplier == null ? () -> null : supplier;
+    }
 
     public ToolCallingAgentLoop(ProviderRegistry providers, ToolEngine toolEngine,
                                 ToolRegistry toolRegistry, ContextEngine contextEngine,
@@ -131,6 +142,10 @@ public final class ToolCallingAgentLoop {
     public Outcome run(Workspace workspace, Session session, String task, String providerId,
                        String modelId, java.util.Map<String, Object> services,
                        BooleanSupplier cancellationRequested) {
+        final ExplorationBudgetTracker budgetTracker = budgetTracker(services);
+        final BooleanSupplier callerCancellation = cancellationRequested;
+        final BooleanSupplier effectiveCancellation = () -> callerCancellation.getAsBoolean()
+                || (budgetTracker != null && budgetTracker.isExhausted());
         SessionService loopSessionService = (SessionService) services.get("sessionService");
         if (loopSessionService == null) {
             loopSessionService = sessionService;
@@ -154,16 +169,22 @@ public final class ToolCallingAgentLoop {
                         .toList();
         ContextEngine.ContextBudget budget = ContextEngine.ContextBudget.forModel(
                 resolveContextWindow(providerId, modelId), REQUESTED_OUTPUT_TOKENS);
+        Object isolatedFlag = services.get("isolatedContext");
+        boolean isolatedChild = Boolean.TRUE.equals(isolatedFlag)
+                || "true".equalsIgnoreCase(String.valueOf(isolatedFlag));
+        java.util.List<ContextEngine.InstructionSource> instructionSources =
+                contextEngine.loadInstructionSources(workspace, session);
         String systemPrompt = contextEngine.buildSystemPrompt(workspace, session, task,
-                availableDefinitions);
+                availableDefinitions, instructionSources);
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(ChatMessage.system(systemPrompt));
 
         // Ingested platform context (EVO Cognitive Services) and agent profiles:
         // both are rendered as dedicated SYSTEM sections, never mixed with
-        // user/assistant history.
-        List<eu.kalafatic.evocode.core.model.Message> sessionMessages =
-                effectiveSessionService.listMessages(session.getId());
+        // user/assistant history. A delegated child receives an independently
+        // constructed bounded context instead of the parent's mutable history.
+        List<eu.kalafatic.evocode.core.model.Message> sessionMessages = isolatedChild
+                ? List.of() : effectiveSessionService.listMessages(session.getId());
         java.util.List<eu.kalafatic.evocode.core.model.Message> platformContexts = new java.util.ArrayList<>();
         java.util.List<eu.kalafatic.evocode.core.model.Message> agentProfiles = new java.util.ArrayList<>();
         java.util.List<eu.kalafatic.evocode.core.model.Message> conversationProfiles = new java.util.ArrayList<>();
@@ -181,6 +202,12 @@ public final class ToolCallingAgentLoop {
             } else {
                 historyMessages.add(message);
             }
+        }
+        if (isolatedChild) {
+            Object brief = services.get("isolatedContextBrief");
+            messages.add(ChatMessage.system("Delegated child context (independent scope; do not assume "
+                    + "parent conversation or sibling work):\n"
+                    + (brief == null ? "(no additional brief)" : String.valueOf(brief))));
         }
         for (eu.kalafatic.evocode.core.model.Message platform : platformContexts) {
             try {
@@ -232,9 +259,11 @@ public final class ToolCallingAgentLoop {
         messages.add(ChatMessage.user("Task: " + task));
         String history = contextEngine.historySummary(historyMessages,
                 Math.min(2000, Math.max(64, budget.maxPromptTokens() / 6)));
-        if (!history.isBlank()) {
+        if (!history.isBlank() && !isolatedChild) {
             messages.add(ChatMessage.system("Conversation history so far:\n" + history));
         }
+        recordContextSnapshot(session, services, isolatedChild, instructionSources,
+                systemPrompt, messages, budget);
 
         int toolCalls = 0;
         int protocolErrors = 0;
@@ -270,8 +299,9 @@ public final class ToolCallingAgentLoop {
             int toolOutputTokenBudget = Math.max(128,
                     Math.min(2048, budget.maxPromptTokens() / 8));
             for (int iteration = 0; iteration < effectiveMaxIterations; iteration++) {
-                if (cancellationRequested.getAsBoolean()) {
-                    return new Outcome(false, "Cancelled by user", iteration, toolCalls, null);
+                if (effectiveCancellation.getAsBoolean()) {
+                    return new Outcome(false, cancellationMessage(budgetTracker, callerCancellation),
+                            iteration, toolCalls, null);
                 }
                 int schemaTokens = ContextEngine.estimateToolSchemas(toolSchemas, accounting);
                 int availablePromptTokens = Math.max(512,
@@ -286,12 +316,12 @@ public final class ToolCallingAgentLoop {
                         providers instanceof RuntimeRegistry runtimes
                                 ? streamCompletion(runtimes, providerId, modelId, messages,
                                         toolSchemas, session.getId(), services,
-                                        cancellationRequested, budget.maxOutputTokens())
+                                        effectiveCancellation, budget.maxOutputTokens())
                                 : providers.complete(providerId, new ChatRequest(modelId,
                                         messages, 0.2, budget.maxOutputTokens(), toolSchemas));
                 Completion completion = completeWithRetry(complete, maxProviderRetries,
                         session.getId(), services, effectiveSessionService,
-                        cancellationRequested, iteration);
+                        effectiveCancellation, iteration);
                 ChatResponse response = completion.response();
                 publishUsage(services, session.getId(), providerId, modelId, iteration,
                         response, fit, budget, accounting, schemaTokens,
@@ -307,7 +337,7 @@ public final class ToolCallingAgentLoop {
                 if (!nativeCalls.isEmpty()) {
                     NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                             response.content(), workspace, session, services, messages,
-                            effectiveSessionService, blockedTools, cancellationRequested,
+                            effectiveSessionService, blockedTools, effectiveCancellation,
                             toolOutputTokenBudget, loopGuard,
                             providerId, modelId);
                     toolCalls += nativeResult.executed();
@@ -327,12 +357,12 @@ public final class ToolCallingAgentLoop {
                     continue;
                 }
 
-                if (text.isEmpty() && !cancellationRequested.getAsBoolean()) {
+                if (text.isEmpty() && !effectiveCancellation.getAsBoolean()) {
                     // Reasoning models can return an empty first pass (reasoning-only or a
                     // transient empty completion); retry once before failing.
                     completion = completeWithRetry(complete, maxProviderRetries,
                             session.getId(), services, effectiveSessionService,
-                            cancellationRequested, iteration);
+                            effectiveCancellation, iteration);
                     response = completion.response();
                     publishUsage(services, session.getId(), providerId, modelId, iteration,
                             response, fit, budget, accounting, schemaTokens,
@@ -344,7 +374,7 @@ public final class ToolCallingAgentLoop {
                     if (!nativeCalls.isEmpty()) {
                         NativeResult nativeResult = executeNativeToolCalls(nativeCalls,
                                 response.content(), workspace, session, services, messages,
-                                effectiveSessionService, blockedTools, cancellationRequested,
+                                effectiveSessionService, blockedTools, effectiveCancellation,
                                 toolOutputTokenBudget, loopGuard,
                             providerId, modelId);
                         toolCalls += nativeResult.executed();
@@ -366,13 +396,27 @@ public final class ToolCallingAgentLoop {
                     }
                     text = response.content() == null ? "" : response.content().strip();
                 }
+                if (effectiveCancellation.getAsBoolean()) {
+                    return new Outcome(false, cancellationMessage(budgetTracker, callerCancellation),
+                            iteration + 1, toolCalls, null);
+                }
                 if (text.isEmpty()) {
                     // No usable content and no tool call: fail explicitly rather than
-                    // pretending the turn completed.
+                    // pretending the turn completed. Include response diagnostics so a
+                    // reasoning-only backend response (e.g. ENR defaults) is distinguishable
+                    // from an empty/unsupported provider reply.
+                    String responseDiagnostic = "finishReason="
+                            + (lastResponseFinishReason(response) == null ? "none"
+                            : lastResponseFinishReason(response))
+                            + ", reasoningTokens=" + response.reasoningTokens()
+                            + ", completionTokens=" + response.completionTokens()
+                            + ", incomplete=" + response.incomplete();
                     return new Outcome(false, "Model '" + modelId + "' on runtime '"
                             + providerId + "' produced no usable content (no text and no "
-                            + "tool call) after two attempts. The response may have been "
-                            + "reasoning-only, empty, or an error was surfaced separately.",
+                            + "tool call) after two attempts (" + responseDiagnostic
+                            + "). If the backend reports reasoning tokens with empty content "
+                            + "(for example ENR default reasoning), configure reasoning "
+                            + "disabled/low or increase the output budget.",
                             iteration + 1, toolCalls, null);
                 }
                 effectiveSessionService.appendMessage(session.getId(), MessageRole.ASSISTANT, text);
@@ -469,7 +513,7 @@ public final class ToolCallingAgentLoop {
                                                     "repositoryOperations"),
                                     (eu.kalafatic.evocode.config.git.GitAccountManager)
                                             services.get("gitAccounts"),
-                                    cancellationRequested,
+                                    effectiveCancellation,
                                     message -> effectiveSessionService.appendMessage(
                                             session.getId(), MessageRole.SYSTEM, message),
                                     null, (String) services.get("agentRunId"),
@@ -610,7 +654,7 @@ public final class ToolCallingAgentLoop {
                                 services.get("repositoryOperations"),
                         (eu.kalafatic.evocode.config.git.GitAccountManager)
                                 services.get("gitAccounts"),
-                        cancellationRequested,
+                        effectiveCancellation,
                         message -> effectiveSessionService.appendMessage(session.getId(),
                                 MessageRole.SYSTEM, message),
                         null,
@@ -683,8 +727,69 @@ public final class ToolCallingAgentLoop {
                     + effectiveMaxIterations + " iterations)", effectiveMaxIterations,
                     toolCalls, null);
         } catch (Exception e) {
+            if (budgetTracker != null && budgetTracker.isExhausted()) {
+                String reason = "Exploration budget exhausted: " + budgetTracker.stopReason();
+                return new Outcome(false, reason, 0, toolCalls, "BUDGET_EXHAUSTED: " + reason);
+            }
             return new Outcome(false, "Agent loop failed: " + e.getMessage(), 0, toolCalls,
                     e.getMessage());
+        }
+    }
+
+    private static ExplorationBudgetTracker budgetTracker(java.util.Map<String, Object> services) {
+        if (services == null) {
+            return null;
+        }
+        Object value = services.get(ExplorationBudgetTracker.SERVICES_KEY);
+        return value instanceof ExplorationBudgetTracker tracker ? tracker : null;
+    }
+
+    private static String cancellationMessage(ExplorationBudgetTracker tracker,
+                                              BooleanSupplier callerCancellation) {
+        if (tracker != null && tracker.isExhausted()) {
+            return "Exploration budget exhausted: " + tracker.stopReason();
+        }
+        return "Cancelled by user";
+    }
+
+    private static String lastResponseFinishReason(ChatResponse response) {
+        return response == null ? null : response.finishReason();
+    }
+
+    private void recordContextSnapshot(Session session, java.util.Map<String, Object> services,
+                                       boolean isolatedChild,
+                                       java.util.List<ContextEngine.InstructionSource> instructionSources,
+                                       String systemPrompt, List<ChatMessage> messages,
+                                       ContextEngine.ContextBudget budget) {
+        AdaptiveIntelligenceService store = intelligenceSupplier.get();
+        if (store == null || session == null) {
+            return;
+        }
+        try {
+            java.util.List<String> summaries = new ArrayList<>();
+            summaries.add("BASE_SYSTEM_PROMPT tokens=" + ContextEngine.estimateTokens(systemPrompt));
+            for (ContextEngine.InstructionSource src : instructionSources) {
+                summaries.add(src.kind() + " authority=" + src.authority() + " path=" + src.path()
+                        + " status=" + src.status() + " tokens="
+                        + ContextEngine.estimateTokens(src.content()));
+            }
+            if (isolatedChild) {
+                summaries.add("CHILD_CONTEXT independent scope");
+            } else {
+                summaries.add("SESSION_HISTORY bounded messages=" + messages.size());
+            }
+            int estimated = messages.stream().mapToInt(ContextEngine::estimateTokens).sum();
+            Object runId = services.get("agentRunId");
+            ContextSnapshot snapshot = new ContextSnapshot(
+                    java.util.UUID.randomUUID().toString(), session.getId(),
+                    runId == null ? "" : String.valueOf(runId),
+                    isolatedChild ? "child" : "session",
+                    Math.max(estimated, 0), 0, 0, summaries,
+                    contextEngine.detectInstructionConflicts(instructionSources),
+                    List.of(), System.currentTimeMillis());
+            store.saveContextSnapshot(snapshot);
+        } catch (RuntimeException ignored) {
+            // provenance persistence is best-effort; never break execution
         }
     }
 
@@ -1216,9 +1321,22 @@ public final class ToolCallingAgentLoop {
                                          BooleanSupplier cancellationRequested,
                                          int iteration) {
         int retries = 0;
+        ExplorationBudgetTracker tracker = budgetTracker(services);
         while (true) {
+            if (tracker != null) {
+                if (tracker.isExhausted()) {
+                    throw new ProviderException("Exploration budget exhausted: "
+                            + tracker.stopReason(), ProviderException.Category.INVALID_REQUEST);
+                }
+                tracker.beginModelAttempt();
+            }
             try {
-                return new Completion(complete.get(), retries);
+                ChatResponse response = complete.get();
+                if (tracker != null) {
+                    tracker.recordModelUsage(response.promptTokens(),
+                            response.completionTokens(), response.reasoningTokens());
+                }
+                return new Completion(response, retries);
             } catch (ProviderException error) {
                 if (!error.isRetryable() || retries >= maxRetries
                         || cancellationRequested.getAsBoolean()) {

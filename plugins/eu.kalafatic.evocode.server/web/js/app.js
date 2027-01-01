@@ -2104,6 +2104,18 @@ window.EvoCodeApp = (function () {
             EvoCodeRuntimes.populateModelSelect(modelSelect, null, true);
             runtimeSelect.onchange = () =>
                 EvoCodeRuntimes.populateModelSelect(modelSelect, runtimeSelect.value, true);
+            const pressureField = makeSelectField('Evolution Pressure (0 = standard path)');
+            body.appendChild(pressureField);
+            const pressureInput = document.createElement('input');
+            pressureInput.id = 'sess-pressure';
+            pressureInput.type = 'number';
+            pressureInput.min = '0';
+            pressureInput.max = '100';
+            pressureInput.step = '5';
+            pressureInput.value = '0';
+            pressureInput.title = 'Higher pressure allows bounded candidate exploration when '
+                + 'opportunity is high. Default 0 preserves the standard direct path.';
+            pressureField.appendChild(pressureInput);
             modalActions(modal, [{
                 label: 'Create', primary: true,
                 action: async () => {
@@ -2116,6 +2128,7 @@ window.EvoCodeApp = (function () {
                             workspaceId: select.value,
                             providerId: runtimeSelect.value || null,
                             modelId: modelSelect.value || null,
+                            evolutionPressure: Number(pressureInput.value) || 0,
                             metadata: chosenRepo ? {
                                 repositoryId: chosenRepo.id || '',
                                 repositoryName: chosenRepo.name || '',
@@ -2153,6 +2166,18 @@ window.EvoCodeApp = (function () {
             EvoCodeRuntimes.populateModelSelect(modelSelect, null, true);
             runtimeSelect.onchange = () =>
                 EvoCodeRuntimes.populateModelSelect(modelSelect, runtimeSelect.value, true);
+            const taskPressureField = field('Evolution Pressure override (0 = standard path)',
+                'task-pressure');
+            body.appendChild(taskPressureField);
+            const taskPressureInput = taskPressureField.querySelector('input');
+            taskPressureInput.type = 'number';
+            taskPressureInput.min = '0';
+            taskPressureInput.max = '100';
+            taskPressureInput.step = '5';
+            taskPressureInput.value = session.evolutionPressure === undefined
+                ? '0' : String(session.evolutionPressure);
+            taskPressureInput.title = 'Optional per-run Evolution Pressure; 0 preserves the '
+                + 'standard direct path.';
             modalActions(modal, [{
                 label: 'Submit', primary: true,
                 action: async () => {
@@ -2160,7 +2185,8 @@ window.EvoCodeApp = (function () {
                         await EvoCodeApi.post('/api/v1/sessions/' + session.id + '/start', {
                             task: document.getElementById('task-text').value,
                             providerId: runtimeSelect.value || null,
-                            modelId: modelSelect.value || null
+                            modelId: modelSelect.value || null,
+                            evolutionPressure: Number(taskPressureInput.value) || 0
                         });
                         logConsole('task', 'task submitted to ' + session.id);
                         overlay.remove();

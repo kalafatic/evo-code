@@ -23,6 +23,7 @@ import eu.kalafatic.evocode.core.service.SessionService;
 import eu.kalafatic.evocode.core.service.VerificationService;
 import eu.kalafatic.evocode.core.service.WorkspaceService;
 import eu.kalafatic.evocode.core.service.AttachmentService;
+import eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService;
 import eu.kalafatic.evocode.persistence.config.DurableConfigurationService;
 import eu.kalafatic.evocode.persistence.db.SchemaMigrationService;
 import eu.kalafatic.evocode.persistence.db.SqliteDatabaseManager;
@@ -30,6 +31,7 @@ import eu.kalafatic.evocode.persistence.events.EventLog;
 import eu.kalafatic.evocode.persistence.recovery.EtoRecoveryService;
 import eu.kalafatic.evocode.persistence.recovery.SessionRecoveryService;
 import eu.kalafatic.evocode.persistence.service.SqliteAttachmentService;
+import eu.kalafatic.evocode.persistence.service.SqliteAdaptiveIntelligenceService;
 import eu.kalafatic.evocode.persistence.service.SqliteBuildResultService;
 import eu.kalafatic.evocode.persistence.service.SqliteCandidateService;
 import eu.kalafatic.evocode.persistence.service.SqliteChangeSetService;
@@ -80,6 +82,7 @@ public final class PersistenceActivator implements BundleActivator {
     private ServiceRegistration<InterventionService> interventionRegistration;
     private ServiceRegistration<AttachmentService> attachmentRegistration;
     private ServiceRegistration<EtoWorkflowService> etoRegistration;
+    private ServiceRegistration<AdaptiveIntelligenceService> adaptiveIntelligenceRegistration;
     private EventLog eventLog;
     private DurableConfigurationService durableConfig;
     private ServiceRegistration<ConfigurationService> configRegistration;
@@ -138,6 +141,8 @@ public final class PersistenceActivator implements BundleActivator {
                     new SqliteAttachmentService(database, configuration.dataDir());
             SqliteEtoWorkflowService etoWorkflowService =
                     new SqliteEtoWorkflowService(database);
+            SqliteAdaptiveIntelligenceService adaptiveIntelligenceService =
+                    new SqliteAdaptiveIntelligenceService(database);
             SqliteSessionService sessionService =
                     new SqliteSessionService(database, eventBus, workspaceService,
                             changeSetService, verificationService, reviewService,
@@ -184,6 +189,8 @@ public final class PersistenceActivator implements BundleActivator {
                     attachmentService, highRanking);
             etoRegistration = context.registerService(EtoWorkflowService.class,
                     etoWorkflowService, highRanking);
+            adaptiveIntelligenceRegistration = context.registerService(
+                    AdaptiveIntelligenceService.class, adaptiveIntelligenceService, highRanking);
 
             // Restart recovery runs only for the primary server. A transient/secondary
             // process (a CLI command, or a second EVO-Code instance) that finds the
@@ -284,6 +291,9 @@ public final class PersistenceActivator implements BundleActivator {
         }
         if (etoRegistration != null) {
             etoRegistration.unregister();
+        }
+        if (adaptiveIntelligenceRegistration != null) {
+            adaptiveIntelligenceRegistration.unregister();
         }
         if (database != null) {
             database.close();

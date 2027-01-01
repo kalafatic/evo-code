@@ -304,7 +304,7 @@ def build_diagnostics(raw: dict, model: dict) -> tuple[list[dict], Counter]:
     for f in arch_findings:
         title = f.get("title") or ""
         evidence = f.get("evidence") or ""
-        # Replace stale MIMO-specific hardcoded finding with current Qwen3.8 evidence.
+        # Replace stale MIMO-specific harevo-coded finding with current Qwen3.8 evidence.
         if "MIMO" in title or "MIMO" in evidence:
             continue
         add("medium" if f.get("severity") in ("low", "medium", "high") else "high",

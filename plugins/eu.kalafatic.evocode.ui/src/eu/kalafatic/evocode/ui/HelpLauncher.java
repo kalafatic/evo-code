@@ -4,7 +4,7 @@ package eu.kalafatic.evocode.ui;
  * Help launcher: opens the served {@code /help.html} page of the EVO-Code backend at a
  * topic anchor. Used by the Help menu and the F1 context-help key. The endpoint is
  * always taken from the live connection state (the same mechanism as
- * {@link DesktopActions#openWebInterface()}), never hardcoded.
+ * {@link DesktopActions#openWebInterface()}), never harevo-coded.
  */
 public final class HelpLauncher {
 

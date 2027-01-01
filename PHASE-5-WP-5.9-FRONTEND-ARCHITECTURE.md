@@ -142,7 +142,7 @@ authoritative is stored in the browser.
   authoritative chain: `evo-code.server.port` (published by the server bundle) →
   `-Devo-code.port` override → persisted `httpPort` → `EvoCodePorts.HTTP`.
   `sessions`/`status`/`stop` in a second process now observe the real running
-  server even after fallback allocation (previously they hardcoded 58080 and
+  server even after fallback allocation (previously they harevo-coded 58080 and
   failed with "failed: null").
 
 ### 7.2 Addendum 2026-11-22 (c) — Frontend round and RCP runtime fixes

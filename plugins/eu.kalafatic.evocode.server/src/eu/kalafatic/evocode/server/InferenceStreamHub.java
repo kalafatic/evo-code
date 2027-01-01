@@ -82,11 +82,23 @@ public final class InferenceStreamHub {
                         String content = result.response().content();
                         if (!result.cancelled() && (content == null || content.isBlank())) {
                             ObjectNode error = mapper.createObjectNode();
-                            error.put("message", "The runtime returned an empty response "
-                                    + "for model '" + request.model() + "'. The model may "
-                                    + "not be loadable by this runtime, may have failed to "
-                                    + "load, or the runtime may not support streaming. "
-                                    + "Choose another model or runtime.");
+                            String finish = result.response().finishReason();
+                            if ("length".equalsIgnoreCase(finish)) {
+                                error.put("code", "OUTPUT_TOKEN_LIMIT");
+                                error.put("message", "The model reached its output token "
+                                        + "limit before producing visible text for model '"
+                                        + request.model() + "' (finishReason=length, "
+                                        + "completionTokens="
+                                        + result.response().completionTokens()
+                                        + "). Increase maxTokens or the runtime's "
+                                        + "num_predict limit and retry.");
+                            } else {
+                                error.put("message", "The runtime returned an empty response "
+                                        + "for model '" + request.model() + "'. The model may "
+                                        + "not be loadable by this runtime, may have failed to "
+                                        + "load, or the runtime may not support streaming. "
+                                        + "Choose another model or runtime.");
+                            }
                             queue.offer("event: error\ndata: " + compact(error) + "\n\n");
                             active.remove(requestId);
                             return;

@@ -161,7 +161,7 @@ rambling output). `qwen3.8-32k:latest` is the reliable tools-capable agent model
 - **Impact:** workspace search is unusable in any workspace that contains compiled/binary files.
 
 ### D1 — Stale, unused `defaultModel` config value (low severity)
-- `evo-code-config.json defaultModel = "qwen2.5-coder:32b"` (hardcoded default in
+- `evo-code-config.json defaultModel = "qwen2.5-coder:32b"` (harevo-coded default in
   `CoreConfiguration`) is not installed and is not consumed by session execution.
 
 ## 11. Modified Files
@@ -189,7 +189,7 @@ was restored to 58081 (its pre-test value) after the baseline defect reproduced 
 | # | Defect | Root cause | Fix | Regression test |
 |---|---|---|---|---|
 | F1 | DEFECT-B `search_code` fails "Input length = 1" | `Files.readString` throws `MalformedInputException` on binary files, aborting the whole search | skip unreadable/binary files per-file (`continue`) | `ToolEngineTest.searchCodeSkipsBinaryFiles` |
-| F2 | D1 stale `defaultModel="qwen2.5-coder:32b"` (unused, not installed) | hardcoded legacy default in `CoreConfiguration` | default to empty; runtime registry default remains authoritative | none (config-level) |
+| F2 | D1 stale `defaultModel="qwen2.5-coder:32b"` (unused, not installed) | harevo-coded legacy default in `CoreConfiguration` | default to empty; runtime registry default remains authoritative | none (config-level) |
 | F3 | DEFECT-A read-only CLI mutates `httpPort` | `ServerActivator` persisted the fallback port on bind conflict | persist only when the port was freshly allocated (`configuredPort <= 0`) | none (OSGi wiring) |
 | F4 | DEFECT-A transient CLI runs restart recovery (could mark live sessions FAILED) | recovery ran unconditionally at persistence activation | run recovery only for the primary server — skip when the configured HTTP port is already held (detected via `PortInspector.occupant`) | none (OSGi wiring) |
 

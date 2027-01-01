@@ -12,45 +12,45 @@
     <tags>shellMaximized</tags>
     <children xsi:type="basic:PartSashContainer" xmi:id="_4ioAwfh9EfGwZY2bqXhIIA" selectedElement="_4ioAwvh9EfGwZY2bqXhIIA" horizontal="true">
       <children xsi:type="advanced:PerspectiveStack" xmi:id="_4ioAwvh9EfGwZY2bqXhIIA" elementId="org.eclipse.ui.ide.perspectivestack" containerData="7500" selectedElement="_4ioAw_h9EfGwZY2bqXhIIA">
-        <children xsi:type="advanced:Perspective" xmi:id="_4ioAw_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.perspective" selectedElement="_4ioAxPh9EfGwZY2bqXhIIA" label="EVO-Code" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/default_persp.svg">
+        <children xsi:type="advanced:Perspective" xmi:id="_4ioAw_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.perspective" selectedElement="_4ioAxPh9EfGwZY2bqXhIIA" label="EVO-Code" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/default_persp.svg">
           <tags>persp.actionSet:org.eclipse.ui.NavigateActionSet</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.workspace</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.console</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.connection</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.inference</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.aiworkspace</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.runtimeselector</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.runtimeexplorer</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.runtimes</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.models</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.modelmanager</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.directchat</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.providers</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.sessions</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.sessionnavigator</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.chat</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.agentexplorer</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.activity</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.changes</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.javatools</tags>
-          <tags>persp.viewSC:eu.kalafatic.dcode.ui.views.portmonitor</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.workspace</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.console</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.connection</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.inference</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.aiworkspace</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.runtimeselector</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.runtimeexplorer</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.runtimes</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.models</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.modelmanager</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.directchat</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.providers</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.sessions</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.sessionnavigator</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.chat</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.agentexplorer</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.activity</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.changes</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.javatools</tags>
+          <tags>persp.viewSC:eu.kalafatic.evocode.ui.views.portmonitor</tags>
           <tags>persp.viewSC:org.eclipse.ui.views.ContentOutline</tags>
           <tags>persp.viewSC:org.eclipse.ui.views.PropertySheet</tags>
           <tags>persp.viewSC:org.eclipse.ui.views.ProgressView</tags>
           <children xsi:type="basic:PartSashContainer" xmi:id="_4ioAxPh9EfGwZY2bqXhIIA" selectedElement="_4ioAyvh9EfGwZY2bqXhIIA" horizontal="true">
             <children xsi:type="basic:PartSashContainer" xmi:id="_4ioAxfh9EfGwZY2bqXhIIA" visible="false" containerData="2000" selectedElement="_4ioAxvh9EfGwZY2bqXhIIA">
-              <children xsi:type="basic:PartStack" xmi:id="_4ioAxvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.topLeft" visible="false" containerData="5000" selectedElement="_4ioAx_h9EfGwZY2bqXhIIA">
+              <children xsi:type="basic:PartStack" xmi:id="_4ioAxvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.topLeft" visible="false" containerData="5000" selectedElement="_4ioAx_h9EfGwZY2bqXhIIA">
                 <tags>Minimized</tags>
                 <tags>MinimizedByZoom</tags>
-                <children xsi:type="advanced:Placeholder" xmi:id="_4ioAx_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.workspace" ref="_4ion1Ph9EfGwZY2bqXhIIA" closeable="true">
+                <children xsi:type="advanced:Placeholder" xmi:id="_4ioAx_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.workspace" ref="_4ion1Ph9EfGwZY2bqXhIIA" closeable="true">
                   <tags>View</tags>
                   <tags>categoryTag:EVO-Code</tags>
                 </children>
               </children>
-              <children xsi:type="basic:PartStack" xmi:id="_4ioAyPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.bottomLeft" visible="false" containerData="5000" selectedElement="_4ioAyfh9EfGwZY2bqXhIIA">
+              <children xsi:type="basic:PartStack" xmi:id="_4ioAyPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.bottomLeft" visible="false" containerData="5000" selectedElement="_4ioAyfh9EfGwZY2bqXhIIA">
                 <tags>Minimized</tags>
                 <tags>MinimizedByZoom</tags>
-                <children xsi:type="advanced:Placeholder" xmi:id="_4ioAyfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.console" ref="_4ion3Ph9EfGwZY2bqXhIIA" closeable="true">
+                <children xsi:type="advanced:Placeholder" xmi:id="_4ioAyfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.console" ref="_4ion3Ph9EfGwZY2bqXhIIA" closeable="true">
                   <tags>View</tags>
                   <tags>categoryTag:EVO-Code</tags>
                 </children>
@@ -84,34 +84,34 @@
         <children xsi:type="basic:Part" xmi:id="_4ion0_h9EfGwZY2bqXhIIA" elementId="org.eclipse.e4.ui.compatibility.editor" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityEditor" label="EVO-Code Inference" closeable="true">
           <tags>Editor</tags>
           <tags>removeOnHide</tags>
-          <tags>eu.kalafatic.dcode.ui.editors.multi</tags>
+          <tags>eu.kalafatic.evocode.ui.editors.multi</tags>
           <tags>active</tags>
         </children>
       </children>
     </sharedElements>
-    <sharedElements xsi:type="basic:Part" xmi:id="_4ion1Ph9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.workspace" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView" label="Workspace Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" closeable="true">
-      <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.WorkspaceExplorerView"/>
-      <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+    <sharedElements xsi:type="basic:Part" xmi:id="_4ion1Ph9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.workspace" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView" label="Workspace Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" closeable="true">
+      <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.WorkspaceExplorerView"/>
+      <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
       <persistedState key="memento" value="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?>&#xA;&lt;view/>"/>
       <tags>View</tags>
       <tags>categoryTag:EVO-Code</tags>
-      <menus xmi:id="_4ion1fh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.workspace">
+      <menus xmi:id="_4ion1fh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.workspace">
         <tags>ViewMenu</tags>
         <tags>menuContribution:menu</tags>
       </menus>
-      <toolbar xmi:id="_4ion1vh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.workspace"/>
+      <toolbar xmi:id="_4ion1vh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.workspace"/>
     </sharedElements>
-    <sharedElements xsi:type="basic:Part" xmi:id="_4ion3Ph9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.console" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView" label="Console" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" closeable="true">
-      <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ConsoleView"/>
-      <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+    <sharedElements xsi:type="basic:Part" xmi:id="_4ion3Ph9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.console" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView" label="Console" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" closeable="true">
+      <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ConsoleView"/>
+      <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
       <persistedState key="memento" value="&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?>&#xA;&lt;view/>"/>
       <tags>View</tags>
       <tags>categoryTag:EVO-Code</tags>
-      <menus xmi:id="_4ion3fh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.console">
+      <menus xmi:id="_4ion3fh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.console">
         <tags>ViewMenu</tags>
         <tags>menuContribution:menu</tags>
       </menus>
-      <toolbar xmi:id="_4ion3vh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.console"/>
+      <toolbar xmi:id="_4ion3vh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.console"/>
     </sharedElements>
     <trimBars xmi:id="_4ion4fh9EfGwZY2bqXhIIA" elementId="org.eclipse.ui.main.toolbar" contributorURI="platform:/plugin/org.eclipse.ui.workbench">
       <children xsi:type="menu:ToolBar" xmi:id="_4ion4vh9EfGwZY2bqXhIIA" elementId="additions" toBeRendered="false">
@@ -140,11 +140,11 @@
       </children>
     </trimBars>
     <trimBars xmi:id="_4ion6vh9EfGwZY2bqXhIIA" elementId="org.eclipse.ui.trim.vertical1" contributorURI="platform:/plugin/org.eclipse.ui.workbench" side="Left">
-      <children xsi:type="menu:ToolControl" xmi:id="_4ion6_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.topLeft(IDEWindow).(eu.kalafatic.dcode.ui.perspective)" contributionURI="bundleclass://org.eclipse.e4.ui.workbench.addons.swt/org.eclipse.e4.ui.workbench.addons.minmax.TrimStack">
+      <children xsi:type="menu:ToolControl" xmi:id="_4ion6_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.topLeft(IDEWindow).(eu.kalafatic.evocode.ui.perspective)" contributionURI="bundleclass://org.eclipse.e4.ui.workbench.addons.swt/org.eclipse.e4.ui.workbench.addons.minmax.TrimStack">
         <tags>TrimStack</tags>
         <tags>Draggable</tags>
       </children>
-      <children xsi:type="menu:ToolControl" xmi:id="_4ion7Ph9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.bottomLeft(IDEWindow).(eu.kalafatic.dcode.ui.perspective)" contributionURI="bundleclass://org.eclipse.e4.ui.workbench.addons.swt/org.eclipse.e4.ui.workbench.addons.minmax.TrimStack">
+      <children xsi:type="menu:ToolControl" xmi:id="_4ion7Ph9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.bottomLeft(IDEWindow).(eu.kalafatic.evocode.ui.perspective)" contributionURI="bundleclass://org.eclipse.e4.ui.workbench.addons.swt/org.eclipse.e4.ui.workbench.addons.minmax.TrimStack">
         <tags>TrimStack</tags>
         <tags>Draggable</tags>
       </children>
@@ -224,123 +224,123 @@
     <tags>Editor</tags>
     <tags>removeOnHide</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooLPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.workspace" label="Workspace Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.WorkspaceExplorerView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooLPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.workspace" label="Workspace Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.WorkspaceExplorerView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooLfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.sessions" label="Sessions" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.SessionsView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooLfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.sessions" label="Sessions" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.SessionsView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooLvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.chat" label="AI Chat" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ChatView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooLvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.chat" label="AI Chat" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ChatView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooL_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.activity" label="Agent Activity" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ActivityView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooL_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.activity" label="Agent Activity" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ActivityView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooMPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.console" label="Console" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ConsoleView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooMPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.console" label="Console" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ConsoleView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooMfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.javatools" label="Java Tools" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.JavaToolsView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooMfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.javatools" label="Java Tools" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.JavaToolsView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooMvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.changes" label="Changes" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ChangesView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooMvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.changes" label="Changes" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ChangesView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooM_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.providers" label="Providers" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ProvidersView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooM_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.providers" label="Providers" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ProvidersView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooNPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.connection" label="Connection" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ConnectionView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooNPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.connection" label="Connection" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ConnectionView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooNfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.runtimes" label="Runtime Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.RuntimesView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooNfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.runtimes" label="Runtime Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.RuntimesView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooNvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.models" label="Model Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ModelsView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooNvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.models" label="Model Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ModelsView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooN_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.modelmanager" label="Model Manager" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.ModelManagerView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooN_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.modelmanager" label="Model Manager" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.ModelManagerView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooOPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.directchat" label="Direct Inference Chat" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.DirectChatView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooOPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.directchat" label="Direct Inference Chat" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.DirectChatView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooOfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.runtimeselector" label="AI Selection" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.RuntimeSelectorView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooOfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.runtimeselector" label="AI Selection" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.RuntimeSelectorView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooOvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.inference" label="Inference Workspace" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.InferenceWorkspaceView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooOvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.inference" label="Inference Workspace" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.InferenceWorkspaceView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooO_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.aiworkspace" label="AI Workspace" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.AiWorkspaceView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooO_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.aiworkspace" label="AI Workspace" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.AiWorkspaceView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooPPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.runtimeexplorer" label="Runtime &amp; Models" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.RuntimeExplorerView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooPPh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.runtimeexplorer" label="Runtime &amp; Models" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.RuntimeExplorerView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooPfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.sessionnavigator" label="Sessions" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.SessionNavigatorView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooPfh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.sessionnavigator" label="Sessions" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.SessionNavigatorView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooPvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.agentexplorer" label="Agent Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.AgentExplorerView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooPvh9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.agentexplorer" label="Agent Explorer" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.AgentExplorerView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>
-  <descriptors xmi:id="_4iooP_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.dcode.ui.views.portmonitor" label="Port &amp; Network Monitor" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
-    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.dcode.ui.views.PortMonitorView"/>
-    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.dcode.ui"/>
+  <descriptors xmi:id="_4iooP_h9EfGwZY2bqXhIIA" elementId="eu.kalafatic.evocode.ui.views.portmonitor" label="Port &amp; Network Monitor" iconURI="platform:/plugin/org.eclipse.ui/icons/full/eview16/defaultview_misc.svg" tooltip="" category="EVO-Code" closeable="true" contributionURI="bundleclass://org.eclipse.ui.workbench/org.eclipse.ui.internal.e4.compatibility.CompatibilityView">
+    <persistedState key="originalCompatibilityViewClass" value="eu.kalafatic.evocode.ui.views.PortMonitorView"/>
+    <persistedState key="originalCompatibilityViewBundle" value="eu.kalafatic.evocode.ui"/>
     <tags>View</tags>
     <tags>categoryTag:EVO-Code</tags>
   </descriptors>

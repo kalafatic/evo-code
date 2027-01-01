@@ -6,7 +6,9 @@ import eu.kalafatic.evocode.core.event.EvoCodeEventType;
 import eu.kalafatic.evocode.core.event.EventBus;
 import eu.kalafatic.evocode.core.event.StandardEvent;
 import eu.kalafatic.evocode.core.model.AgentRole;
+import eu.kalafatic.evocode.core.model.Delegation;
 import eu.kalafatic.evocode.core.model.ToolCall;
+import eu.kalafatic.evocode.core.service.DelegationService;
 import eu.kalafatic.evocode.harness.tool.ToolEngine;
 
 import java.util.ArrayList;
@@ -46,25 +48,37 @@ public final class SubagentResultIntegrator {
 
     private final Supplier<ToolEngine> toolEngineSupplier;
     private final EventBus eventBus;
+    private final Supplier<DelegationService> delegationSupplier;
 
     public SubagentResultIntegrator(Supplier<ToolEngine> toolEngineSupplier,
                                     EventBus eventBus) {
+        this(toolEngineSupplier, eventBus, () -> null);
+    }
+
+    public SubagentResultIntegrator(Supplier<ToolEngine> toolEngineSupplier,
+                                    EventBus eventBus,
+                                    Supplier<DelegationService> delegationSupplier) {
         this.toolEngineSupplier = toolEngineSupplier == null ? () -> null : toolEngineSupplier;
         this.eventBus = Objects.requireNonNull(eventBus, "eventBus");
+        this.delegationSupplier = delegationSupplier == null ? () -> null : delegationSupplier;
     }
 
     /**
-     * Reconciles the file changes produced by the given sub-agent runs and returns an
-     * integration report. Conflicts (the same file mutated by more than one sub-agent) are
-     * reported and published as {@code DELEGATION_CONFLICT} events.
+     * Reconciles the file changes produced by the given sub-agent runs (including changes
+     * made by nested descendant runs they delegated) and returns an integration report.
+     * Conflicts (the same file mutated by more than one top-level sub-agent) are reported
+     * and published as {@code DELEGATION_CONFLICT} events.
      */
     public IntegrationReport integrate(String sessionId,
                                        List<MultiAgentRuntime.DelegationResult> results) {
-        Map<String, AgentRole> roleByRun = new LinkedHashMap<>();
+        Map<String, OwnerRef> ownerByRun = new LinkedHashMap<>();
         for (MultiAgentRuntime.DelegationResult result : results) {
             if (result.runId() != null) {
-                roleByRun.put(result.runId(), result.role());
+                ownerByRun.put(result.runId(), new OwnerRef(result.runId(), result.role()));
             }
+        }
+        if (!ownerByRun.isEmpty()) {
+            attributeDescendants(sessionId, ownerByRun);
         }
         Map<String, List<OwnerRef>> files = new LinkedHashMap<>();
         ToolEngine engine = toolEngineSupplier.get();
@@ -75,16 +89,17 @@ public final class SubagentResultIntegrator {
                     continue;
                 }
                 String runId = call.agentRunId();
-                if (runId == null || !roleByRun.containsKey(runId)) {
+                OwnerRef owner = runId == null ? null : ownerByRun.get(runId);
+                if (owner == null) {
                     continue;
                 }
                 String path = extractPath(call.argumentsJson());
                 if (path.isBlank()) {
                     continue;
                 }
-                OwnerRef owner = new OwnerRef(runId, roleByRun.get(runId));
+                String rootRunId = owner.runId();
                 List<OwnerRef> owners = files.computeIfAbsent(path, k -> new ArrayList<>());
-                if (owners.stream().noneMatch(o -> o.runId().equals(runId))) {
+                if (owners.stream().noneMatch(o -> o.runId().equals(rootRunId))) {
                     owners.add(owner);
                 }
             }
@@ -100,6 +115,39 @@ public final class SubagentResultIntegrator {
         }
         return new IntegrationReport(files, List.copyOf(conflicts), files.size(),
                 conflicts.isEmpty());
+    }
+
+    /**
+     * Maps descendant agent runs (grandchildren created through delegate_task) to the
+     * top-level owner run/role that spawned them, using the durable delegation hierarchy.
+     */
+    private void attributeDescendants(String sessionId, Map<String, OwnerRef> ownerByRun) {
+        DelegationService service = delegationSupplier.get();
+        if (service == null) {
+            return;
+        }
+        List<Delegation> delegations;
+        try {
+            delegations = service.listBySession(sessionId);
+        } catch (RuntimeException e) {
+            return;
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (Delegation delegation : delegations) {
+                String childRunId = delegation.agentRunId();
+                if (childRunId == null || childRunId.isBlank()
+                        || ownerByRun.containsKey(childRunId)) {
+                    continue;
+                }
+                OwnerRef parentOwner = ownerByRun.get(delegation.parentAgentRunId());
+                if (parentOwner != null) {
+                    ownerByRun.put(childRunId, parentOwner);
+                    changed = true;
+                }
+            }
+        }
     }
 
     private static String extractPath(String argumentsJson) {

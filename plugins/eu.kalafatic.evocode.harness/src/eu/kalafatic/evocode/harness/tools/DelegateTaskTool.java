@@ -98,9 +98,10 @@ public final class DelegateTaskTool implements Tool {
 
     @Override
     public ToolResult execute(ToolContext context, Map<String, Object> arguments) {
-        if (!context.delegationAllowed()) {
-            return ToolResult.failure("Delegation is not permitted for this read-only "
-                    + "agent role (TESTER/REVIEWER)");
+        if (context.readOnly() || !context.delegationAllowed()) {
+            return ToolResult.failure("Delegation is not permitted for read-only agent "
+                    + "roles (ARCHITECT/TESTER/REVIEWER); a delegated child must never "
+                    + "bypass a read-only workspace boundary");
         }
         Object rawTasks = arguments.get("tasks");
         List<?> taskList = asTaskList(rawTasks);

@@ -25,8 +25,10 @@ public final class SqliteExperienceService implements ExperienceService {
         database.inTransaction(connection -> {
             try (PreparedStatement s = connection.prepareStatement(
                     "INSERT INTO experiences(id, kind, key, content, evidence, success,"
-                            + " verified, session_id, created_at, confidence, provenance)"
-                            + " VALUES (?,?,?,?,?,?,?,?,?,?,?)")) {
+                            + " verified, session_id, created_at, confidence, provenance,"
+                            + " scope, workspace_id, task_class, conditions, status,"
+                            + " supersedes_id, evidence_hash, retrieval_count, last_used_at)"
+                            + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 s.setString(1, experience.id());
                 s.setString(2, experience.kind());
                 s.setString(3, experience.key());
@@ -38,6 +40,16 @@ public final class SqliteExperienceService implements ExperienceService {
                 s.setString(9, experience.createdAt().toString());
                 s.setDouble(10, experience.confidence());
                 s.setString(11, experience.provenance());
+                s.setString(12, experience.scope());
+                s.setString(13, experience.workspaceId());
+                s.setString(14, experience.taskClass());
+                s.setString(15, experience.conditions());
+                s.setString(16, experience.status());
+                s.setString(17, experience.supersedesId());
+                s.setString(18, experience.evidenceHash());
+                s.setInt(19, experience.retrievalCount());
+                s.setString(20, experience.lastUsedAt() == null ? null
+                        : experience.lastUsedAt().toString());
                 s.executeUpdate();
             }
         });
@@ -100,6 +112,56 @@ public final class SqliteExperienceService implements ExperienceService {
     }
 
     @Override
+    public List<Experience> listScoped(String workspaceId, String taskClass, String kind,
+                                       int limit) {
+        return database.query(connection -> {
+            List<Experience> result = new ArrayList<>();
+            String ws = workspaceId == null ? "" : workspaceId;
+            String sql = "SELECT * FROM experiences WHERE status = ? AND ("
+                    + "scope = ? OR (workspace_id <> '' AND workspace_id = ?)"
+                    + " OR (task_class <> '' AND task_class = ? AND (workspace_id = '' OR workspace_id = ?))"
+                    + " OR (scope = ? AND workspace_id = '' AND (task_class = '' OR task_class = ?))"
+                    + ")" + (kind == null ? "" : " AND kind = ?")
+                    + " ORDER BY verified DESC, confidence DESC, created_at DESC LIMIT ?";
+            try (PreparedStatement s = connection.prepareStatement(sql)) {
+                int i = 1;
+                s.setString(i++, Experience.STATUS_ACTIVE);
+                s.setString(i++, Experience.SCOPE_GLOBAL);
+                s.setString(i++, ws);
+                s.setString(i++, taskClass == null ? "" : taskClass);
+                s.setString(i++, ws);
+                s.setString(i++, Experience.SCOPE_TASK);
+                s.setString(i++, taskClass == null ? "" : taskClass);
+                if (kind != null) {
+                    s.setString(i++, kind);
+                }
+                s.setInt(i, Math.min(Math.max(limit <= 0 ? 20 : limit, 1), 100));
+                try (ResultSet rs = s.executeQuery()) {
+                    while (rs.next()) {
+                        result.add(map(rs));
+                    }
+                }
+            }
+            return result;
+        });
+    }
+
+    @Override
+    public Experience invalidate(String id, String status) {
+        database.inTransaction(connection -> {
+            try (PreparedStatement s = connection.prepareStatement(
+                    "UPDATE experiences SET status = ?, confidence = MAX(0.0, confidence - 0.2)"
+                            + " WHERE id = ?")) {
+                s.setString(1, status == null || status.isBlank()
+                        ? Experience.STATUS_INVALIDATED : status);
+                s.setString(2, id);
+                s.executeUpdate();
+            }
+        });
+        return get(id).orElse(null);
+    }
+
+    @Override
     public Experience recordOutcome(String id, boolean improved) {
         database.inTransaction(connection -> {
             try (PreparedStatement s = connection.prepareStatement(
@@ -125,6 +187,16 @@ public final class SqliteExperienceService implements ExperienceService {
                 rs.getString("session_id"),
                 Instant.parse(rs.getString("created_at")),
                 rs.getDouble("confidence"),
-                rs.getString("provenance"));
+                rs.getString("provenance"),
+                rs.getString("scope"),
+                rs.getString("workspace_id"),
+                rs.getString("task_class"),
+                rs.getString("conditions"),
+                rs.getString("status"),
+                rs.getString("supersedes_id"),
+                rs.getString("evidence_hash"),
+                rs.getInt("retrieval_count"),
+                rs.getString("last_used_at") == null ? null
+                        : Instant.parse(rs.getString("last_used_at")));
     }
 }

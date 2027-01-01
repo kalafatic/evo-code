@@ -235,14 +235,21 @@ public final class EtoRequirementsEngine {
                 || l.contains("informational") || l.contains("for information")) {
             return EtoRequirementClass.INFORMATIONAL.name();
         }
-        if (l.startsWith("if ") || l.contains(" if ") || l.startsWith("when ")
-                || l.contains(" when ") || l.contains("depending on") || l.contains("unless ")) {
+        // A requirement is CONDITIONAL only when the requirement itself is gated by a
+        // condition (e.g. "If X then Y", "When X, do Y", "Depending on X ..."). An
+        // imperative requirement that merely contains a conditional clause ("Fix X so
+        // it returns 0 when start > end") remains MANDATORY; otherwise real defects
+        // are misclassified and never planned/verified.
+        if (l.startsWith("if ") || l.startsWith("when ") || l.startsWith("whenever ")
+                || l.startsWith("unless ") || l.startsWith("provided that ")
+                || l.startsWith("only if ") || l.contains(" depending on ")
+                || l.contains(" only if ") || l.matches("(?s).*\\bif\\b.*\\bthen\\b.*")) {
             return EtoRequirementClass.CONDITIONAL.name();
         }
         if (Pattern.compile("(?i)\\b(must|shall|should|required|need|support|implement|fix|add|"
                 + "create|ensure|return|verify|persist|run|expose|reject|delete|handle|allow|"
                 + "prevent|keep|preserve|validate|test|provide|use|manage|allocate|recover|"
-                + "report|accept|resume|continue|ask|detect|discover|plan)\\b").matcher(l).find()
+                + "report|accept|resume|continue|ask|detect|discover|plan|refactor|compare|record|document|design|review|evaluate|choose|update|modify|change|write|replace|rename|optimize|migrate|integrate|assess|resolve|extract|split|merge|simplify|introduce)\\b").matcher(l).find()
                 || line.startsWith("-") || line.startsWith("*") || line.matches("^\\d+[.)].*")) {
             return EtoRequirementClass.MANDATORY.name();
         }

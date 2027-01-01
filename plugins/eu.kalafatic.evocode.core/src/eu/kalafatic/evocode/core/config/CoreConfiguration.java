@@ -79,7 +79,7 @@ public record CoreConfiguration(
                 "evo-code",            // harnessType
                 "MAIN",             // agentRole
                 "",                  // defaultModel (runtime registry default is authoritative;
-                                     // a hardcoded model name goes stale as soon as it is
+                                     // a harevo-coded model name goes stale as soon as it is
                                      // uninstalled, so leave it empty)
                 true,               // webServerEnabled
                 true);              // webServerAutoStart

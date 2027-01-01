@@ -64,6 +64,8 @@ public final class ControlRoomService {
     private final Supplier<BuildResultService> buildSupplier;
     private final ProviderRegistry providers;
     private Supplier<eu.kalafatic.evocode.persistence.events.EventLog> eventLogSupplier = () -> null;
+    private Supplier<eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService>
+            intelligenceSupplier = () -> null;
     private final com.fasterxml.jackson.databind.ObjectMapper mapper =
             new com.fasterxml.jackson.databind.ObjectMapper();
 
@@ -91,6 +93,96 @@ public final class ControlRoomService {
     public void setEventLogSupplier(
             Supplier<eu.kalafatic.evocode.persistence.events.EventLog> eventLogSupplier) {
         this.eventLogSupplier = eventLogSupplier == null ? () -> null : eventLogSupplier;
+    }
+
+    /** Injects the durable adaptive-intelligence store for strategy/budget readouts. */
+    public void setIntelligenceSupplier(Supplier<
+            eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService> supplier) {
+        this.intelligenceSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /**
+     * Renders the unified adaptive-harness decision record per session: strategy, task
+     * class, evolution pressure, opportunity score, exploration budget/stop reason, plan
+     * revisions, hypotheses, progress and candidate count. Read-only observability.
+     */
+    public String adaptiveIntelligenceJson() {
+        ArrayNode array = mapper.createArrayNode();
+        var intelligence = intelligenceSupplier.get();
+        SessionService sessions = sessionSupplier.get();
+        WorkspaceService workspaces = workspaceSupplier.get();
+        if (intelligence == null || sessions == null || workspaces == null) {
+            return write(array);
+        }
+        CandidateService candidates = candidateSupplier.get();
+        int emitted = 0;
+        java.util.List<Session> all = new ArrayList<>();
+        for (var ws : workspaces.listWorkspaces()) {
+            all.addAll(sessions.listSessions(ws.id()));
+        }
+        all.sort(java.util.Comparator.comparing(Session::getCreatedAt).reversed());
+        for (Session s : all) {
+            if (emitted >= 25) {
+                break;
+            }
+            var decisions = intelligence.strategyDecisions(s.getId());
+            var budget = intelligence.latestBudget(s.getId()).orElse(null);
+            var intent = intelligence.latestIntent(s.getId()).orElse(null);
+            var revisions = intelligence.planRevisions(s.getId());
+            var hypotheses = intelligence.hypotheses(s.getId());
+            var progress = intelligence.progress(s.getId());
+            if (decisions.isEmpty() && budget == null && revisions.isEmpty()) {
+                continue;
+            }
+            ObjectNode node = array.addObject();
+            node.put("sessionId", s.getId());
+            node.put("title", s.getTitle() == null ? "" : s.getTitle());
+            node.put("state", s.getState().name());
+            if (intent != null) {
+                node.put("objective", intent.objective());
+                node.put("taskClass", intent.taskClass());
+                node.put("intentStatus", intent.status());
+                node.put("complexity", intent.complexity());
+                node.put("ambiguity", intent.ambiguity());
+            }
+            if (!decisions.isEmpty()) {
+                var latest = decisions.get(decisions.size() - 1);
+                node.put("strategy", latest.strategy().name());
+                node.put("evolutionPressure", latest.evolutionPressure());
+                node.put("opportunityScore", latest.opportunityScore());
+                node.put("reason", latest.reason());
+                node.put("planSummary", latest.planSummary());
+                node.put("decisionCount", decisions.size());
+            }
+            if (budget != null) {
+                node.put("budgetStatus", budget.status());
+                node.put("stopReason", budget.stopReason());
+                node.put("maxCandidates", budget.maxCandidates());
+                node.put("usedCandidates", budget.usedCandidates());
+                node.put("maxModelRequests", budget.maxModelRequests());
+                node.put("usedModelRequests", budget.usedModelRequests());
+                node.put("maxTokens", budget.maxTokens());
+                node.put("usedTokens", budget.usedTokens());
+                node.put("maxElapsedSeconds", budget.maxElapsedSeconds());
+                node.put("usedElapsedSeconds", budget.usedElapsedSeconds());
+            }
+            node.put("planRevisions", revisions.size());
+            if (!revisions.isEmpty()) {
+                node.put("latestPlanReason", revisions.get(revisions.size() - 1).reason());
+                node.put("latestPlan", revisions.get(revisions.size() - 1).planJson());
+            }
+            node.put("hypotheses", hypotheses.size());
+            node.put("progressSnapshots", progress.size());
+            if (!progress.isEmpty()) {
+                node.put("latestProgressAction", progress.get(progress.size() - 1).action());
+                node.put("latestProgressNoProgress",
+                        progress.get(progress.size() - 1).noProgressCount());
+            }
+            node.put("candidateCount", candidates == null ? 0
+                    : candidates.listBySession(s.getId()).size());
+            emitted++;
+        }
+        return write(array);
     }
 
     /** Computes the health snapshot from actual runtime evidence. */
@@ -313,15 +405,36 @@ public final class ControlRoomService {
                     node.put("round", c.round());
                     node.put("parentCandidateId", c.parentCandidateId() != null
                             ? c.parentCandidateId() : "");
+                    node.set("parentCandidateIds", parseJson(c.parentCandidateIdsJson()));
                     node.put("strategyId", c.strategyId() != null ? c.strategyId() : "");
                     node.put("title", c.title() != null ? c.title() : "");
                     node.put("approach", c.approach());
                     node.put("state", c.state());
                     node.put("evaluation", c.evaluation());
+                    node.put("generation", c.generation());
+                    node.put("acceptanceStatus", c.acceptanceStatus() != null
+                            ? c.acceptanceStatus() : "");
+                    node.set("fitness", parseJson(c.fitnessJson()));
+                    node.set("genome", parseJson(c.genomeJson()));
+                    node.set("lineage", parseJson(c.lineageHistoryJson()));
+                    node.set("resourceConsumption", parseJson(c.resourceConsumptionJson()));
+                    node.set("experimentConfig", parseJson(c.experimentConfigJson()));
                 }
             }
         }
         return write(array);
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode parseJson(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return mapper.nullNode();
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(raw);
+            return node == null ? mapper.nullNode() : node;
+        } catch (Exception e) {
+            return mapper.getNodeFactory().textNode(raw);
+        }
     }
 
     /** Renders experience-memory evidence (provenance, confidence, kind) as JSON. */

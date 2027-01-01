@@ -24,6 +24,7 @@ import eu.kalafatic.evocode.harness.tool.DefaultToolRegistry;
 import eu.kalafatic.evocode.persistence.db.SchemaMigrationService;
 import eu.kalafatic.evocode.persistence.db.SqliteDatabaseManager;
 import eu.kalafatic.evocode.persistence.recovery.EtoRecoveryService;
+import eu.kalafatic.evocode.persistence.service.SqliteAdaptiveIntelligenceService;
 import eu.kalafatic.evocode.persistence.service.SqliteEtoWorkflowService;
 import eu.kalafatic.evocode.repositories.service.InMemoryWorkspaceService;
 import org.junit.jupiter.api.Test;
@@ -505,5 +506,30 @@ class EtoOrchestrationTest {
                 EtoAcceptanceCriterion.FAILED.equals(a.status())));
         assertTrue(ended.report().contains("PARTIALLY_COMPLETED"));
         assertTrue(ended.report().contains("Recommended next action"));
+    }
+
+    @Test
+    void workflowPressureAndPlanRevisionsArePersistedAndPreserveHistory() throws Exception {
+        Fixture f = new Fixture("adaptive-eto");
+        var intelligence = new SqliteAdaptiveIntelligenceService(f.db);
+        EtoOrchestrator eto = f.orchestrator(writingExecutor(f.root, "done.txt", "ok"),
+                (wf, task, test, ws) -> new EtoVerificationRunner.VerificationResult(
+                        "PASSED", true, "verified"));
+        eto.setIntelligenceSupplier(() -> intelligence);
+        EtoWorkflow wf = eto.createWorkflow("adaptive-eto", """
+                Implement the verified greeting output.
+                Acceptance criteria:
+                - the verified output exists
+                """, f.workspace.id(), "", "", false, 100);
+        assertTrue(wf.planJson().contains("\"evolutionPressure\":100"), wf.planJson());
+        EtoWorkflow done = eto.run(wf.id(), 100);
+        assertEquals(EtoState.COMPLETED.name(), done.state(),
+                done.blocker() + " / " + done.lastError());
+        var revisions = intelligence.planRevisions(wf.id());
+        assertFalse(revisions.isEmpty(), "ETO plan revision must be persisted");
+        assertEquals("INITIAL", revisions.get(0).reason());
+        assertFalse(revisions.get(0).taskIds().isEmpty());
+        assertTrue(done.planJson().contains("planRevision"), done.planJson());
+        assertTrue(done.planJson().contains("planTasks"), done.planJson());
     }
 }

@@ -72,6 +72,8 @@ class DirectInferenceStructuredTest {
                 "http://fake.local"), runtime);
         runtimes.register(RuntimeRegistration.of("empty", "Empty", RuntimeType.OLLAMA,
                 "http://empty.local"), new CapturingRuntime("empty", true));
+        runtimes.register(RuntimeRegistration.of("length", "Length", RuntimeType.OLLAMA,
+                "http://length.local"), new CapturingRuntime("length", true, "length"));
         runtimes.setDefault("fake", "fake-model");
 
         CoreConfiguration configuration = CoreConfiguration.defaults(temp.resolve("home"));
@@ -124,6 +126,35 @@ class DirectInferenceStructuredTest {
                 .filter(message -> message.role() == MessageRole.ASSISTANT)
                 .findFirst().orElseThrow();
         assertEquals("fake answer", assistant.content());
+        assertEquals(EvoCodeApi.DEFAULT_DIRECT_MAX_TOKENS, runtime.lastRequest.maxTokens(),
+                "direct chat must pass a bounded output budget to the runtime adapter");
+    }
+
+    @Test
+    void directChatTokenLimitIsBoundedByDefaultAndExplicitOverrideIsHonored() throws Exception {
+        readStream(api.openInferenceStream("""
+                {"runtimeId":"fake","model":"fake-model","messages":[],"text":"default budget"}
+                """));
+        assertEquals(EvoCodeApi.DEFAULT_DIRECT_MAX_TOKENS, runtime.lastRequest.maxTokens());
+
+        readStream(api.openInferenceStream("""
+                {"runtimeId":"fake","model":"fake-model","messages":[],"text":"explicit budget",
+                 "maxTokens":128}
+                """));
+        assertEquals(128, runtime.lastRequest.maxTokens(),
+                "explicit maxTokens must override the direct-chat default");
+    }
+
+    @Test
+    void emptyResponseCausedByLengthLimitReportsActionableError() throws Exception {
+        String body = """
+                {"runtimeId":"length","model":"fake-model","text":"hello"}
+                """;
+        String sse = readStream(api.openInferenceStream(body));
+        assertTrue(sse.contains("event: error"), sse);
+        assertTrue(sse.contains("OUTPUT_TOKEN_LIMIT"), sse);
+        assertTrue(sse.contains("Increase maxTokens"), sse);
+        assertFalse(sse.contains("Choose another model"), sse);
     }
 
     @Test
@@ -190,11 +221,17 @@ class DirectInferenceStructuredTest {
     private static final class CapturingRuntime implements RuntimeAdapter {
         private final String id;
         private final boolean empty;
+        private final String finishReason;
         private volatile ChatRequest lastRequest;
 
         CapturingRuntime(String id, boolean empty) {
+            this(id, empty, "stop");
+        }
+
+        CapturingRuntime(String id, boolean empty, String finishReason) {
             this.id = id;
             this.empty = empty;
+            this.finishReason = finishReason;
         }
 
         @Override
@@ -235,7 +272,7 @@ class DirectInferenceStructuredTest {
         @Override
         public ChatResponse complete(ChatRequest request) {
             this.lastRequest = request;
-            return new ChatResponse(empty ? "" : "fake answer", "stop", 1, 1);
+            return new ChatResponse(empty ? "" : "fake answer", finishReason, 1, 1);
         }
     }
 }

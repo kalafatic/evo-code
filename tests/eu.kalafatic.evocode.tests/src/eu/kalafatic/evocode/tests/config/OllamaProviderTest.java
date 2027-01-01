@@ -98,6 +98,36 @@ class OllamaProviderTest {
     }
 
     @Test
+    void sendsBoundedDefaultNumPredictForDirectChatAndHonorsExplicitLimit() throws IOException {
+        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},"
+                        + "\"done\":true,\"done_reason\":\"stop\","
+                        + "\"prompt_eval_count\":1,\"eval_count\":1}"));
+        provider.complete(new ChatRequest("qwen3", List.of(ChatMessage.user("hi")), 0, 0));
+        MockHttpServer.Request defaultRequest = mock.requests().get(0);
+        assertTrue(defaultRequest.body().contains("\"num_predict\":" + OllamaProvider.DEFAULT_MAX_PREDICT),
+                "direct chat must not inherit a tiny runtime default token limit: "
+                        + defaultRequest.body());
+
+        provider.complete(new ChatRequest("qwen3", List.of(ChatMessage.user("hi")), 0, 64));
+        MockHttpServer.Request explicitRequest = mock.requests().get(1);
+        assertTrue(explicitRequest.body().contains("\"num_predict\":64"),
+                "explicit maxTokens must override the default: " + explicitRequest.body());
+    }
+
+    @Test
+    void configuredMaxPredictOverridesDefaultForDirectChat() throws IOException {
+        mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
+                "{\"message\":{\"role\":\"assistant\",\"content\":\"ok\"},"
+                        + "\"done\":true,\"done_reason\":\"stop\","
+                        + "\"prompt_eval_count\":1,\"eval_count\":1}"));
+        provider.updateConfiguration(java.util.Map.of("num_predict", "4096"));
+        provider.complete(new ChatRequest("qwen3", List.of(ChatMessage.user("hi")), 0, 0));
+        assertTrue(mock.requests().get(0).body().contains("\"num_predict\":4096"),
+                mock.requests().get(0).body());
+    }
+
+    @Test
     void sendsImagesForVisionModels() throws IOException {
         mock.on("POST", "/api/chat", exchange -> mock.respond(exchange, 200,
                 "{\"message\":{\"role\":\"assistant\",\"content\":\"saw it\"},"

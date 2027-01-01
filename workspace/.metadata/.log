@@ -3,8 +3,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-11-30 16:49:27.642
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -26,9 +26,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:51)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:42)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:51)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:42)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -87,9 +87,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:51)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:42)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:51)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:42)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -120,8 +120,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-06 13:31:21.956
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -143,9 +143,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -204,9 +204,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -237,8 +237,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-11 07:10:54.829
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -260,9 +260,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -321,9 +321,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -354,8 +354,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-12 19:45:24.900
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -377,9 +377,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -438,9 +438,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -471,8 +471,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-13 17:30:34.802
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -494,9 +494,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -555,9 +555,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -588,8 +588,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-15 11:24:42.364
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -611,9 +611,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -672,9 +672,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -705,8 +705,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-15 11:27:58.323
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -728,9 +728,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -789,9 +789,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -822,8 +822,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-15 11:30:07.136
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -845,9 +845,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -906,9 +906,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -939,8 +939,8 @@ eclipse.buildId=unknown
 java.version=25.0.5.1
 java.vendor=Ubuntu
 BootLoader constants: OS=linux, ARCH=x86_64, WS=gtk, NL=en_US
-Framework arguments:  -perspective eu.kalafatic.dcode.ui.perspective
-Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.dcode.ui.perspective -consoleLog
+Framework arguments:  -perspective eu.kalafatic.evocode.ui.perspective
+Command-line arguments:  -os linux -ws gtk -arch x86_64 -perspective eu.kalafatic.evocode.ui.perspective -consoleLog
 
 !ENTRY org.eclipse.osgi 4 0 2026-12-15 11:31:34.940
 !MESSAGE An error occurred while automatically activating bundle org.eclipse.jdt.core (90).
@@ -962,9 +962,9 @@ org.osgi.framework.BundleException: Exception in org.eclipse.jdt.core.JavaCore.s
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)
@@ -1023,9 +1023,9 @@ java.lang.ExceptionInInitializerError
 	at org.eclipse.osgi.internal.loader.BundleLoader.findClass(BundleLoader.java:439)
 	at org.eclipse.osgi.internal.loader.ModuleClassLoader.loadClass(ModuleClassLoader.java:195)
 	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:490)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
-	at eu.kalafatic.dcode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
-	at eu.kalafatic.dcode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.wire(JavaToolingActivator.java:52)
+	at eu.kalafatic.evocode.core.service.ServiceAvailabilityGate.runIfAvailable(ServiceAvailabilityGate.java:56)
+	at eu.kalafatic.evocode.java.tooling.internal.JavaToolingActivator.start(JavaToolingActivator.java:43)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:838)
 	at org.eclipse.osgi.internal.framework.BundleContextImpl$2.run(BundleContextImpl.java:1)
 	at java.base/java.security.AccessController.doPrivileged(AccessController.java:251)

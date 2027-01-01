@@ -19,6 +19,15 @@ public interface CandidateService {
     /** Updates a candidate's state and evaluation (and its updated-at). */
     Candidate update(String id, String state, String evaluation);
 
+    /**
+     * Persists the complete extended candidate record (state/evaluation, genome, lineage,
+     * fitness, resources and acceptance). Default implementation preserves backward
+     * compatibility for stores that only support state/evaluation.
+     */
+    default Candidate updateDetails(Candidate candidate) {
+        return update(candidate.id(), candidate.state(), candidate.evaluation());
+    }
+
     Optional<Candidate> get(String id);
 
     /** All candidates of one session, ordered by round then creation. */

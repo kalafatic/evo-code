@@ -30,6 +30,20 @@ import eu.kalafatic.evocode.core.model.StructuredInput;
 import eu.kalafatic.evocode.core.model.StructuredInputAssembler;
 import eu.kalafatic.evocode.core.model.Strategy;
 import eu.kalafatic.evocode.core.model.Workspace;
+import eu.kalafatic.evocode.core.model.Candidate;
+import eu.kalafatic.evocode.core.model.Experience;
+import eu.kalafatic.evocode.core.model.Intervention;
+import eu.kalafatic.evocode.core.intelligence.ExecutionStrategy;
+import eu.kalafatic.evocode.core.intelligence.ExplorationBudget;
+import eu.kalafatic.evocode.core.intelligence.HypothesisRecord;
+import eu.kalafatic.evocode.core.intelligence.PlanRevision;
+import eu.kalafatic.evocode.core.intelligence.ProgressSnapshot;
+import eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService;
+import eu.kalafatic.evocode.core.service.InterventionService;
+import eu.kalafatic.evocode.harness.evolution.EvolutionEngine;
+import eu.kalafatic.evocode.harness.intelligence.AdaptiveHarnessCoordinator;
+import eu.kalafatic.evocode.harness.intelligence.ExplorationBudgetTracker;
+import eu.kalafatic.evocode.harness.intelligence.ProgressTracker;
 import eu.kalafatic.evocode.harness.context.StructuredInputJson;
 import eu.kalafatic.evocode.core.service.ProcessService;
 import eu.kalafatic.evocode.core.service.BuildResultService;
@@ -49,6 +63,7 @@ import eu.kalafatic.evocode.harness.orchestration.ToolCallingAgentLoop;
 import eu.kalafatic.evocode.harness.strategy.StrategyPlanner;
 import eu.kalafatic.evocode.repositories.service.RepositoryOperations;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -129,6 +144,16 @@ public final class SessionExecutor {
     private Supplier<ModelPerformanceService> modelPerformanceSupplier = () -> null;
     private Supplier<eu.kalafatic.evocode.core.service.AttachmentService> attachmentSupplier =
             () -> null;
+    private Supplier<AdaptiveIntelligenceService> intelligenceSupplier = () -> null;
+    private Supplier<InterventionService> interventionSupplier = () -> null;
+    private Supplier<EvolutionEngine> evolutionSupplier = () -> null;
+    private final ProgressTracker progressTracker = new ProgressTracker();
+    private final ConcurrentHashMap<String, AdaptiveHarnessCoordinator.Assessment>
+            activeAssessments = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Integer> planRevisionCounts =
+            new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, String> activeHypothesisIds =
+            new ConcurrentHashMap<>();
     private AdaptiveModelSelector adaptiveModelSelector;
 
     /** Injects the durable verification store (optional; resolved lazily). */
@@ -170,6 +195,21 @@ public final class SessionExecutor {
     public void setAttachmentSupplier(
             Supplier<eu.kalafatic.evocode.core.service.AttachmentService> supplier) {
         this.attachmentSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable adaptive intelligence store (optional; resolved lazily). */
+    public void setIntelligenceSupplier(Supplier<AdaptiveIntelligenceService> supplier) {
+        this.intelligenceSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable intervention store so accepted REPLAN decisions affect runs. */
+    public void setInterventionSupplier(Supplier<InterventionService> supplier) {
+        this.interventionSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the existing EvolutionEngine for pressure-gated exploratory execution. */
+    public void setEvolutionSupplier(Supplier<EvolutionEngine> supplier) {
+        this.evolutionSupplier = supplier == null ? () -> null : supplier;
     }
 
     /**
@@ -481,19 +521,28 @@ public final class SessionExecutor {
                             + session.getWorkspaceId()));
 
             selection = resolveModel(session);
+            AdaptiveHarnessCoordinator.Assessment assessment =
+                    coordinator().assess(session, task, workspace);
+            activeAssessments.put(sessionId, assessment);
+            String taskClass = assessment.intent().taskClass();
 
             // Persistent process intelligence: the process is the authoritative
             // (non-conversation) representation of the engineering effort.
             processService = processSupplier.get();
-            List<ExperienceRetriever.Ranked> retrieved = experienceMemory().retrieve(task, 5);
+            List<ExperienceRetriever.Ranked> retrieved = experienceMemory().retrieve(
+                    task, workspace.id(), taskClass, 5);
             if (!retrieved.isEmpty()) {
                 retrievedExperienceIds.put(sessionId, retrieved.stream()
                         .map(r -> r.experience().id()).toList());
             }
-            String experienceSummary = experienceMemory().retrieveSummary(task, sessionId, 5);
+            String experienceSummary = experienceMemory().retrieveSummary(
+                    task, sessionId, workspace.id(), taskClass, 5);
             String effectiveTask = task;
+            String interventionText = "";
             if (processService != null) {
                 process = processService.ensureProcess(sessionId, task);
+                interventionText = applyPendingInterventions(sessionId, processService,
+                        process, assessment);
                 if (resumeHandoff != null) {
                     strategy = processService.recordStrategy(process.id(),
                             process.currentStrategyId(), "Resume from handoff",
@@ -503,7 +552,12 @@ public final class SessionExecutor {
                                             : ""),
                             Strategy.EXECUTING);
                 } else {
-                    String rationale = "Single-agent execution of: " + task;
+                    String rationale = "Unified adaptive strategy="
+                            + assessment.decision().strategy() + ": "
+                            + assessment.decision().reason();
+                    if (!assessment.planGuidance().isBlank()) {
+                        rationale += "\n\n" + assessment.planGuidance();
+                    }
                     if (!experienceSummary.isBlank()) {
                         rationale += "\n\nPrior experience applied:\n" + experienceSummary;
                     }
@@ -512,11 +566,25 @@ public final class SessionExecutor {
                 }
                 processService.updateProcess(sessionId, Process.ACTIVE,
                         resumeHandoff != null ? "Resuming from durable handoff"
-                                : "Executing with strategy", strategy.id());
+                                : "Executing adaptive strategy "
+                                        + assessment.decision().strategy(), strategy.id());
                 processService.recordDecision(process.id(), sessionId, "STRATEGY_SELECTED",
                         resumeHandoff != null ? "Resumed from handoff"
-                                : "Selected initial strategy for the task",
-                        "Task: " + task, null);
+                                : "Selected strategy " + assessment.decision().strategy()
+                                        + ": " + assessment.decision().reason(),
+                        assessment.planGuidance().isBlank()
+                                ? "Task: " + task : assessment.planGuidance(), null);
+                processService.recordDecision(process.id(), sessionId,
+                        "ADAPTIVE_OPPORTUNITY",
+                        "Opportunity score=" + String.format(java.util.Locale.ROOT, "%.2f",
+                                assessment.opportunity().score())
+                                + ", pressure=" + assessment.decision().evolutionPressure()
+                                + ", budget=" + assessment.budget().status(),
+                        String.join("; ", assessment.opportunity().reasons()),
+                        assessment.decision().strategy() == ExecutionStrategy.EXPLORATORY
+                                ? "Bounded candidate exploration authorized"
+                                : "Standard direct/planned path selected");
+                recordInitialReasoningAndPlan(sessionId, assessment.intent(), assessment.decision());
                 if (!explicitSelection(session)) {
                     processService.recordDecision(process.id(), sessionId, "MODEL_SELECTED",
                             "Auto-selected model " + selection.modelId() + " on "
@@ -530,11 +598,19 @@ public final class SessionExecutor {
                             experienceSummary, null);
                 }
             }
+            if (!interventionText.isBlank()) {
+                effectiveTask = effectiveTask + "\n\nUser intervention (REPLAN):\n"
+                        + interventionText;
+            }
+            if (!assessment.planGuidance().isBlank()
+                    && assessment.decision().strategy() != ExecutionStrategy.EXPLORATORY) {
+                effectiveTask = effectiveTask + "\n\n" + assessment.planGuidance();
+            }
             if (!experienceSummary.isBlank()) {
-                effectiveTask = task + "\n\nRelevant prior experience (verified facts are "
+                effectiveTask = effectiveTask + "\n\nRelevant prior experience (verified facts are "
                         + "marked; do not repeat failed approaches):\n" + experienceSummary;
             } else if (resumeHandoff != null) {
-                effectiveTask = buildResumeTask(task, resumeHandoff);
+                effectiveTask = buildResumeTask(effectiveTask, resumeHandoff);
             }
 
             selection = ensureUsable(selection, session);
@@ -542,6 +618,18 @@ public final class SessionExecutor {
 
             role = session.getAgentRole() != null ? session.getAgentRole()
                     : AgentRole.MAIN;
+
+            if (assessment.decision().strategy() == ExecutionStrategy.EXPLORATORY
+                    && !assessment.explorationApproaches().isEmpty()
+                    && assessment.budget().maxCandidates() > 0) {
+                boolean exploratoryHandled = tryExploratory(session, workspace, task,
+                        selection, role, processService, strategy, cancelled, assessment,
+                        sessionService, reviewService);
+                if (exploratoryHandled) {
+                    return;
+                }
+                effectiveTask = effectiveTask + "\n\n" + assessment.planGuidance();
+            }
             recordEngineeringOutcome(sessionService, sessionId, EngineeringOutcome.IN_PROGRESS);
             run = agentEngine.startRun(sessionId, role, selection.providerId(),
                     selection.modelId());
@@ -728,12 +816,379 @@ public final class SessionExecutor {
                         + " FAILED", transitionError);
             }
         } finally {
+            cleanupAdaptiveState(sessionId);
             running.remove(sessionId);
             cancellations.remove(sessionId, cancelled);
             taskOverrides.remove(sessionId);
             structuredMetadata.remove(sessionId);
             blockedTools.remove(sessionId);
         }
+    }
+
+    private AdaptiveHarnessCoordinator coordinator() {
+        return new AdaptiveHarnessCoordinator(intelligenceSupplier, experienceSupplier);
+    }
+
+    private void recordInitialReasoningAndPlan(String sessionId,
+                                               eu.kalafatic.evocode.core.intelligence.IntentSpec intent,
+                                               eu.kalafatic.evocode.core.intelligence.StrategyDecision decision) {
+        AdaptiveIntelligenceService store = intelligenceSupplier.get();
+        String now = decision.planSummary();
+        if (store == null) {
+            return;
+        }
+        try {
+            List<String> taskIds = intent.requirements().stream().map(r -> r.id()).toList();
+            int revision = planRevisionCounts.merge(sessionId, 1, Integer::sum);
+            String planJson = "{\"strategy\":\"" + decision.strategy().name()
+                    + "\",\"taskClass\":\"" + escape(decision.taskClass())
+                    + "\",\"objective\":\"" + escape(intent.objective())
+                    + "\",\"plan\":\"" + escape(now) + "\"}";
+            store.savePlanRevision(new PlanRevision(java.util.UUID.randomUUID().toString(),
+                    sessionId, "", revision, "INITIAL", List.of(), taskIds, planJson,
+                    System.currentTimeMillis()));
+            String statement = "Selected strategy " + decision.strategy() + " can satisfy the objective";
+            String predictions = "Independent build/test/acceptance verification passes; no regression or unsafe change.";
+            HypothesisRecord hypothesis = store.saveHypothesis(new HypothesisRecord(
+                    java.util.UUID.randomUUID().toString(), sessionId, statement, predictions,
+                    HypothesisRecord.UNDER_TEST, 0.6, "", "", System.currentTimeMillis(),
+                    System.currentTimeMillis()));
+            activeHypothesisIds.put(sessionId, hypothesis.id());
+        } catch (RuntimeException e) {
+            EvoCodeLog.warn("execution", "Adaptive reasoning/plan persistence failed: "
+                    + e.getMessage());
+        }
+    }
+
+    private void recordPlanRevision(String sessionId, String reason,
+                                    List<String> preservedTaskIds, List<String> taskIds,
+                                    String planJson) {
+        AdaptiveIntelligenceService store = intelligenceSupplier.get();
+        if (store == null) {
+            return;
+        }
+        try {
+            int revision = planRevisionCounts.merge(sessionId, 1, Integer::sum);
+            store.savePlanRevision(new PlanRevision(java.util.UUID.randomUUID().toString(),
+                    sessionId, "", revision, reason, preservedTaskIds, taskIds,
+                    planJson == null ? "{}" : planJson, System.currentTimeMillis()));
+        } catch (RuntimeException e) {
+            EvoCodeLog.warn("execution", "Plan revision persistence failed: " + e.getMessage());
+        }
+    }
+
+    private void updateActiveHypothesis(String sessionId, String status, double confidence,
+                                        String evidence) {
+        AdaptiveIntelligenceService store = intelligenceSupplier.get();
+        if (store == null) {
+            return;
+        }
+        try {
+            String id = activeHypothesisIds.get(sessionId);
+            HypothesisRecord current = null;
+            if (id != null) {
+                for (HypothesisRecord h : store.hypotheses(sessionId)) {
+                    if (h.id().equals(id)) {
+                        current = h;
+                        break;
+                    }
+                }
+            }
+            if (current == null) {
+                List<HypothesisRecord> all = store.hypotheses(sessionId);
+                if (!all.isEmpty()) {
+                    current = all.get(all.size() - 1);
+                }
+            }
+            if (current != null) {
+                store.saveHypothesis(current.withResult(status, confidence, evidence));
+            }
+        } catch (RuntimeException e) {
+            EvoCodeLog.warn("execution", "Hypothesis update failed: " + e.getMessage());
+        }
+    }
+
+    private String applyPendingInterventions(String sessionId, ProcessService processService,
+                                             Process process,
+                                             AdaptiveHarnessCoordinator.Assessment assessment) {
+        InterventionService service = interventionSupplier.get();
+        if (service == null || process == null) {
+            return "";
+        }
+        StringBuilder applied = new StringBuilder();
+        try {
+            List<Intervention> interventions = service.listBySession(sessionId);
+            List<String> appliedIds = new ArrayList<>();
+            if (processService != null) {
+                for (var decision : processService.decisionsOf(process.id())) {
+                    if ("INTERVENTION_APPLIED".equals(decision.kind())
+                            && decision.summary() != null) {
+                        appliedIds.add(decision.summary());
+                    }
+                }
+            }
+            for (Intervention i : interventions) {
+                if (!Intervention.ACCEPTED.equals(i.status())
+                        || !"REPLAN".equals(i.decision())) {
+                    continue;
+                }
+                boolean already = appliedIds.stream().anyMatch(x -> x.contains(i.id()));
+                if (already) {
+                    continue;
+                }
+                if (processService != null) {
+                    processService.recordDecision(process.id(), sessionId,
+                            "INTERVENTION_APPLIED",
+                            "Applied REPLAN intervention " + i.id() + ": " + i.content(),
+                            "Source=" + (i.sourceReference() == null ? "" : i.sourceReference()),
+                            "Prior plan/strategy retained; affected work replanned.");
+                }
+                applied.append("- [").append(i.id()).append("] ").append(i.content());
+                if (i.sourceReference() != null && !i.sourceReference().isBlank()) {
+                    applied.append(" (reference: ").append(i.sourceReference()).append(")");
+                }
+                applied.append("\n");
+                recordPlanRevision(sessionId, "INTERVENTION_REPLAN", List.of(),
+                        assessment.intent().requirements().stream().map(r -> r.id()).toList(),
+                        "{\"reason\":\"INTERVENTION_REPLAN\",\"interventionId\":\""
+                                + escape(i.id()) + "\",\"instruction\":\""
+                                + escape(i.content()) + "\"}");
+            }
+        } catch (RuntimeException e) {
+            EvoCodeLog.warn("execution", "Intervention processing failed: " + e.getMessage());
+        }
+        return applied.toString();
+    }
+
+    private Path baselineRepoDir(Workspace workspace) {
+        if (workspace == null) {
+            return null;
+        }
+        for (var repo : workspace.repositories()) {
+            if (repo.isWritable() && repo.localPath() != null
+                    && java.nio.file.Files.isDirectory(Path.of(repo.localPath()))) {
+                return Path.of(repo.localPath());
+            }
+        }
+        if (workspace.rootPath() != null && !workspace.rootPath().isBlank()
+                && java.nio.file.Files.isDirectory(Path.of(workspace.rootPath()))) {
+            return Path.of(workspace.rootPath());
+        }
+        return null;
+    }
+
+    /**
+     * Pressure-gated exploratory execution: delegates to the existing EvolutionEngine
+     * (single candidate authority), integrates only a selected verified winner into the
+     * protected baseline, then runs normal independent evaluation. Returns false when no
+     * verified candidate could be integrated so the caller can fall back to the standard path.
+     */
+    private boolean tryExploratory(Session session, Workspace workspace, String task,
+                                   ModelSelection selection, AgentRole role,
+                                   ProcessService processService, Strategy strategy,
+                                   AtomicBoolean cancelled,
+                                   AdaptiveHarnessCoordinator.Assessment assessment,
+                                   SessionService sessionService,
+                                   ReviewService reviewService) {
+        Path baseline = baselineRepoDir(workspace);
+        if (baseline == null) {
+            recordPlanRevision(session.getId(), "EXPLORATION_UNAVAILABLE", List.of(),
+                    List.of(), "{\"reason\":\"baseline_unavailable\"}");
+            return false;
+        }
+        String sessionId = session.getId();
+        Process process = processService == null ? null : processService.getProcess(sessionId).orElse(null);
+        String processId = process == null ? null : process.id();
+        ExplorationBudgetTracker tracker = new ExplorationBudgetTracker(assessment.budget());
+        AdaptiveIntelligenceService store = intelligenceSupplier.get();
+        EvolutionEngine engine = null;
+        try {
+            engine = evolutionSupplier.get();
+            if (engine == null) {
+                recordPlanRevision(session.getId(), "EXPLORATION_UNAVAILABLE", List.of(),
+                        List.of(), "{\"reason\":\"engine_unavailable\"}");
+                return false;
+            }
+            EvolutionEngine.EvolutionRequest request = new EvolutionEngine.EvolutionRequest(
+                    sessionId, processId, task, workspace, baseline,
+                    assessment.explorationApproaches(), selection.providerId(),
+                    selection.modelId(), role, assessment.budget().maxCandidates(),
+                    assessment.decision().evolutionPressure(), assessment.budget(), tracker,
+                    cancelled::get);
+            List<EvolutionEngine.CandidateOutcome> outcomes = engine.evolve(request);
+            int candidateCount = outcomes == null ? 0 : outcomes.size();
+            if (cancelled.get()) {
+                tracker.markCancelled("CANCELLED");
+                ExplorationBudget cancelledBudget = tracker.snapshot();
+                if (store != null && cancelledBudget != null) {
+                    store.saveBudget(cancelledBudget);
+                }
+                updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.2,
+                        "Exploratory execution cancelled; standard path cancellation preserved.");
+                recordPlanRevision(sessionId, "EXPLORATION_CANCELLED", List.of(),
+                        List.of(), "{\"reason\":\"cancelled\",\"stopReason\":\""
+                                + escape(tracker.stopReason()) + "\",\"usedGenerations\":"
+                                + tracker.usedGenerations() + "}");
+                sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        "[EXPLORATORY CANCELLED] Exploration cancelled; preserving cancellation "
+                                + "and partial candidate evidence.");
+                return false;
+            }
+            Candidate winner = outcomes == null ? null : outcomes.stream()
+                    .map(EvolutionEngine.CandidateOutcome::candidate)
+                    .filter(c -> Candidate.SELECTED.equals(c.state()))
+                    .findFirst().orElse(null);
+            if (winner == null) {
+                tracker.stop(candidateCount == 0 ? "NO_CANDIDATES_GENERATED"
+                        : "NO_VERIFIED_CANDIDATE");
+            } else {
+                tracker.stop("SELECTED_CANDIDATE");
+            }
+            ExplorationBudget used = tracker.snapshot();
+            if (store != null && used != null) {
+                store.saveBudget(used);
+            }
+            if (winner == null) {
+                updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.25,
+                        "Exploratory round produced no verified candidate; standard path retained.");
+                recordPlanRevision(sessionId, "EXPLORATION_NO_WINNER", List.of(),
+                        List.of(), "{\"reason\":\"no_verified_candidate\",\"stopReason\":\""
+                                + escape(tracker.stopReason()) + "\",\"usedCandidates\":"
+                                + tracker.usedCandidates() + "}");
+                sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        "[EXPLORATORY FALLBACK] No verified candidate was integrated (stop reason: "
+                                + tracker.stopReason() + "); standard execution path retained.");
+                return false;
+            }
+            EvolutionEngine.IntegrationResult integration = engine.integrateWinner(
+                    sessionId, winner.round(), baseline);
+            if (!integration.integrated()) {
+                tracker.stop("EXPLORATION_INTEGRATION_FAILED: " + integration.reason());
+                ExplorationBudget failedBudget = tracker.snapshot();
+                if (store != null && failedBudget != null) {
+                    store.saveBudget(failedBudget);
+                }
+                updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.3,
+                        "Exploratory winner integration refused: " + integration.reason());
+                recordPlanRevision(sessionId, "EXPLORATION_INTEGRATION_FAILED", List.of(),
+                        List.of(), "{\"reason\":\"" + escape(integration.reason()) + "\"}");
+                sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        "[EXPLORATORY FALLBACK] Winner integration refused ("
+                                + integration.reason() + "); standard execution path retained.");
+                return false;
+            }
+            List<ChangeSet> changes = changeManager.collectChanges(workspace, sessionId,
+                    "exploratory-" + winner.id());
+            for (ChangeSet changeSet : changes) {
+                try {
+                    reviewService.createReview(sessionId, changeSet.id());
+                } catch (RuntimeException ignored) {
+                    // review persistence is best-effort
+                }
+            }
+            updateActiveHypothesis(sessionId, HypothesisRecord.SUPPORTED, 0.85,
+                    "Verified candidate " + winner.id() + " selected and integrated.");
+            recordPlanRevision(sessionId, "EXPLORATORY_CANDIDATE_INTEGRATED",
+                    List.of(), outcomes == null ? List.of() : outcomes.stream()
+                            .map(o -> o.candidate().id()).toList(),
+                    "{\"winner\":\"" + escape(winner.id()) + "\",\"approaches\":"
+                            + assessment.explorationApproaches().size() + ",\"stopReason\":\""
+                            + escape(tracker.stopReason()) + "\"}");
+            AgentRun parentRun = agentEngine.startRun(sessionId, role,
+                    selection.providerId(), selection.modelId());
+            agentEngine.finishRun(parentRun.id(), ExecutionState.COMPLETED,
+                    "Exploratory winner integrated: " + winner.id());
+            sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                    "[EXPLORATORY] Selected verified candidate " + winner.id()
+                            + " using approach: " + winner.approach()
+                            + " (stop reason: " + tracker.stopReason() + ")");
+            completeWithEvaluation(session, workspace, task, selection, role, changes,
+                    cancelled, processService, strategy,
+                    "Exploratory verified candidate selected: " + winner.id(), null);
+            return true;
+        } catch (RuntimeException e) {
+            String failure = describeFailure(e);
+            EvoCodeLog.warn("execution", "Exploratory execution failed; falling back to standard path: "
+                    + failure);
+            tracker.markExhausted("EXPLORATION_FAILED: " + failure);
+            ExplorationBudget failedBudget = tracker.snapshot();
+            if (store != null && failedBudget != null) {
+                store.saveBudget(failedBudget);
+            }
+            try {
+                if (engine != null) {
+                    engine.reconcileFailedRound(sessionId, failure);
+                }
+            } catch (RuntimeException reconcileError) {
+                EvoCodeLog.warn("execution", "Candidate reconciliation failed: "
+                        + reconcileError.getMessage());
+            }
+            updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.25,
+                    "Exploratory execution failed: " + failure);
+            recordPlanRevision(sessionId, "EXPLORATION_FAILED_FALLBACK", List.of(),
+                    List.of(), "{\"reason\":\"" + escape(failure)
+                            + "\",\"recovery\":\"standard_path\",\"stopReason\":\""
+                            + escape(tracker.stopReason()) + "\"}");
+            try {
+                sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
+                        "[EXPLORATORY FALLBACK] Exploratory execution failed ("
+                                + failure + "); candidate and budget state reconciled; "
+                                + "standard execution path retained.");
+            } catch (RuntimeException ignored) {
+                // fallback remains durable through plan revision and budget
+            }
+            return false;
+        }
+    }
+
+    private String describeFailure(Throwable error) {
+        StringBuilder out = new StringBuilder();
+        Throwable current = error;
+        int depth = 0;
+        while (current != null && depth < 4) {
+            if (out.length() > 0) {
+                out.append(" <- ");
+            }
+            out.append(current.getClass().getSimpleName()).append(": ");
+            out.append(current.getMessage() == null ? "(no message)" : current.getMessage());
+            current = current.getCause();
+            depth++;
+        }
+        return out.toString();
+    }
+
+    private String workspaceIdOf(Session session) {
+        return session == null || session.getWorkspaceId() == null ? "" : session.getWorkspaceId();
+    }
+
+    private String taskClassOf(Session session) {
+        AdaptiveHarnessCoordinator.Assessment assessment = session == null ? null
+                : activeAssessments.get(session.getId());
+        return assessment == null ? "GENERIC" : assessment.intent().taskClass();
+    }
+
+    private List<String> assessmentTaskIds(String sessionId) {
+        AdaptiveHarnessCoordinator.Assessment assessment = activeAssessments.get(sessionId);
+        if (assessment == null) {
+            return List.of();
+        }
+        return assessment.intent().requirements().stream().map(r -> r.id()).toList();
+    }
+
+    private ProgressSnapshot recordProgress(Session session, List<ChangeSet> changes,
+                                            String evaluationVerdict, String findings,
+                                            boolean accepted, boolean failure) {
+        AdaptiveHarnessCoordinator.Assessment assessment = activeAssessments.get(session.getId());
+        int planRevision = planRevisionCounts.getOrDefault(session.getId(), 1);
+        return progressTracker.record(intelligenceSupplier.get(), session.getId(), changes,
+                buildResultSupplier.get(), evaluationVerdict, findings, planRevision,
+                accepted, failure, stagnationThreshold, session.getWorkspaceId());
+    }
+
+    private void cleanupAdaptiveState(String sessionId) {
+        activeAssessments.remove(sessionId);
+        planRevisionCounts.remove(sessionId);
+        activeHypothesisIds.remove(sessionId);
     }
 
     /**
@@ -1141,8 +1596,13 @@ public final class SessionExecutor {
                 updateStrategy(processService, strategy, Strategy.COMPLETED,
                         evaluation.verdict() + ": " + evaluation.findings());
                 experienceMemory().recordSuccess(task, summary, evaluation.findings(),
-                        sessionId);
+                        sessionId, workspaceIdOf(session), taskClassOf(session),
+                        "verified by " + evaluation.verdict());
                 recordExperienceOutcomes(sessionId, true);
+                recordProgress(session, changes, evaluation.verdict().name(),
+                        evaluation.findings(), true, false);
+                updateActiveHypothesis(sessionId, HypothesisRecord.SUPPORTED, 0.85,
+                        evaluation.verdict() + ": " + evaluation.findings());
                 recordEngineeringOutcomes(sessionService, sessionId,
                         EngineeringOutcome.VERIFICATION_PASSED, EngineeringOutcome.ACCEPTED);
                 completeAndTransition(sessionId, sessionService, changes, summary,
@@ -1168,6 +1628,10 @@ public final class SessionExecutor {
                             "[DETERMINISTIC VERIFICATION] " + deterministic.summary()
                                     + ". LLM evaluation unavailable: "
                                     + evaluation.findings());
+                    recordProgress(session, changes, "PASS", deterministic.summary(),
+                            true, false);
+                    updateActiveHypothesis(sessionId, HypothesisRecord.SUPPORTED, 0.75,
+                            "Deterministic verification passed: " + deterministic.summary());
                     recordEngineeringOutcomes(sessionService, sessionId,
                             EngineeringOutcome.VERIFICATION_PASSED,
                             EngineeringOutcome.ACCEPTED);
@@ -1191,7 +1655,12 @@ public final class SessionExecutor {
                             EngineeringOutcome.REJECTED);
                     safeTransition(sessionService, sessionId, SessionState.FAILED);
                     experienceMemory().recordFailure(task, deterministic.summary(),
-                            "deterministic verification failed", sessionId);
+                            "deterministic verification failed", sessionId,
+                            workspaceIdOf(session), taskClassOf(session));
+                    recordProgress(session, changes, "INCONCLUSIVE",
+                            deterministic.summary(), false, true);
+                    updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.2,
+                            "Deterministic verification failed: " + deterministic.summary());
                     return;
                 }
                 if (changes.isEmpty()) {
@@ -1222,23 +1691,46 @@ public final class SessionExecutor {
                 repeatCount = findings != null && findings.equals(previousFindings)
                         ? repeatCount + 1 : 1;
                 previousFindings = findings;
-                if (repeatCount >= stagnationThreshold && strategyPlanner != null) {
+                ProgressSnapshot progress = recordProgress(session, changes,
+                        evaluation.verdict().name(), findings, false, true);
+                updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.35,
+                        "Evaluation needs rework: " + findings);
+                boolean semanticStagnation = progress.noProgressCount() >= stagnationThreshold
+                        && repeatCount < stagnationThreshold;
+                if ((repeatCount >= stagnationThreshold || semanticStagnation)
+                        && strategyPlanner != null) {
                     updateStrategy(processService, strategy, Strategy.FAILED,
                             "stagnation: " + findings);
                     recordDecision(processService, sessionId, "STAGNATION_DETECTED",
                             evaluation);
                     StrategyPlanner.Plan plan = strategyPlanner.plan(sessionId, strategy,
                             evaluation);
+                    AdaptiveHarnessCoordinator.Assessment reassessed = coordinator().reassess(
+                            session, task, workspace, "stagnation: " + findings, true, true);
+                    activeAssessments.put(sessionId, reassessed);
+                    String changedPaths = changePaths(changes);
+                    recordPlanRevision(sessionId, "STAGNATION_REPLAN",
+                            List.of(), assessmentTaskIds(sessionId),
+                            "{\"reason\":\"STAGNATION_REPLAN\",\"strategy\":\""
+                                    + reassessed.decision().strategy().name()
+                                    + "\",\"plan\":\""
+                                    + escape(reassessed.planGuidance()) + "\",\"changed\":\""
+                                    + escape(changedPaths) + "\"}");
+                    String switchInstruction = plan.approachInstruction();
+                    if (!reassessed.planGuidance().isBlank()) {
+                        switchInstruction = switchInstruction + "\n\n"
+                                + reassessed.planGuidance();
+                    }
                     Strategy switched = plan.selected() != null ? plan.selected() : strategy;
                     recordDecision(processService, sessionId, "STRATEGY_SWITCHED",
                             evaluation);
                     eventBus.publish(StandardEvent.of(EvoCodeEventType.STRATEGY_SWITCHED,
                             sessionId, "{\"approach\":\""
-                                    + escape(plan.approachInstruction()) + "\"}"));
+                                    + escape(switchInstruction) + "\"}"));
                     sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
-                            "[Stagnation] switching approach -> " + plan.approachInstruction());
+                            "[Stagnation] switching approach -> " + switchInstruction);
                     ReworkOutcome rework = rework(session, workspace, task, evaluation,
-                            plan.approachInstruction(), selection, role, cancelled,
+                            switchInstruction, selection, role, cancelled,
                             processService, switched, sessionId);
                     if (rework.terminal()) {
                         sessionService.transition(sessionId, rework.terminalState());
@@ -1251,7 +1743,7 @@ public final class SessionExecutor {
                     repeatCount = 0;
                     continue;
                 }
-                if (repeatCount >= stagnationThreshold) {
+                if (repeatCount >= stagnationThreshold || semanticStagnation) {
                     updateStrategy(processService, strategy, Strategy.FAILED,
                             "stagnation: " + findings);
                     recordDecision(processService, sessionId, "STAGNATION_DETECTED",
@@ -1260,13 +1752,21 @@ public final class SessionExecutor {
                             "[STAGNATION] " + findings + " (approach not progressing)");
                     sessionService.transition(sessionId, SessionState.FAILED);
                     experienceMemory().recordFailure(task, findings, "stagnation",
-                            sessionId);
+                            sessionId, workspaceIdOf(session), taskClassOf(session));
+                    updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.15,
+                            "Stagnation without recovery: " + findings);
+                    recordPlanRevision(sessionId, "STAGNATION_STOP", List.of(),
+                            assessmentTaskIds(sessionId),
+                            "{\"reason\":\"STAGNATION_NO_STRATEGY_PLANNER\"}");
                     return;
                 }
                 updateStrategy(processService, strategy, Strategy.FAILED,
                         "rework required: " + evaluation.findings());
                 Strategy next;
                 String instruction = null;
+                AdaptiveHarnessCoordinator.Assessment reassessed = coordinator().reassess(
+                        session, task, workspace, "evaluation needs rework", true, false);
+                activeAssessments.put(sessionId, reassessed);
                 if (strategyPlanner != null) {
                     StrategyPlanner.Plan plan = strategyPlanner.plan(sessionId, strategy,
                             evaluation);
@@ -1276,6 +1776,17 @@ public final class SessionExecutor {
                 } else {
                     next = deriveStrategy(processService, strategy, evaluation);
                 }
+                String combinedInstruction = instruction;
+                if (!reassessed.planGuidance().isBlank()) {
+                    combinedInstruction = (combinedInstruction == null ? ""
+                            : combinedInstruction + "\n\n") + reassessed.planGuidance();
+                }
+                instruction = combinedInstruction;
+                recordPlanRevision(sessionId, "EVALUATION_REWORK", List.of(),
+                        assessmentTaskIds(sessionId),
+                        "{\"reason\":\"EVALUATION_REWORK\",\"plan\":\""
+                                + escape(reassessed.planGuidance()) + "\",\"findings\":\""
+                                + escape(evaluation.findings()) + "\"}");
                 recordDecision(processService, sessionId, "STRATEGY_ADAPTED", evaluation);
                 sessionService.appendMessage(sessionId, MessageRole.SYSTEM,
                         "[Rework " + (cycle + 1) + "] " + evaluation.findings() + " -> "
@@ -1298,8 +1809,13 @@ public final class SessionExecutor {
                     evaluation.verdict() + ": " + evaluation.findings());
             recordDecision(processService, sessionId, "EVALUATION_REJECTED", evaluation);
             experienceMemory().recordFailure(task, evaluation.findings(),
-                    evaluation.verdict().name(), sessionId);
+                    evaluation.verdict().name(), sessionId, workspaceIdOf(session),
+                    taskClassOf(session));
             recordExperienceOutcomes(sessionId, false);
+            recordProgress(session, changes, evaluation.verdict().name(),
+                    evaluation.findings(), false, true);
+            updateActiveHypothesis(sessionId, HypothesisRecord.REFUTED, 0.2,
+                    evaluation.verdict() + ": " + evaluation.findings());
             sessionService.appendMessage(sessionId, MessageRole.ASSISTANT,
                     "[EVALUATION " + evaluation.verdict() + "] " + evaluation.findings());
             recordEngineeringOutcomes(sessionService, sessionId,
@@ -1320,8 +1836,23 @@ public final class SessionExecutor {
         ModelSelection selection = evaluationEngine.resolveModel(fallback);
         var evalRun = agentEngine.startRun(session.getId(), AgentRole.EVALUATOR,
                 selection.providerId(), selection.modelId());
+        String buildStatus = latestOutcome(session.getId(), BuildResult.KIND_BUILD,
+                "NOT_RECORDED");
+        String testStatus = latestOutcome(session.getId(), BuildResult.KIND_TEST,
+                "NOT_RECORDED");
+        List<String> changedFiles = new ArrayList<>();
+        if (changes != null) {
+            for (ChangeSet cs : changes) {
+                cs.files().forEach(f -> changedFiles.add(f.path()));
+            }
+        }
+        String buildTestSummary = buildBuildTestSummary(session.getId())
+                + "\nstructured: build=" + buildStatus + ", test=" + testStatus;
         EvaluationEngine.Evidence evidence = new EvaluationEngine.Evidence(task, summary,
-                buildChangeSummary(changes), buildBuildTestSummary(session.getId()));
+                buildChangeSummary(changes), buildTestSummary, session.getId(),
+                session.getWorkspaceId(), buildStatus, testStatus, "NOT_PROVIDED",
+                List.of(), changedFiles, List.of(), List.of(),
+                List.of("session:" + session.getId()));
         long startMs = System.currentTimeMillis();
         EvaluationEngine.Evaluation evaluation = evaluationEngine.evaluateWith(evidence,
                 selection);
@@ -1332,6 +1863,30 @@ public final class SessionExecutor {
         eventBus.publish(StandardEvent.of(EvoCodeEventType.EVALUATION_COMPLETED,
                 session.getId(), "{\"verdict\":\"" + evaluation.verdict() + "\"}"));
         return evaluation;
+    }
+
+    private String latestOutcome(String sessionId, String kind, String absent) {
+        BuildResultService service = buildResultSupplier.get();
+        if (service == null) {
+            return absent;
+        }
+        try {
+            List<BuildResult> results = service.listBySession(sessionId);
+            BuildResult latest = null;
+            for (BuildResult result : results) {
+                if (kind.equals(result.kind()) && (latest == null
+                        || result.completedAt() != null && (latest.completedAt() == null
+                        || result.completedAt().isAfter(latest.completedAt())))) {
+                    latest = result;
+                }
+            }
+            if (latest == null) {
+                return absent;
+            }
+            return latest.succeeded() ? "SUCCESS" : "FAILED";
+        } catch (RuntimeException e) {
+            return absent;
+        }
     }
 
     /** Renders persisted build/test evidence for the evaluator. */

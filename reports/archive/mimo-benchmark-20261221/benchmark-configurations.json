@@ -532,10 +532,10 @@
       "workspace": "/tmp/opencode/evo-bench/workspace-optimized",
       "patch": "evidence/optimization/isolated-fixes.patch",
       "patched_files": [
-        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java",
-        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/process/ExecutionService.java",
-        "plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/DeterministicVerifier.java",
-        "tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/harness/DeterministicVerifierTest.java"
+        "plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/process/ExecutionService.java",
+        "plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/process/ExecutionService.java",
+        "plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/evaluation/DeterministicVerifier.java",
+        "tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/harness/DeterministicVerifierTest.java"
       ],
       "patch_sha256": "e989eeddaca001651a5daa3fad8b6f24a86e7f9ba63073521a303a0636623286",
       "prepared_at": "2026-12-21T12:26:44.070589+00:00"
@@ -555,7 +555,7 @@
         },
         "failures": []
       },
-      "product": "/tmp/opencode/evo-bench/workspace-optimized/product/eu.kalafatic.dcode.product/target/products/eu.kalafatic.dcode.server.headless/linux/gtk/x86_64/dcode-headless"
+      "product": "/tmp/opencode/evo-bench/workspace-optimized/product/eu.kalafatic.evocode.product/target/products/eu.kalafatic.evocode.server.headless/linux/gtk/x86_64/evo-code-headless"
     },
     "baseline_retry_defect_proof": {
       "exit_code": 1,
@@ -569,7 +569,7 @@
           "skipped": 0
         },
         "failures": [
-          "eu.kalafatic.dcode.tests.harness.DeterministicVerifierTest.successfulRetrySupersedesEarlierFailure -- Time elapsed: 0.004 s <<< FAILURE!"
+          "eu.kalafatic.evocode.tests.harness.DeterministicVerifierTest.successfulRetrySupersedesEarlierFailure -- Time elapsed: 0.004 s <<< FAILURE!"
         ]
       },
       "expected_failure_observed": true,

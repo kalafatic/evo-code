@@ -175,58 +175,57 @@ public final class AtspiAccessibilityProvider implements AutoCloseable {
                                boolean redacted, boolean editable) {
     }
 
-    private static boolean sharedInitialized = false;
-
-    /** AT-SPI initialization is process-wide; re-initializing after atspi_exit can fail. */
-    private static synchronized void ensureInitialized(MethodHandle init) throws Throwable {
-        if (!sharedInitialized) {
-            init.invokeExact();
-            sharedInitialized = true;
-        }
-    }
-
-    private final boolean available;
-    private final String unavailableReason;
+    private volatile boolean initialized = false;
+    private boolean available;
+    private String unavailableReason = "AT-SPI provider not initialized yet";
     private final Object lock = new Object();
     // native handles (null when unavailable)
-    private final MethodHandle atspiInit;
-    private final MethodHandle atspiExit;
-    private final MethodHandle getDesktop;
-    private final MethodHandle getDesktopCount;
-    private final MethodHandle getName;
-    private final MethodHandle getRoleName;
-    private final MethodHandle getDescription;
-    private final MethodHandle getChildCount;
-    private final MethodHandle getChildAtIndex;
-    private final MethodHandle getParent;
-    private final MethodHandle getIndexInParent;
-    private final MethodHandle getProcessId;
-    private final MethodHandle getStateSet;
-    private final MethodHandle stateSetContains;
-    private final MethodHandle getActionIface;
-    private final MethodHandle actionCount;
-    private final MethodHandle actionName;
-    private final MethodHandle doAction;
-    private final MethodHandle getTextIface;
-    private final MethodHandle textCharCount;
-    private final MethodHandle textGetText;
-    private final MethodHandle getComponentIface;
-    private final MethodHandle componentExtents;
-    private final MethodHandle componentGrabFocus;
-    private final MethodHandle getValueIface;
-    private final MethodHandle valueCurrent;
-    private final MethodHandle valueText;
-    private final MethodHandle setCurrentValue;
-    private final MethodHandle getEditableTextIface;
-    private final MethodHandle setTextContents;
-    private final MethodHandle getSelectionIface;
-    private final MethodHandle selectionNSelected;
-    private final MethodHandle selectionSelectChild;
-    private final MethodHandle selectionIsChildSelected;
-    private final MethodHandle gFree;
-    private final MethodHandle gObjectUnref;
+    private MethodHandle atspiInit;
+    private MethodHandle atspiExit;
+    private MethodHandle getDesktop;
+    private MethodHandle getDesktopCount;
+    private MethodHandle getName;
+    private MethodHandle getRoleName;
+    private MethodHandle getDescription;
+    private MethodHandle getChildCount;
+    private MethodHandle getChildAtIndex;
+    private MethodHandle getParent;
+    private MethodHandle getIndexInParent;
+    private MethodHandle getProcessId;
+    private MethodHandle getStateSet;
+    private MethodHandle stateSetContains;
+    private MethodHandle getActionIface;
+    private MethodHandle actionCount;
+    private MethodHandle actionName;
+    private MethodHandle doAction;
+    private MethodHandle getTextIface;
+    private MethodHandle textCharCount;
+    private MethodHandle textGetText;
+    private MethodHandle getComponentIface;
+    private MethodHandle componentExtents;
+    private MethodHandle componentGrabFocus;
+    private MethodHandle getValueIface;
+    private MethodHandle valueCurrent;
+    private MethodHandle valueText;
+    private MethodHandle setCurrentValue;
+    private MethodHandle getEditableTextIface;
+    private MethodHandle setTextContents;
+    private MethodHandle getSelectionIface;
+    private MethodHandle selectionNSelected;
+    private MethodHandle selectionSelectChild;
+    private MethodHandle selectionIsChildSelected;
+    private MethodHandle gFree;
+    private MethodHandle gObjectUnref;
 
     public AtspiAccessibilityProvider() {
+        // Native AT-SPI loading is lazy; see ensureLoaded().
+    }
+
+    private synchronized void ensureLoaded() {
+        if (initialized) {
+            return;
+        }
+        initialized = true;
         MethodHandle mInit = null;
         MethodHandle mExit = null;
         MethodHandle mGetDesktop = null;
@@ -362,11 +361,11 @@ public final class AtspiAccessibilityProvider implements AutoCloseable {
                     FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
             mUnref = handle(gobj, "g_object_unref",
                     FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
-            try {
-                ensureInitialized(mInit);
-            } catch (Throwable t) {
-                throw new IllegalStateException("atspi_init failed: " + t.getMessage(), t);
-            }
+            // AT-SPI2 client queries (atspi_get_desktop/child enumeration) work without the
+            // process-global atspi_init(). Calling atspi_init() inside an Eclipse RCP/SWT
+            // process enables the ATK bridge event source in the GTK main loop; with
+            // Eclipse 2026-12 SWT this crashes natively in gtk_widget_is_sensitive()
+            // during gtk_main_iteration_do(). Leave process-global init disabled.
             int desktops = (int) mGetDesktopCount.invokeExact();
             if (desktops < 0) {
                 throw new IllegalStateException("AT-SPI desktop count unavailable");
@@ -433,10 +432,12 @@ public final class AtspiAccessibilityProvider implements AutoCloseable {
     }
 
     public boolean available() {
+        ensureLoaded();
         return available;
     }
 
     public String unavailableReason() {
+        ensureLoaded();
         return unavailableReason;
     }
 
@@ -1457,6 +1458,7 @@ public final class AtspiAccessibilityProvider implements AutoCloseable {
     // ----------------------------------------------------------- native helpers
 
     private void requireAvailable() {
+        ensureLoaded();
         if (!available) {
             throw new DesktopException("ACCESSIBILITY_UNAVAILABLE", unavailableReason);
         }

@@ -317,10 +317,15 @@ public final class EngineeringWorkflow {
     }
 
     private static String architecturePrompt(String task, String repositoryHint) {
-        return "You are ARCHITECT for an existing codebase. Do not modify files. Inspect the "
-                + "repository, identify relevant files/conventions/reusable code/risks, and "
-                + "produce a concise bounded implementation plan (files to change, tests, "
-                + "verification). Task:\n" + task + repositoryHint
+        return "You are ARCHITECT for an existing codebase. This phase is strictly READ-ONLY. "
+                + "Inspect the repository, identify relevant files/conventions/reusable code/"
+                + "risks, and produce a concise bounded implementation plan (files to change, "
+                + "tests, verification). Do NOT apply the fix in this phase. Never call "
+                + "edit_file, write_file, git_commit, or a shell command that writes/modifies "
+                + "files; those tools are blocked for ARCHITECT and even a failed attempt "
+                + "aborts this phase. Use only read-only inspection (list_files, read_file, "
+                + "search_code, git_diff, read-only analysis) and test/build tools if needed. "
+                + "Task:\n" + task + repositoryHint
                 + "\nFinish with a concise plan summary.";
     }
 
@@ -343,10 +348,13 @@ public final class EngineeringWorkflow {
 
     private static String testerPrompt(String task, String buildSummary,
                                        List<String> producedFiles, String repositoryHint) {
-        return "You are TESTER (read-only). Independently inspect the actual implementation "
-                + "and workspace changes, run the build and test tools/commands, verify edge "
-                + "cases and regressions, and report concrete evidence (commands, results, "
-                + "failures). Do not modify files. Do not rely only on the BUILD summary.\n\n"
+        return "You are TESTER (read-only). This phase is strictly READ-ONLY: never call "
+                + "edit_file, write_file, git_commit, or shell commands that write files; "
+                + "they are blocked and a failed attempt aborts this phase. Independently "
+                + "inspect the actual implementation and workspace changes, run the build and "
+                + "test tools/commands, verify edge cases and regressions, and report concrete "
+                + "evidence (commands, results, failures). Do not modify files. Do not rely "
+                + "only on the BUILD summary.\n\n"
                 + "Task:\n" + task + "\nBUILD summary:\n" + buildSummary
                 + "\nChanged files: " + producedFiles
                 + (repositoryHint == null ? "" : repositoryHint)
@@ -356,10 +364,13 @@ public final class EngineeringWorkflow {
     private static String reviewerPrompt(String task, String buildSummary,
                                          String testerSummary, List<String> producedFiles,
                                          String repositoryHint) {
-        return "You are REVIEWER (read-only). Independently review the actual changed source "
-                + "files for correctness, architecture preservation, bugs, edge cases, test "
-                + "quality and security. Inspect files/tools; never modify source. Review "
-                + "the TESTER evidence critically.\n\nTask:\n" + task
+        return "You are REVIEWER (read-only). This phase is strictly READ-ONLY: never call "
+                + "edit_file, write_file, git_commit, or shell commands that write files; "
+                + "they are blocked and a failed attempt aborts this phase. Independently "
+                + "review the actual changed source files for correctness, architecture "
+                + "preservation, bugs, edge cases, test quality and security. Inspect "
+                + "files/tools; never modify source. Review the TESTER evidence critically."
+                + "\n\nTask:\n" + task
                 + "\nBUILD summary:\n" + buildSummary + "\nTESTER report:\n" + testerSummary
                 + "\nChanged files: " + producedFiles
                 + (repositoryHint == null ? "" : repositoryHint)
@@ -371,10 +382,13 @@ public final class EngineeringWorkflow {
                                                String tester, String reviewer,
                                                List<String> producedFiles,
                                                String repositoryHint) {
-        return "You are ARCHITECT making the final engineering decision (read-only). Inspect "
-                + "the final workspace and collected durable evidence; do not claim success "
-                + "from child status alone. Decide ACCEPT only if implementation, tests and "
-                + "review evidence are sufficient; otherwise REJECT with corrections.\n\n"
+        return "You are ARCHITECT making the final engineering decision (read-only). This "
+                + "phase is strictly READ-ONLY: never call edit_file, write_file, git_commit, "
+                + "or shell commands that write files; they are blocked and a failed attempt "
+                + "aborts this phase. Inspect the final workspace and collected durable "
+                + "evidence; do not claim success from child status alone. Decide ACCEPT only "
+                + "if implementation, tests and review evidence are sufficient; otherwise "
+                + "REJECT with corrections.\n\n"
                 + "Task:\n" + task + "\nPLAN:\n" + plan + "\nBUILD:\n" + build
                 + "\nTESTER:\n" + tester + "\nREVIEWER:\n" + reviewer
                 + "\nChanged files: " + producedFiles

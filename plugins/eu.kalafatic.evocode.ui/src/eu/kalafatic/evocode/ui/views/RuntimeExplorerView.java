@@ -29,7 +29,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Runtime &amp; Models: the single navigation panel for inference resources.
  * Runtime instances on top (with live state), the models of the selected runtime
- * below (real provider discovery — nothing is hardcoded). Selecting a model sets the
+ * below (real provider discovery — nothing is harevo-coded). Selecting a model sets the
  * platform default on the backend; double-click actions are explained by tooltips.
  */
 public final class RuntimeExplorerView extends ViewPart implements Ui.Refreshable,

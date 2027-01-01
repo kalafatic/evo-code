@@ -6,17 +6,17 @@
     "java_loc": 49169,
     "modules": 12,
     "module_dirs": [
-      "eu.kalafatic.dcode.cli",
-      "eu.kalafatic.dcode.client",
-      "eu.kalafatic.dcode.config",
-      "eu.kalafatic.dcode.core",
-      "eu.kalafatic.dcode.harness",
-      "eu.kalafatic.dcode.java.tooling",
-      "eu.kalafatic.dcode.persistence",
-      "eu.kalafatic.dcode.repositories",
-      "eu.kalafatic.dcode.server",
-      "eu.kalafatic.dcode.ui",
-      "eu.kalafatic.dcode.ui.inference",
+      "eu.kalafatic.evocode.cli",
+      "eu.kalafatic.evocode.client",
+      "eu.kalafatic.evocode.config",
+      "eu.kalafatic.evocode.core",
+      "eu.kalafatic.evocode.harness",
+      "eu.kalafatic.evocode.java.tooling",
+      "eu.kalafatic.evocode.persistence",
+      "eu.kalafatic.evocode.repositories",
+      "eu.kalafatic.evocode.server",
+      "eu.kalafatic.evocode.ui",
+      "eu.kalafatic.evocode.ui.inference",
       "org.slf4j.nop"
     ],
     "interfaces": 72,
@@ -84,7 +84,7 @@
       "title": "Shell environment sanitization is a fixed deny-list missing DEEPSEEK_API_KEY",
       "evidence": "ExecutionService.SANITIZED_ENV_KEYS=OPENAI_API_KEY, ANTHROPIC_API_KEY, GITHUB_TOKEN, GH_TOKEN, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN, NPM_TOKEN, NUGET_API_KEY, GOOGLE_API_KEY, GOOGLE_APPLICATION_CREDENTIALS; DEEPSEEK_API_KEY included=False; wildcard/pattern sanitization=False. Live sandbox test observed canary value leaking to shell tool.",
       "impact": "Secrets present in the server process environment are readable by agent shell commands.",
-      "affected_component": "plugins/eu.kalafatic.dcode.harness/.../ExecutionService.java",
+      "affected_component": "plugins/eu.kalafatic.evocode.harness/.../ExecutionService.java",
       "improvement": "Replace static deny-list with deny-list plus suffix/pattern filtering (_KEY, _TOKEN, _SECRET, _PASSWORD) and explicit DEEPSEEK_API_KEY coverage."
     },
     {
@@ -94,7 +94,7 @@
       "title": "DeterministicVerifier fails a session if any historical build/test run failed",
       "evidence": "DeterministicVerifier contains `if (!failures.isEmpty())`=True; it returns FAIL before checking later successful retries. Live java-bugfix run: initial test failed, agent fixed source, final test passed, session still ended FAILED.",
       "impact": "Retry-then-success workflows are falsely marked failed and cannot reach COMPLETED.",
-      "affected_component": "plugins/eu.kalafatic.dcode.harness/.../DeterministicVerifier.java",
+      "affected_component": "plugins/eu.kalafatic.evocode.harness/.../DeterministicVerifier.java",
       "improvement": "Evaluate latest verdict per (kind, command) group so a later successful verification supersedes an earlier failed attempt."
     },
     {
@@ -124,7 +124,7 @@
       "title": "Tool-call protocol parser accepts strict JSON only; malformed local-model tool outputs abort sessions",
       "evidence": "ToolCallingAgentLoop contains strict action classification (classifyAction=True, MALFORMED_TOOL=True, MAX_PROTOCOL_ERRORS=True) and aborts after repeated protocol errors. Provider HTTP/SSE/retry transport is shared via HttpLlmSupport (447 lines, retry=True); the fragility is in tool-call action parsing, not provider transport. Benchmark task runs recorded MIMO emitting XML or hybrid JSON/XML tool calls, causing protocol-error session failures.",
       "impact": "Local 9B models that drift in tool-call formatting fail tasks despite valid coding capability; acceptance drops without code change.",
-      "affected_component": "plugins/eu.kalafatic.dcode.harness/.../orchestration/ToolCallingAgentLoop.java",
+      "affected_component": "plugins/eu.kalafatic.evocode.harness/.../orchestration/ToolCallingAgentLoop.java",
       "improvement": "Add schema-validated tolerant extraction for XML/hybrid tool-call encodings with bounded recovery; preserve explicit rejection for unsafe/invalid inputs and add parser regression tests."
     },
     {

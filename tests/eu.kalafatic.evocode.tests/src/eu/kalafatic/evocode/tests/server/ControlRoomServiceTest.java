@@ -12,11 +12,16 @@ import eu.kalafatic.evocode.core.model.BuildResult;
 import eu.kalafatic.evocode.core.model.Delegation;
 import eu.kalafatic.evocode.core.model.ExecutionState;
 import eu.kalafatic.evocode.core.model.ModelPerformance;
+import eu.kalafatic.evocode.core.intelligence.ExecutionStrategy;
+import eu.kalafatic.evocode.core.intelligence.ExplorationBudget;
+import eu.kalafatic.evocode.core.intelligence.PlanRevision;
+import eu.kalafatic.evocode.core.intelligence.StrategyDecision;
 import eu.kalafatic.evocode.core.model.SessionState;
 import eu.kalafatic.evocode.core.model.WorkspaceMode;
 import eu.kalafatic.evocode.core.service.SessionService;
 import eu.kalafatic.evocode.persistence.db.SchemaMigrationService;
 import eu.kalafatic.evocode.persistence.db.SqliteDatabaseManager;
+import eu.kalafatic.evocode.persistence.service.SqliteAdaptiveIntelligenceService;
 import eu.kalafatic.evocode.persistence.service.SqliteBuildResultService;
 import eu.kalafatic.evocode.persistence.service.SqliteDelegationService;
 import eu.kalafatic.evocode.persistence.service.SqliteExecutionAuditService;
@@ -82,7 +87,8 @@ class ControlRoomServiceTest {
         }
     }
 
-    private record Fixture(SqliteSessionService sessions, SqliteWorkspaceService workspaces) {
+    private record Fixture(SqliteSessionService sessions, SqliteWorkspaceService workspaces,
+                           SqliteAdaptiveIntelligenceService intelligence) {
     }
 
     private Fixture fixture() {
@@ -91,7 +97,8 @@ class ControlRoomServiceTest {
         InMemoryEventBus bus = new InMemoryEventBus(null, t -> {});
         SqliteWorkspaceService workspaces = new SqliteWorkspaceService(db, bus);
         SqliteSessionService sessions = new SqliteSessionService(db, bus, workspaces);
-        return new Fixture(sessions, workspaces);
+        return new Fixture(sessions, workspaces,
+                new SqliteAdaptiveIntelligenceService(db));
     }
 
     private ControlRoomService service(Fixture f, DefaultProviderRegistry providers) {
@@ -231,5 +238,33 @@ class ControlRoomServiceTest {
         assertEquals(2, q.get("total").asInt());
         assertEquals(1, q.get("passed").asInt());
         assertEquals(1, q.get("failed").asInt());
+    }
+
+    @Test
+    void adaptiveIntelligenceSummarizesStrategyBudgetAndPlanRevisions() {
+        Fixture f = fixture();
+        var ws = f.workspaces().createWorkspace("w", WorkspaceMode.LOCAL, null);
+        var s = f.sessions().createSession(new SessionService.CreateSessionRequest(
+                "adaptive", ws.id(), null, null, null, null));
+        long now = System.currentTimeMillis();
+        f.intelligence().saveStrategyDecision(new StrategyDecision("d", s.getId(),
+                ExecutionStrategy.EXPLORATORY, "PERFORMANCE", 4, 0.1, 75, 0.71,
+                "strong measurable alternatives", "plan text", now));
+        f.intelligence().saveBudget(new ExplorationBudget("b", s.getId(), 75, 3, 1, 2,
+                16, 80000L, 600L, 85.0, 0, 0, 2, 1, 0, 4, 0L, 5L,
+                ExplorationBudget.STATUS_COMPLETED, "SELECTED_CANDIDATE", now, now));
+        f.intelligence().savePlanRevision(new PlanRevision("r", s.getId(), "wf", 1,
+                "INITIAL", List.of(), List.of("t1"), "{}", now));
+
+        DefaultProviderRegistry providers = new DefaultProviderRegistry();
+        providers.register(new eu.kalafatic.evocode.tests.harness.FakeLlmProvider("{}"));
+        ControlRoomService service = service(f, providers);
+        service.setIntelligenceSupplier(f::intelligence);
+        String json = service.adaptiveIntelligenceJson();
+        assertTrue(json.contains(s.getId()), json);
+        assertTrue(json.contains("EXPLORATORY"), json);
+        assertTrue(json.contains("SELECTED_CANDIDATE"), json);
+        assertTrue(json.contains("\"evolutionPressure\":75"), json);
+        assertTrue(json.contains("\"planRevisions\":1"), json);
     }
 }

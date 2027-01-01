@@ -28,8 +28,10 @@ public final class SqliteCandidateService implements CandidateService {
                     "INSERT INTO candidates(id, session_id, process_id, round,"
                             + " parent_candidate_id, strategy_id, title, approach,"
                             + " worktree_root, state, evaluation, created_at, updated_at,"
-                            + " baseline_ref)"
-                            + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                            + " baseline_ref, genome_json, parent_candidate_ids_json, generation,"
+                            + " experiment_config_json, resource_consumption_json, fitness_json,"
+                            + " acceptance_status, lineage_history_json)"
+                            + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                 s.setString(1, candidate.id());
                 s.setString(2, candidate.sessionId());
                 s.setString(3, candidate.processId());
@@ -44,6 +46,14 @@ public final class SqliteCandidateService implements CandidateService {
                 s.setString(12, candidate.createdAt().toString());
                 s.setString(13, candidate.updatedAt().toString());
                 s.setString(14, candidate.baselineRef());
+                s.setString(15, candidate.genomeJson());
+                s.setString(16, candidate.parentCandidateIdsJson());
+                s.setInt(17, candidate.generation());
+                s.setString(18, candidate.experimentConfigJson());
+                s.setString(19, candidate.resourceConsumptionJson());
+                s.setString(20, candidate.fitnessJson());
+                s.setString(21, candidate.acceptanceStatus());
+                s.setString(22, candidate.lineageHistoryJson());
                 s.executeUpdate();
             }
         });
@@ -64,6 +74,33 @@ public final class SqliteCandidateService implements CandidateService {
             }
         });
         return get(id).orElse(null);
+    }
+
+    @Override
+    public Candidate updateDetails(Candidate candidate) {
+        database.inTransaction(connection -> {
+            try (PreparedStatement s = connection.prepareStatement(
+                    "UPDATE candidates SET state = ?, evaluation = ?, updated_at = ?,"
+                            + " genome_json = ?, parent_candidate_ids_json = ?, generation = ?,"
+                            + " experiment_config_json = ?, resource_consumption_json = ?,"
+                            + " fitness_json = ?, acceptance_status = ?, lineage_history_json = ?"
+                            + " WHERE id = ?")) {
+                s.setString(1, candidate.state());
+                s.setString(2, candidate.evaluation());
+                s.setString(3, Instant.now().toString());
+                s.setString(4, candidate.genomeJson());
+                s.setString(5, candidate.parentCandidateIdsJson());
+                s.setInt(6, candidate.generation());
+                s.setString(7, candidate.experimentConfigJson());
+                s.setString(8, candidate.resourceConsumptionJson());
+                s.setString(9, candidate.fitnessJson());
+                s.setString(10, candidate.acceptanceStatus());
+                s.setString(11, candidate.lineageHistoryJson());
+                s.setString(12, candidate.id());
+                s.executeUpdate();
+            }
+        });
+        return get(candidate.id()).orElse(null);
     }
 
     @Override
@@ -145,6 +182,14 @@ public final class SqliteCandidateService implements CandidateService {
                 rs.getString("evaluation"),
                 Instant.parse(rs.getString("created_at")),
                 Instant.parse(rs.getString("updated_at")),
-                rs.getString("baseline_ref"));
+                rs.getString("baseline_ref"),
+                rs.getString("genome_json"),
+                rs.getString("parent_candidate_ids_json"),
+                rs.getInt("generation"),
+                rs.getString("experiment_config_json"),
+                rs.getString("resource_consumption_json"),
+                rs.getString("fitness_json"),
+                rs.getString("acceptance_status"),
+                rs.getString("lineage_history_json"));
     }
 }

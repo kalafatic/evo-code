@@ -29,4 +29,45 @@ public interface ExperienceService {
      * outcome and falls on a bad one (bounded to [0,1]). Returns the updated item.
      */
     Experience recordOutcome(String id, boolean improved);
+
+    /**
+     * Scoped retrieval: active experiences applicable to the workspace/task class plus
+     * verified global patterns. Default filters {@link #list(String)} for in-memory
+     * implementations; SQLite implementations override with indexed filtering.
+     */
+    default List<Experience> listScoped(String workspaceId, String taskClass, String kind,
+                                        int limit) {
+        List<Experience> all = list(kind);
+        java.util.ArrayList<Experience> out = new java.util.ArrayList<>();
+        for (Experience e : all) {
+            if (!Experience.STATUS_ACTIVE.equals(e.status())) {
+                continue;
+            }
+            boolean scopeMatch = Experience.SCOPE_GLOBAL.equals(e.scope())
+                    || (workspaceId != null && !workspaceId.isBlank()
+                        && workspaceId.equals(e.workspaceId()))
+                    || (taskClass != null && !taskClass.isBlank()
+                        && taskClass.equals(e.taskClass())
+                        && (e.workspaceId() == null || e.workspaceId().isBlank()));
+            if (!scopeMatch) {
+                continue;
+            }
+            if (taskClass != null && !taskClass.isBlank()
+                    && e.taskClass() != null && !e.taskClass().isBlank()
+                    && !taskClass.equals(e.taskClass())
+                    && !Experience.SCOPE_GLOBAL.equals(e.scope())) {
+                continue;
+            }
+            out.add(e);
+            if (limit > 0 && out.size() >= limit) {
+                break;
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** Marks an experience stale/invalidated and returns the updated item (or null). */
+    default Experience invalidate(String id, String status) {
+        return get(id).orElse(null);
+    }
 }

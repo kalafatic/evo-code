@@ -1,7 +1,7 @@
 package eu.kalafatic.evocode.core.model;
 
 /**
- * Configurable agent roles. Roles are routing/config categories, not hardcoded orchestration
+ * Configurable agent roles. Roles are routing/config categories, not harevo-coded orchestration
  * logic: the harness resolves an agent definition per role; new roles can be added without
  * changing the engine.
  */

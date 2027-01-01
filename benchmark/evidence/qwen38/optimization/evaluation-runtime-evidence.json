@@ -7,7 +7,7 @@
   },
   "optimized_context_run": {
     "session_id": "8e579a4b-c7c9-4f7c-8c29-c69169874236",
-    "baseline_database": "/tmp/opencode/qwen38-bench/runs/opt-after-home/.dcode/dcode.db",
+    "baseline_database": "/tmp/opencode/qwen38-bench/runs/opt-after-home/.evo-code/evo-code.db",
     "events": [
       {
         "type": "EVALUATION_COMPLETED",

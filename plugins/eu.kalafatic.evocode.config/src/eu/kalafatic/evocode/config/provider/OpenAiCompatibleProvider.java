@@ -112,14 +112,113 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
             throw new ProviderException(providerId + " response has no models array");
         }
         List<ModelDefinition> result = new ArrayList<>();
+        long configuredContext = configuredContextLength();
         for (JsonNode entry : data) {
             String id = entry.path("id").asText("");
             if (id.isBlank()) {
                 continue;
             }
-            result.add(new ModelDefinition(id, id, providerId, 0, true));
+            long contextLength = configuredContext > 0
+                    ? configuredContext : contextLength(entry);
+            result.add(new ModelDefinition(id, id, providerId, contextLength, true));
         }
         return result;
+    }
+
+    /**
+     * Resolves the model context window published by an OpenAI-compatible runtime.
+     * llama.cpp publishes the effective runtime window in {@code meta.n_ctx} alongside
+     * the training window in {@code meta.n_ctx_train}; using the runtime value is
+     * essential because a server started with a smaller {@code --ctx-size} silently
+     * rejects or truncates prompts above it. Other servers commonly expose
+     * {@code context_length}/{@code context_window}/{@code max_model_len}.
+     */
+    private static long contextLength(JsonNode entry) {
+        if (entry == null || !entry.isObject()) {
+            return 0;
+        }
+        JsonNode meta = entry.path("meta");
+        long value = firstPositive(
+                meta.path("n_ctx"),
+                entry.path("context_length"),
+                entry.path("context_window"),
+                entry.path("max_context_length"),
+                entry.path("max_model_len"),
+                entry.path("n_ctx"),
+                entry.path("details").path("context_length"),
+                meta.path("n_ctx_train"));
+        if (value > 0) {
+            return value;
+        }
+        JsonNode info = entry.path("model_info");
+        if (info.isObject()) {
+            java.util.Iterator<String> names = info.fieldNames();
+            while (names.hasNext()) {
+                String field = names.next();
+                if (field.endsWith(".context_length")) {
+                    long parsed = positiveLong(info.path(field));
+                    if (parsed > 0) {
+                        return parsed;
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    private static long firstPositive(JsonNode... candidates) {
+        for (JsonNode candidate : candidates) {
+            long parsed = positiveLong(candidate);
+            if (parsed > 0) {
+                return parsed;
+            }
+        }
+        return 0;
+    }
+
+    private static long positiveLong(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return 0;
+        }
+        long parsed = node.isNumber() ? node.asLong(0) : 0;
+        if (parsed <= 0 && node.isTextual()) {
+            try {
+                parsed = Long.parseLong(node.asText("").strip());
+            } catch (NumberFormatException ignored) {
+                parsed = 0;
+            }
+        }
+        return Math.max(0, parsed);
+    }
+
+    /**
+     * Explicit context-window override from runtime configuration (same keys as the
+     * Ollama adapter: num_ctx/numCtx/contextLength/context/contextWindow/contextWindowTokens).
+     * Empty when unconfigured so published model metadata remains authoritative.
+     */
+    private long configuredContextLength() {
+        for (Map.Entry<String, String> entry : configuration.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null
+                    || entry.getValue().isBlank()) {
+                continue;
+            }
+            String key = entry.getKey().strip().toLowerCase(java.util.Locale.ROOT)
+                    .replace("_", "").replace("-", "");
+            if (!key.equals("numctx") && !key.equals("contextlength")
+                    && !key.equals("context") && !key.equals("contextwindow")
+                    && !key.equals("contextwindowtokens") && !key.equals("nctx")) {
+                continue;
+            }
+            try {
+                long parsed = Long.parseLong(entry.getValue().strip());
+                if (parsed > 0) {
+                    return parsed;
+                }
+            } catch (NumberFormatException ignored) {
+                // invalid configured value: fall back to published model metadata
+            }
+        }
+        return 0;
     }
 
     @Override
@@ -276,7 +375,10 @@ public final class OpenAiCompatibleProvider implements RuntimeAdapter {
                 com.fasterxml.jackson.databind.node.JsonNodeFactory.instance);
         body.put("model", request.model());
         ArrayNode messages = body.putArray("messages");
-        for (ChatMessage message : request.messages()) {
+        // OpenAI-compatible runtimes such as llama.cpp with Qwen3.8 Jinja templates
+        // require exactly one system message at the beginning; merge all system
+        // sections in content order and keep non-system messages untouched.
+        for (ChatMessage message : SystemMessageNormalizer.normalize(request.messages())) {
             ObjectNode entry = messages.addObject();
             entry.put("role", message.role().name().toLowerCase());
             if (message.role().name().equalsIgnoreCase("tool")) {

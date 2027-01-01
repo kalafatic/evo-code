@@ -162,6 +162,8 @@ public final class HarnessActivator implements BundleActivator {
         ContextEngine contextEngine = new ContextEngine(repositoryOperations);
         ToolCallingAgentLoop agentLoop = new ToolCallingAgentLoop(providerRegistry,
                 toolEngine, toolRegistry, contextEngine, fallbackSessionService);
+        agentLoop.setIntelligenceSupplier(() -> services.get(
+                eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService.class));
         // One shared multi-agent runtime is the single authority for delegated (parallel)
         // sub-agent execution; the durable delegation store is resolved lazily so bundle
         // start order does not matter.
@@ -173,7 +175,9 @@ public final class HarnessActivator implements BundleActivator {
                         () -> toolEngine);
         eu.kalafatic.evocode.harness.agent.SubagentResultIntegrator subagentIntegrator =
                 new eu.kalafatic.evocode.harness.agent.SubagentResultIntegrator(
-                        () -> toolEngine, eventBus);
+                        () -> toolEngine, eventBus,
+                        () -> services.get(
+                                eu.kalafatic.evocode.core.service.DelegationService.class));
         toolRegistry.register(new DelegateTaskTool(multiAgentRuntime, subagentIntegrator));
         toolRegistry.register(new eu.kalafatic.evocode.harness.tools.RunEngineeringWorkflowTool(
                 new eu.kalafatic.evocode.harness.agent.EngineeringWorkflow(
@@ -219,6 +223,10 @@ public final class HarnessActivator implements BundleActivator {
         sessionExecutor.setModelPerformanceSupplier(() -> services.get(
                 eu.kalafatic.evocode.core.service.ModelPerformanceService.class));
         sessionExecutor.setAttachmentSupplier(attachmentSupplier);
+        sessionExecutor.setIntelligenceSupplier(() -> services.get(
+                eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService.class));
+        sessionExecutor.setInterventionSupplier(() -> services.get(
+                eu.kalafatic.evocode.core.service.InterventionService.class));
         sessionExecutor.setAdaptiveModelSelector(
                 new eu.kalafatic.evocode.config.routing.AdaptiveModelSelector(
                         () -> services.get(
@@ -248,6 +256,14 @@ public final class HarnessActivator implements BundleActivator {
                         new eu.kalafatic.evocode.repositories.git.JGitEngine(),
                         configurationService.getConfiguration().dataDir()
                                 .resolve("candidates"));
+        evolutionEngine.setToolEngineSupplier(() -> toolEngine);
+        evolutionEngine.setBuildResultServiceSupplier(() -> services.get(
+                eu.kalafatic.evocode.core.service.BuildResultService.class));
+        evolutionEngine.setExperienceMemory(new eu.kalafatic.evocode.harness.memory
+                .ExperienceMemory(() -> services.get(
+                        eu.kalafatic.evocode.core.service.ExperienceService.class), eventBus));
+        sessionExecutor.setEvolutionSupplier(() -> services.get(
+                eu.kalafatic.evocode.harness.evolution.EvolutionEngine.class));
         evolutionEngineRegistration = context.registerService(
                 eu.kalafatic.evocode.harness.evolution.EvolutionEngine.class,
                 evolutionEngine, null);
@@ -320,6 +336,8 @@ public final class HarnessActivator implements BundleActivator {
                                         new eu.kalafatic.evocode.harness.eto.ProcessEtoVerificationRunner(
                                                 () -> executionService,
                                                 Long.getLong("evo-code.eto.verifyTimeoutSeconds", 300L)));
+                        orchestrator.setIntelligenceSupplier(() -> services.get(
+                                eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService.class));
                         etoOrchestratorRegistration = context.registerService(
                                 eu.kalafatic.evocode.harness.eto.EtoOrchestrator.class,
                                 orchestrator, null);

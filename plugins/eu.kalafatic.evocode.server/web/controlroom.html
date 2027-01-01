@@ -78,6 +78,7 @@ svg text { fill: var(--text); font-size: 11px; }
   </span>
   <nav>
     <a href="#live">Live Ops</a><a href="#agents">Agents</a><a href="#evolution">Evolution</a>
+    <a href="#adaptive">Adaptive</a>
     <a href="#performance">Performance</a><a href="#quality">Quality</a>
     <a href="#learning">Learning</a><a href="#timeline">Timeline</a>
   </nav>
@@ -95,6 +96,12 @@ svg text { fill: var(--text); font-size: 11px; }
   </section>
   <section id="evolution"><h2>Evolution</h2>
     <div id="evolutionView"></div>
+  </section>
+  <section id="adaptive"><h2>Adaptive Strategy &amp; Intelligence</h2>
+    <div id="adaptiveView"></div>
+    <div class="linkline" style="margin-top:8px">Evolution Pressure defaults to 0: no
+      candidate exploration is launched unless a session explicitly sets higher pressure.
+      Budgets and stop reasons are recorded per run.</div>
   </section>
   <section id="performance"><h2>Performance</h2>
     <div id="performanceView"></div>
@@ -180,44 +187,121 @@ svg text { fill: var(--text); font-size: 11px; }
 
   function evolutionView(cands) {
     if (!cands || !cands.length) return '<div class="empty">No candidates yet.</div>';
-    // Group by round.
+    // Group by round then generation so lineage across generations is visible.
     var rounds = {};
     cands.forEach(function (c) { (rounds[c.round] = rounds[c.round] || []).push(c); });
     var roundKeys = Object.keys(rounds).map(Number).sort(function (a, b) { return a - b; });
-    var w = 900, h = Math.max(120, roundKeys.length * 150);
+    var byId = {};
+    cands.forEach(function (c) { byId[c.id] = c; });
+    var positions = {};
+    var w = 900, h = Math.max(140, roundKeys.length * 200);
     var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto">';
-    var y = 20;
+    var y = 30;
     roundKeys.forEach(function (r) {
-      svg += '<text x="8" y="' + (y + 12) + '" fill="#4da3ff">Round ' + r + '</text>';
+      svg += '<text x="8" y="' + (y - 8) + '" fill="#4da3ff">Round ' + r + '</text>';
       var cs = rounds[r];
-      var gap = w / (cs.length + 1);
-      cs.forEach(function (c, i) {
-        var cx = gap * (i + 1), cy = y + 40;
-        var col = {SELECTED:'#2ecc71', INTEGRATED:'#4da3ff', REJECTED:'#e74c3c',
-          INTERRUPTED:'#95a5a6', EVALUATED:'#f1c40f', PROPOSED:'#7f8c8d',
-          IMPLEMENTING:'#7f8c8d'}[c.state] || '#7f8c8d';
-        // parent edge
-        if (c.parentCandidateId) {
-          cands.forEach(function (p) { if (p.id === c.parentCandidateId) {
-            svg += '<line x1="' + (gap * (cands.indexOf(p) + 1)) + '" y1="' + (y - 20)
-              + '" x2="' + cx + '" y2="' + cy + '" stroke="#2a3542"/>'; } });
-        }
-        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="' + col + '"/>';
-        svg += '<text x="' + cx + '" y="' + (cy + 22) + '" text-anchor="middle">'
-          + esc(c.title || c.id.slice(0,8)) + '</text>';
-        svg += '<text x="' + cx + '" y="' + (cy + 34) + '" text-anchor="middle" fill="#8b98a8">'
-          + esc(c.state) + '</text>';
+      var gens = {};
+      cs.forEach(function (c) {
+        var g = c.generation && c.generation > 0 ? c.generation : 1;
+        (gens[g] = gens[g] || []).push(c);
       });
-      y += 150;
+      var genKeys = Object.keys(gens).map(Number).sort(function (a, b) { return a - b; });
+      genKeys.forEach(function (g, gi) {
+        var gy = y + 10 + gi * 80;
+        svg += '<text x="8" y="' + (gy + 8) + '" fill="#8b98a8">Gen ' + g + '</text>';
+        var row = gens[g];
+        var gap = w / (row.length + 1);
+        row.forEach(function (c, i) {
+          var cx = gap * (i + 1), cy = gy + 22;
+          positions[c.id] = {x: cx, y: cy};
+          var col = {SELECTED:'#2ecc71', SURVIVOR:'#27ae60', INTEGRATED:'#4da3ff',
+            REJECTED:'#e74c3c', BUDGET_EXHAUSTED:'#e67e22', INTERRUPTED:'#95a5a6',
+            EVALUATED:'#f1c40f', PROPOSED:'#7f8c8d', IMPLEMENTING:'#7f8c8d'}[c.state]
+            || '#7f8c8d';
+          svg += '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="' + col + '"/>';
+          svg += '<text x="' + cx + '" y="' + (cy + 24) + '" text-anchor="middle">'
+            + esc(c.title || c.id.slice(0, 8)) + '</text>';
+          svg += '<text x="' + cx + '" y="' + (cy + 37) + '" text-anchor="middle" fill="#8b98a8">'
+            + esc(c.state) + '</text>';
+        });
+      });
+      y += 200;
     });
-    svg += '</svg>';
-    // Detail table.
-    var html = svg + '<table style="margin-top:12px"><thead><tr><th>Round</th><th>Candidate</th>'
-      + '<th>State</th><th>Approach</th><th>Evaluation</th></tr></thead><tbody>';
     cands.forEach(function (c) {
-      html += '<tr><td>' + c.round + '</td><td>' + esc(c.title || c.id) + '</td>'
-        + '<td>' + pill(c.state) + '</td><td>' + esc(c.approach || '') + '</td>'
+      var parents = c.parentCandidateIds;
+      if (!parents || !parents.length) {
+        parents = c.parentCandidateId ? [c.parentCandidateId] : [];
+      }
+      parents.forEach(function (pid) {
+        var target = positions[c.id], source = positions[pid];
+        if (target && source) {
+          svg += '<line x1="' + source.x + '" y1="' + (source.y + 12) + '" x2="' + target.x
+            + '" y2="' + (target.y - 12) + '" stroke="#2a3542" stroke-width="2" '
+            + 'marker-end="url(#arrow)"/>';
+        }
+      });
+    });
+    svg = svg.replace('<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto">',
+      '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto">'
+      + '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" '
+      + 'orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#2a3542"/></marker></defs>');
+    svg += '</svg>';
+    // Detail table with generation, lineage parents and persisted fitness.
+    var html = svg + '<table style="margin-top:12px"><thead><tr><th>Round</th><th>Gen</th>'
+      + '<th>Candidate</th><th>Parents</th><th>State</th><th>Fitness</th>'
+      + '<th>Approach</th><th>Evaluation</th></tr></thead><tbody>';
+    cands.forEach(function (c) {
+      var parents = c.parentCandidateIds;
+      if (!parents || !parents.length) {
+        parents = c.parentCandidateId ? [c.parentCandidateId] : [];
+      }
+      var parentText = parents.map(function (p) {
+        return byId[p] ? (byId[p].title || p.slice(0, 8)) : p.slice(0, 8);
+      }).join(', ');
+      var score = c.fitness && c.fitness.score !== undefined ? c.fitness.score : '';
+      html += '<tr><td>' + c.round + '</td><td>' + (c.generation || 1) + '</td><td>'
+        + esc(c.title || c.id) + '</td><td>' + esc(parentText) + '</td>'
+        + '<td>' + pill(c.state) + '</td><td>' + esc(String(score)) + '</td>'
+        + '<td>' + esc(c.approach || '') + '</td>'
         + '<td>' + esc(c.evaluation || '') + '</td></tr>';
+    });
+    return html + '</tbody></table>';
+  }
+
+  function adaptiveView(rows) {
+    if (!rows || !rows.length)
+      return '<div class="empty">No adaptive decisions recorded yet.</div>';
+    var html = '<table><thead><tr><th>Session</th><th>Strategy</th><th>Task Class</th>'
+      + '<th>Pressure</th><th>Opportunity</th><th>Budget</th><th>Stop Reason</th>'
+      + '<th>Plan Rev</th><th>Candidates</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var opp = (r.opportunityScore === undefined || r.opportunityScore === null)
+        ? '—' : Number(r.opportunityScore).toFixed(2);
+      var budget = r.budgetStatus
+        ? esc(r.budgetStatus) + (r.usedCandidates !== undefined
+            ? ' (' + r.usedCandidates + '/' + r.maxCandidates + ')' : '')
+        : '—';
+      html += '<tr><td title="' + esc(r.sessionId) + '">' + esc(r.title || r.sessionId.slice(0,8))
+        + '<br><span class="linkline">' + esc(r.state || '') + '</span></td>'
+        + '<td>' + esc(r.strategy || '—') + '</td>'
+        + '<td>' + esc(r.taskClass || '—') + '</td>'
+        + '<td>' + (r.evolutionPressure === undefined ? 0 : r.evolutionPressure) + '</td>'
+        + '<td>' + opp + '</td><td>' + budget + '</td>'
+        + '<td>' + esc(r.stopReason || '—') + '</td>'
+        + '<td>' + (r.planRevisions === undefined ? 0 : r.planRevisions)
+        + (r.latestPlanReason ? ' <span class="linkline">(' + esc(r.latestPlanReason)
+            + ')</span>' : '') + '</td>'
+        + '<td>' + (r.candidateCount === undefined ? 0 : r.candidateCount) + '</td></tr>';
+      if (r.objective || r.reason || r.planSummary) {
+        html += '<tr><td colspan="9" class="linkline">'
+          + (r.objective ? '<strong>Objective:</strong> ' + esc(r.objective) + ' ' : '')
+          + (r.reason ? '<strong>Decision:</strong> ' + esc(r.reason) + ' ' : '')
+          + (r.planSummary ? '<strong>Plan:</strong> ' + esc(r.planSummary) : '')
+          + (r.latestProgressAction ? '<br><strong>Progress:</strong> '
+            + esc(r.latestProgressAction) + ' (no-progress '
+            + (r.latestProgressNoProgress || 0) + ')' : '')
+          + '</td></tr>';
+      }
     });
     return html + '</tbody></table>';
   }
@@ -296,6 +380,10 @@ svg text { fill: var(--text); font-size: 11px; }
       document.getElementById('evolutionView').innerHTML = evolutionView(c || []);
     }).catch(function () { document.getElementById('evolutionView').innerHTML =
       '<div class="empty">Candidate data unavailable.</div>'; });
+    get('/adaptive').then(function (a) {
+      document.getElementById('adaptiveView').innerHTML = adaptiveView(a || []);
+    }).catch(function () { document.getElementById('adaptiveView').innerHTML =
+      '<div class="empty">Adaptive intelligence data unavailable.</div>'; });
     get('/performance').then(function (p) {
       document.getElementById('performanceView').innerHTML = performanceView(p || []);
     }).catch(function () { document.getElementById('performanceView').innerHTML =

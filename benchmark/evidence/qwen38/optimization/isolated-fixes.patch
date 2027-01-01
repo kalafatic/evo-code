@@ -1,5 +1,5 @@
---- a/plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java
-+++ b/plugins/eu.kalafatic.dcode.config/src/eu/kalafatic/dcode/config/provider/OllamaProvider.java
+--- a/plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OllamaProvider.java
++++ b/plugins/eu.kalafatic.evocode.config/src/eu/kalafatic/evocode/config/provider/OllamaProvider.java
 @@ -131,6 +131,10 @@
       * Falls back to the tags value when metadata is unavailable.
       */
@@ -90,15 +90,15 @@
          ObjectNode body = new ObjectNode(
                  com.fasterxml.jackson.databind.node.JsonNodeFactory.instance);
 --- /dev/null
-+++ b/tests/eu.kalafatic.dcode.tests/src/eu/kalafatic/dcode/tests/config/OllamaProviderContextConfigTest.java
++++ b/tests/eu.kalafatic.evocode.tests/src/eu/kalafatic/evocode/tests/config/OllamaProviderContextConfigTest.java
 @@ -0,0 +1,95 @@
-+package eu.kalafatic.dcode.tests.config;
++package eu.kalafatic.evocode.tests.config;
 +
-+import eu.kalafatic.dcode.config.provider.ChatMessage;
-+import eu.kalafatic.dcode.config.provider.ChatRequest;
-+import eu.kalafatic.dcode.config.provider.OllamaProvider;
-+import eu.kalafatic.dcode.config.runtime.StreamListener;
-+import eu.kalafatic.dcode.config.runtime.StreamResult;
++import eu.kalafatic.evocode.config.provider.ChatMessage;
++import eu.kalafatic.evocode.config.provider.ChatRequest;
++import eu.kalafatic.evocode.config.provider.OllamaProvider;
++import eu.kalafatic.evocode.config.runtime.StreamListener;
++import eu.kalafatic.evocode.config.runtime.StreamResult;
 +import org.junit.jupiter.api.AfterEach;
 +import org.junit.jupiter.api.BeforeEach;
 +import org.junit.jupiter.api.Test;
@@ -160,7 +160,7 @@
 +                List.of(ChatMessage.user("hi")), 0.2, 32), new StreamListener() {
 +            @Override public void onToken(String token) { }
 +            @Override public void onComplete(StreamResult streamResult) { latch.countDown(); }
-+            @Override public void onError(eu.kalafatic.dcode.config.provider.ProviderException e) { latch.countDown(); }
++            @Override public void onError(eu.kalafatic.evocode.config.provider.ProviderException e) { latch.countDown(); }
 +        });
 +        assertTrue(latch.await(5, TimeUnit.SECONDS));
 +        boolean streamingHasCtx = mock.requests().stream().anyMatch(r ->
@@ -187,8 +187,8 @@
 +        assertFalse(mock.requests().stream().anyMatch(r -> r.body().contains("\"num_ctx\"")));
 +    }
 +}
---- a/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/EvaluationEngine.java
-+++ b/plugins/eu.kalafatic.dcode.harness/src/eu/kalafatic/dcode/harness/evaluation/EvaluationEngine.java
+--- a/plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/evaluation/EvaluationEngine.java
++++ b/plugins/eu.kalafatic.evocode.harness/src/eu/kalafatic/evocode/harness/evaluation/EvaluationEngine.java
 @@ -102,7 +102,9 @@
          try {
              content = providers.complete(selection.providerId(),

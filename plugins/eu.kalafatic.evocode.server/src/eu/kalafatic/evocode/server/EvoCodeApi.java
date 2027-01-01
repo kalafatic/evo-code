@@ -1,7 +1,11 @@
 package eu.kalafatic.evocode.server;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.JsonSerializer;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import eu.kalafatic.evocode.config.model.ModelDefinition;
@@ -81,6 +85,9 @@ public final class EvoCodeApi {
      *  EVO_CODE_FRONTEND_BUILD (asserted by FrontendDeliveryTest). */
     public static final String FRONTEND_VERSION = "web-20261223-r1";
 
+    /** Bounded default output budget for direct-chat requests (provider-neutral). */
+    public static final int DEFAULT_DIRECT_MAX_TOKENS = 2048;
+
     private final Supplier<SessionService> sessionSupplier;
     private final Supplier<WorkspaceService> workspaceSupplier;
     private final Supplier<ReviewService> reviewSupplier;
@@ -92,7 +99,42 @@ public final class EvoCodeApi {
     private final ConfigurationService configuration;
     private final SseHub sseHub;
     private final InferenceStreamHub inferenceStreams;
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = createObjectMapper();
+
+    /**
+     * API JSON mapper with explicit Java-time serializers. Candidate and intelligence
+     * records contain Instants; without these serializers the default mapper rejects
+     * them at runtime (historic HTTP 400 defect when candidates existed).
+     */
+    private static ObjectMapper createObjectMapper() {
+        ObjectMapper objectMapper = new ObjectMapper();
+        SimpleModule module = new SimpleModule("evo-code-api-time");
+        module.addSerializer(Instant.class, new JsonSerializer<Instant>() {
+            @Override
+            public void serialize(Instant value, JsonGenerator gen,
+                                  SerializerProvider serializers) throws IOException {
+                gen.writeString(value.toString());
+            }
+        });
+        module.addSerializer(java.time.LocalDate.class,
+                new JsonSerializer<java.time.LocalDate>() {
+                    @Override
+                    public void serialize(java.time.LocalDate value, JsonGenerator gen,
+                                          SerializerProvider serializers) throws IOException {
+                        gen.writeString(value.toString());
+                    }
+                });
+        module.addSerializer(java.time.LocalDateTime.class,
+                new JsonSerializer<java.time.LocalDateTime>() {
+                    @Override
+                    public void serialize(java.time.LocalDateTime value, JsonGenerator gen,
+                                          SerializerProvider serializers) throws IOException {
+                        gen.writeString(value.toString());
+                    }
+                });
+        objectMapper.registerModule(module);
+        return objectMapper;
+    }
     private final java.util.function.Supplier<eu.kalafatic.evocode.harness.tool.ToolEngine> toolEngineSupplier;
     private final java.util.function.Supplier<eu.kalafatic.evocode.repositories.service.RepositoryOperations> repositoryOperationsSupplier;
     private final java.util.function.Supplier<eu.kalafatic.evocode.config.git.GitAccountManager> gitAccountsSupplier;
@@ -123,6 +165,8 @@ public final class EvoCodeApi {
     private java.util.function.Supplier<eu.kalafatic.evocode.core.service.CandidateService> candidateSupplier =
             () -> null;
     private java.util.function.Supplier<AttachmentService> attachmentSupplier = () -> null;
+    private java.util.function.Supplier<eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService>
+            intelligenceSupplier = () -> null;
     private java.util.function.Supplier<
             eu.kalafatic.evocode.harness.desktop.DesktopAutomationService> desktopSupplier =
             () -> null;
@@ -379,6 +423,12 @@ public final class EvoCodeApi {
     /** Injects the durable attachment authority (structured inference input). */
     public void setAttachmentSupplier(Supplier<AttachmentService> supplier) {
         this.attachmentSupplier = supplier == null ? () -> null : supplier;
+    }
+
+    /** Injects the durable adaptive intelligence store (strategy/opportunity/budget views). */
+    public void setIntelligenceSupplier(java.util.function.Supplier<
+            eu.kalafatic.evocode.core.service.AdaptiveIntelligenceService> supplier) {
+        this.intelligenceSupplier = supplier == null ? () -> null : supplier;
     }
 
     /** Injects the shared desktop automation service for read-only WYSIWYG views. */
@@ -895,6 +945,9 @@ public final class EvoCodeApi {
         if (parts.length == 3 && parts[2].equals("candidates")) {
             return controlRoom.candidatesJson();
         }
+        if (parts.length == 3 && parts[2].equals("adaptive")) {
+            return controlRoom.adaptiveIntelligenceJson();
+        }
         if (parts.length == 3 && parts[2].equals("bottlenecks")) {
             return controlRoom.bottlenecksJson();
         }
@@ -1069,6 +1122,15 @@ public final class EvoCodeApi {
                         }
                     });
                 }
+                Integer requestedPressure = body.has("evolutionPressure")
+                        || body.has("evolution.pressure")
+                        ? parseIntOrNull(body.has("evolutionPressure")
+                                ? body.path("evolutionPressure")
+                                : body.path("evolution.pressure")) : null;
+                if (requestedPressure != null) {
+                    metadata.put("evolution.pressure",
+                            String.valueOf(Math.max(0, Math.min(100, requestedPressure))));
+                }
                 var created = sessions.createSession(new SessionService.CreateSessionRequest(
                         body.path("title").asText(null), workspaceId,
                         body.path("providerId").asText(null),
@@ -1108,6 +1170,14 @@ public final class EvoCodeApi {
             String providerId = body.path("providerId").asText(null);
             String modelId = body.path("modelId").asText(null);
             eu.kalafatic.evocode.core.model.Session target = requireSession(sessions, parts[2]);
+            if (body.has("evolutionPressure") || body.has("evolution.pressure")) {
+                Integer p = parseIntOrNull(body.has("evolutionPressure")
+                        ? body.path("evolutionPressure") : body.path("evolution.pressure"));
+                if (p != null) {
+                    sessions.updateMetadata(parts[2], java.util.Map.of("evolution.pressure",
+                            String.valueOf(Math.max(0, Math.min(100, p)))));
+                }
+            }
             bindAgentIfChanged(target, body.path("agentId").asText(null));
             bindProfileIfChanged(target, body.path("profileId").asText(null));
             java.util.List<String> blockedTools = new java.util.ArrayList<>();
@@ -1245,6 +1315,10 @@ public final class EvoCodeApi {
         }
         if (parts.length == 4 && parts[3].equals("candidates") && method.equals("GET")) {
             return candidates(parts[2]);
+        }
+        if (parts.length == 4 && parts[3].equals("intelligence") && method.equals("GET")) {
+            requireSession(sessions, parts[2]);
+            return intelligence(parts[2]);
         }
         throw new NotFoundException("Unknown route segment");
     }
@@ -1685,23 +1759,63 @@ public final class EvoCodeApi {
         }
         ArrayNode array = mapper.createArrayNode();
         for (var c : service.listBySession(sessionId)) {
-            ObjectNode node = array.addObject();
-            node.put("id", c.id());
-            node.put("sessionId", c.sessionId());
-            node.put("processId", c.processId() != null ? c.processId() : "");
-            node.put("round", c.round());
-            node.put("parentCandidateId", c.parentCandidateId() != null
-                    ? c.parentCandidateId() : "");
-            node.put("strategyId", c.strategyId() != null ? c.strategyId() : "");
-            node.put("title", c.title() != null ? c.title() : "");
-            node.put("approach", c.approach());
-            node.put("worktreeRoot", c.worktreeRoot() != null ? c.worktreeRoot() : "");
-            node.put("state", c.state());
-            node.put("evaluation", c.evaluation());
-            node.put("createdAt", c.createdAt().toString());
-            node.put("updatedAt", c.updatedAt().toString());
+            array.add(candidateNode(c));
         }
         return ok(array);
+    }
+
+    /** Consistent candidate serialization shared by /candidates and /intelligence. */
+    private ObjectNode candidateNode(eu.kalafatic.evocode.core.model.Candidate c) {
+        ObjectNode node = mapper.createObjectNode();
+        node.put("id", c.id());
+        node.put("sessionId", c.sessionId());
+        node.put("processId", c.processId() != null ? c.processId() : "");
+        node.put("round", c.round());
+        node.put("parentCandidateId", c.parentCandidateId() != null
+                ? c.parentCandidateId() : "");
+        node.put("strategyId", c.strategyId() != null ? c.strategyId() : "");
+        node.put("title", c.title() != null ? c.title() : "");
+        node.put("approach", c.approach() != null ? c.approach() : "");
+        node.put("worktreeRoot", c.worktreeRoot() != null ? c.worktreeRoot() : "");
+        node.put("state", c.state());
+        node.put("evaluation", c.evaluation() != null ? c.evaluation() : "");
+        node.put("baselineRef", c.baselineRef() != null ? c.baselineRef() : "");
+        node.put("generation", c.generation());
+        node.put("acceptanceStatus", c.acceptanceStatus() != null
+                ? c.acceptanceStatus() : "");
+        node.set("parentCandidateIds", parseJsonOrString(c.parentCandidateIdsJson()));
+        node.set("genome", parseJsonOrString(c.genomeJson()));
+        node.set("lineage", parseJsonOrString(c.lineageHistoryJson()));
+        node.set("experimentConfig", parseJsonOrString(c.experimentConfigJson()));
+        node.set("resourceConsumption", parseJsonOrString(c.resourceConsumptionJson()));
+        node.set("fitness", parseJsonOrString(c.fitnessJson()));
+        node.put("genomeJson", c.genomeJson() != null ? c.genomeJson() : "{}");
+        node.put("lineageHistoryJson", c.lineageHistoryJson() != null
+                ? c.lineageHistoryJson() : "[]");
+        node.put("fitnessJson", c.fitnessJson() != null ? c.fitnessJson() : "{}");
+        if (c.createdAt() != null) {
+            node.put("createdAt", c.createdAt().toString());
+        } else {
+            node.putNull("createdAt");
+        }
+        if (c.updatedAt() != null) {
+            node.put("updatedAt", c.updatedAt().toString());
+        } else {
+            node.putNull("updatedAt");
+        }
+        return node;
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode parseJsonOrString(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return mapper.nullNode();
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode parsed = mapper.readTree(raw);
+            return parsed == null ? mapper.nullNode() : parsed;
+        } catch (Exception e) {
+            return mapper.getNodeFactory().textNode(raw);
+        }
     }
 
     /** Submits and processes one intervention during active execution. */
@@ -2138,8 +2252,7 @@ public final class EvoCodeApi {
         boolean readOnlyRole = evoCodeSession.getAgentRole() == AgentRole.TESTER
                 || evoCodeSession.getAgentRole() == AgentRole.REVIEWER
                 || evoCodeSession.getAgentRole() == AgentRole.ARCHITECT;
-        boolean delegationAllowedRole = evoCodeSession.getAgentRole() != AgentRole.TESTER
-                && evoCodeSession.getAgentRole() != AgentRole.REVIEWER;
+        boolean delegationAllowedRole = !readOnlyRole;
         var toolContext = new eu.kalafatic.evocode.harness.tool.ToolContext(
                 evoCodeSession, workspace, java.nio.file.Path.of(workspace.rootPath()),
                 repositories, gitAccounts, () -> false,
@@ -2667,8 +2780,10 @@ public final class EvoCodeApi {
                 String providerId = body.path("providerId").asText("");
                 String modelId = body.path("modelId").asText("");
                 boolean autoRun = body.path("autoRun").asBoolean(true);
+                Integer pressure = parseIntOrNull(body.path("evolutionPressure"));
                 EtoWorkflow wf = eto.createWorkflow(title, assignment, workspaceId,
-                        providerId, modelId, autoRun);
+                        providerId, modelId, autoRun,
+                        pressure == null ? 0 : Math.max(0, Math.min(100, pressure)));
                 return ok(etoWorkflowNode(eto, wf, true));
             }
             throw new IllegalArgumentException("Only GET/POST supported for /api/v1/eto/workflows");
@@ -3276,6 +3391,9 @@ public final class EvoCodeApi {
         }
         double temperature = body.path("temperature").asDouble(0.0);
         int maxTokens = body.path("maxTokens").asInt(body.path("max_tokens").asInt(0));
+        if (maxTokens <= 0) {
+            maxTokens = DEFAULT_DIRECT_MAX_TOKENS;
+        }
         return new ChatRequest(model, messages, temperature, maxTokens);
     }
 
@@ -3988,6 +4106,159 @@ public final class EvoCodeApi {
         return node;
     }
 
+    private static Integer parseIntOrNull(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        if (node.isNumber()) {
+            return node.asInt();
+        }
+        try {
+            String text = node.asText("").trim();
+            return text.isBlank() ? null : Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static int sessionPressure(eu.kalafatic.evocode.core.model.Session s) {
+        if (s == null || s.getMetadata() == null) {
+            return 0;
+        }
+        String raw = s.getMetadata().get("evolution.pressure");
+        if (raw == null || raw.isBlank()) {
+            raw = s.getMetadata().get("evolutionPressure");
+        }
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Math.min(100, Integer.parseInt(raw.trim())));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private String intelligence(String sessionId) {
+        var intelligence = intelligenceSupplier.get();
+        if (intelligence == null) {
+            throw new IllegalStateException("Adaptive intelligence service is unavailable");
+        }
+        ObjectNode root = mapper.createObjectNode();
+        root.put("sessionId", sessionId);
+        intelligence.latestIntent(sessionId).ifPresent(v -> root.set("intent", mapper.valueToTree(v)));
+        root.set("strategyDecisions", mapper.valueToTree(intelligence.strategyDecisions(sessionId)));
+        root.set("opportunities", mapper.valueToTree(intelligence.opportunities(sessionId)));
+        intelligence.latestBudget(sessionId).ifPresent(v -> root.set("explorationBudget",
+                mapper.valueToTree(v)));
+        root.set("progress", mapper.valueToTree(intelligence.progress(sessionId)));
+        root.set("hypotheses", mapper.valueToTree(intelligence.hypotheses(sessionId)));
+        root.set("contextSnapshots", mapper.valueToTree(intelligence.contextSnapshots(sessionId)));
+        root.set("planRevisions", mapper.valueToTree(intelligence.planRevisions(sessionId)));
+        var candidateService = candidateSupplier.get();
+        if (candidateService != null) {
+            List<eu.kalafatic.evocode.core.model.Candidate> stored =
+                    candidateService.listBySession(sessionId);
+            ArrayNode candidates = mapper.createArrayNode();
+            for (var candidate : stored) {
+                candidates.add(candidateNode(candidate));
+            }
+            root.set("candidates", candidates);
+            root.set("generations", generationsNode(stored));
+            root.set("lineageEdges", lineageEdgesNode(stored));
+            stored.stream()
+                    .filter(c -> eu.kalafatic.evocode.core.model.Candidate.SELECTED
+                            .equals(c.state())
+                            || eu.kalafatic.evocode.core.model.Candidate.INTEGRATED
+                                    .equals(c.state()))
+                    .findFirst()
+                    .ifPresent(c -> root.put("selectedCandidateId", c.id()));
+        }
+        return ok(root);
+    }
+
+    /** Per-generation evolutionary summary for trajectory reconstruction. */
+    private ArrayNode generationsNode(
+            List<eu.kalafatic.evocode.core.model.Candidate> candidates) {
+        ArrayNode generations = mapper.createArrayNode();
+        int maxGeneration = 0;
+        for (var candidate : candidates) {
+            maxGeneration = Math.max(maxGeneration, candidate.generation());
+        }
+        for (int generation = 1; generation <= maxGeneration; generation++) {
+            final int gen = generation;
+            List<eu.kalafatic.evocode.core.model.Candidate> group = candidates.stream()
+                    .filter(c -> c.generation() == gen).toList();
+            if (group.isEmpty()) {
+                continue;
+            }
+            ObjectNode node = generations.addObject();
+            node.put("generation", generation);
+            node.put("candidateCount", group.size());
+            node.put("acceptedCount", group.stream()
+                    .filter(c -> "ACCEPTED".equals(c.acceptanceStatus())).count());
+            node.put("selected", group.stream().anyMatch(c ->
+                    eu.kalafatic.evocode.core.model.Candidate.SELECTED.equals(c.state())
+                            || eu.kalafatic.evocode.core.model.Candidate.INTEGRATED
+                                    .equals(c.state())));
+            double bestScore = 0.0;
+            String bestCandidateId = "";
+            ArrayNode states = mapper.createArrayNode();
+            for (var candidate : group) {
+                states.add(candidate.state());
+                try {
+                    JsonNode fitness = mapper.readTree(candidate.fitnessJson());
+                    double score = fitness.path("score").asDouble(0.0);
+                    if (score >= bestScore) {
+                        bestScore = score;
+                        bestCandidateId = candidate.id();
+                    }
+                } catch (Exception ignored) {
+                    // malformed fitness metadata does not break observability
+                }
+            }
+            node.put("bestScore", bestScore);
+            node.put("bestCandidateId", bestCandidateId);
+            node.set("states", states);
+        }
+        return generations;
+    }
+
+    /** Parent-to-descendant lineage edges across generations. */
+    private ArrayNode lineageEdgesNode(
+            List<eu.kalafatic.evocode.core.model.Candidate> candidates) {
+        ArrayNode edges = mapper.createArrayNode();
+        for (var candidate : candidates) {
+            JsonNode parents = parseJsonOrString(candidate.parentCandidateIdsJson());
+            String mutation = "";
+            try {
+                JsonNode config = mapper.readTree(candidate.experimentConfigJson());
+                mutation = config.path("mutationType").asText("");
+            } catch (Exception ignored) {
+                // mutation type is optional metadata
+            }
+            if (parents != null && parents.isArray() && parents.size() > 0) {
+                for (JsonNode parent : parents) {
+                    ObjectNode edge = edges.addObject();
+                    edge.put("parentId", parent.asText());
+                    edge.put("childId", candidate.id());
+                    edge.put("generation", candidate.generation());
+                    edge.put("mutation", mutation);
+                    edge.put("state", candidate.state());
+                }
+            } else if (candidate.parentCandidateId() != null
+                    && !candidate.parentCandidateId().isBlank()) {
+                ObjectNode edge = edges.addObject();
+                edge.put("parentId", candidate.parentCandidateId());
+                edge.put("childId", candidate.id());
+                edge.put("generation", candidate.generation());
+                edge.put("mutation", mutation);
+                edge.put("state", candidate.state());
+            }
+        }
+        return edges;
+    }
+
     private ObjectNode sessionNode(eu.kalafatic.evocode.core.model.Session s) {
         ObjectNode node = mapper.createObjectNode();
         node.put("id", s.getId());
@@ -4001,6 +4272,7 @@ public final class EvoCodeApi {
         node.put("agentRole", s.getAgentRole().name());
         node.put("engineeringOutcome", s.getEngineeringOutcome().name());
         node.put("orchestrationOutcome", s.getOrchestrationOutcome().name());
+        node.put("evolutionPressure", sessionPressure(s));
         if (!s.getMetadata().isEmpty()) {
             ObjectNode meta = node.putObject("metadata");
             s.getMetadata().forEach(meta::put);

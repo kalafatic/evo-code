@@ -248,173 +248,29 @@ public final class ContextEngine {
      * with explicit markers. Older messages are dropped only when the budget requires it.
      */
     public ContextFit fitToBudget(List<ChatMessage> messages, int maxPromptTokens) {
-        if (messages == null || messages.isEmpty()) {
-            return new ContextFit(List.of(), 0, 0, 0);
-        }
-        int budget = Math.max(256, maxPromptTokens);
-        int total = messages.stream().mapToInt(ContextEngine::estimateTokens).sum();
-        if (total <= budget) {
-            return new ContextFit(List.copyOf(messages), total, 0, 0);
-        }
-        java.util.Map<Integer, ChatMessage> selected = new java.util.LinkedHashMap<>();
-        int used = 0;
-        int truncated = 0;
-        int dropped = 0;
-        int primaryIndex = messages.get(0).role()
-                == eu.kalafatic.evocode.core.model.MessageRole.SYSTEM ? 0 : -1;
-        int taskIndex = -1;
-        for (int i = 0; i < messages.size(); i++) {
-            if (i != primaryIndex && messages.get(i).role()
-                    == eu.kalafatic.evocode.core.model.MessageRole.USER
-                    && messages.get(i).content().startsWith("Task:")) {
-                taskIndex = i;
-                break;
-            }
-        }
-        if (primaryIndex >= 0) {
-            ChatMessage primary = messages.get(primaryIndex);
-            int primaryBudget = taskIndex >= 0 ? Math.max(128, budget * 3 / 5) : budget;
-            ChatMessage fitted = fitSingle(primary, primaryBudget);
-            if (fitted != primary) {
-                truncated++;
-            }
-            selected.put(primaryIndex, fitted);
-            used += estimateTokens(fitted);
-        }
-        if (taskIndex >= 0) {
-            ChatMessage task = messages.get(taskIndex);
-            int taskBudget = Math.max(64, budget - used);
-            ChatMessage fitted = fitSingle(task, taskBudget);
-            if (fitted != task) {
-                truncated++;
-            }
-            selected.put(taskIndex, fitted);
-            used += estimateTokens(fitted);
-        }
-        int remaining = Math.max(0, budget - used);
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            if (selected.containsKey(i)) {
-                continue;
-            }
-            ChatMessage message = messages.get(i);
-            int tokens = estimateTokens(message);
-            if (tokens <= remaining) {
-                selected.put(i, message);
-                remaining -= tokens;
-                continue;
-            }
-            if (remaining >= MIN_MESSAGE_TOKENS) {
-                ChatMessage fitted = fitSingle(message, remaining);
-                if (fitted != message) {
-                    truncated++;
-                }
-                selected.put(i, fitted);
-                remaining = 0;
-            } else {
-                dropped++;
-            }
-        }
-        List<ChatMessage> result = new ArrayList<>(selected.size());
-        int estimated = 0;
-        for (int i = 0; i < messages.size(); i++) {
-            ChatMessage message = selected.get(i);
-            if (message != null) {
-                result.add(message);
-                estimated += estimateTokens(message);
-            }
-        }
-        return new ContextFit(List.copyOf(result), estimated, dropped, truncated);
+        return fitToBudget(messages, maxPromptTokens, null);
     }
 
     /** Calibrated fit-to-budget variant used by the agent loop. */
     public ContextFit fitToBudget(List<ChatMessage> messages, int maxPromptTokens,
                                   Accounting accounting) {
-        if (accounting == null || Math.abs(accounting.safetyFactor() - 1.0) < 0.0001) {
-            return fitToBudget(messages, maxPromptTokens);
-        }
         if (messages == null || messages.isEmpty()) {
             return new ContextFit(List.of(), 0, 0, 0);
         }
         int budget = Math.max(256, maxPromptTokens);
-        int total = messages.stream().mapToInt(m -> estimateTokens(m, accounting)).sum();
-        if (total <= budget) {
-            return new ContextFit(List.copyOf(messages), total, 0, 0);
-        }
-        java.util.Map<Integer, ChatMessage> selected = new java.util.LinkedHashMap<>();
-        int used = 0;
-        int truncated = 0;
-        int dropped = 0;
-        int primaryIndex = messages.get(0).role()
-                == eu.kalafatic.evocode.core.model.MessageRole.SYSTEM ? 0 : -1;
-        int taskIndex = -1;
-        for (int i = 0; i < messages.size(); i++) {
-            if (i != primaryIndex && messages.get(i).role()
-                    == eu.kalafatic.evocode.core.model.MessageRole.USER
-                    && messages.get(i).content().startsWith("Task:")) {
-                taskIndex = i;
-                break;
-            }
-        }
-        if (primaryIndex >= 0) {
-            ChatMessage primary = messages.get(primaryIndex);
-            int primaryBudget = taskIndex >= 0 ? Math.max(128, budget * 3 / 5) : budget;
-            ChatMessage fitted = fitSingle(primary, primaryBudget, accounting);
-            if (fitted != primary) {
-                truncated++;
-            }
-            selected.put(primaryIndex, fitted);
-            used += estimateTokens(fitted, accounting);
-        }
-        if (taskIndex >= 0) {
-            ChatMessage task = messages.get(taskIndex);
-            int taskBudget = Math.max(64, budget - used);
-            ChatMessage fitted = fitSingle(task, taskBudget, accounting);
-            if (fitted != task) {
-                truncated++;
-            }
-            selected.put(taskIndex, fitted);
-            used += estimateTokens(fitted, accounting);
-        }
-        int remaining = Math.max(0, budget - used);
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            if (selected.containsKey(i)) {
-                continue;
-            }
-            ChatMessage message = messages.get(i);
-            int tokens = estimateTokens(message, accounting);
-            if (tokens <= remaining) {
-                selected.put(i, message);
-                remaining -= tokens;
-                continue;
-            }
-            if (remaining >= MIN_MESSAGE_TOKENS) {
-                ChatMessage fitted = fitSingle(message, remaining, accounting);
-                if (fitted != message) {
-                    truncated++;
-                }
-                selected.put(i, fitted);
-                remaining = 0;
-            } else {
-                dropped++;
-            }
-        }
-        List<ChatMessage> result = new ArrayList<>(selected.size());
-        int estimated = 0;
-        for (int i = 0; i < messages.size(); i++) {
-            ChatMessage message = selected.get(i);
-            if (message != null) {
-                result.add(message);
-                estimated += estimateTokens(message, accounting);
-            }
-        }
-        return new ContextFit(List.copyOf(result), estimated, dropped, truncated);
+        Selection selection = select(messages, budget, accounting);
+        return new ContextFit(resultMessages(messages, selection.selected()),
+                selection.estimatedTokens(), selection.droppedIndices().size(),
+                selection.truncatedMessages());
     }
 
     /**
      * Context-preserving compaction used by the agent loop. Unlike raw truncation it keeps
-     * primary instructions + user task + newest messages, and folds older dropped messages
-     * into a bounded structured checkpoint (explicit marker, file paths/commands/evidence
-     * snippets retained) instead of silently deleting all prior context.
+     * primary instructions + user task + newest messages, preserves complete native
+     * tool-call/tool-result exchanges (never orphaning a call id or dropping the latest
+     * result to make room for older context), and folds older dropped messages into a
+     * bounded structured checkpoint (explicit marker, file paths/commands/evidence snippets
+     * retained) instead of silently deleting all prior context.
      */
     public ContextFit compactToBudget(List<ChatMessage> messages, int maxPromptTokens,
                                       Accounting accounting) {
@@ -431,39 +287,28 @@ public final class ContextEngine {
         // instead of silently disappearing when the remaining window is tiny.
         int checkpointReserve = Math.max(48, Math.min(512, fullBudget / 6));
         int selectionBudget = Math.max(128, fullBudget - checkpointReserve);
-        ContextFit fit = accounting == null || Math.abs(accounting.safetyFactor() - 1.0) < 0.0001
-                ? fitToBudget(messages, selectionBudget)
-                : fitToBudget(messages, selectionBudget, accounting);
-        if (fit.droppedMessages() == 0) {
-            return fit;
+        Selection selection = select(messages, selectionBudget, accounting);
+        List<ChatMessage> fitMessages = resultMessages(messages, selection.selected());
+        if (selection.droppedIndices().isEmpty()) {
+            return new ContextFit(fitMessages, selection.estimatedTokens(), 0,
+                    selection.truncatedMessages());
         }
-        java.util.Set<String> keptKeys = new java.util.HashSet<>();
-        for (ChatMessage kept : fit.messages()) {
-            keptKeys.add(kept.role() + "\u0000" + kept.content());
-        }
-        List<ChatMessage> dropped = new ArrayList<>();
-        for (ChatMessage original : messages) {
-            String key = original.role() + "\u0000" + original.content();
-            if (!keptKeys.contains(key)) {
-                dropped.add(original);
-            }
-        }
-        if (dropped.isEmpty()) {
-            return fit;
-        }
-        int budget = Math.max(256, maxPromptTokens);
-        int remaining = Math.max(0, budget - fit.estimatedTokens());
-        int checkpointBudget = Math.min(remaining, Math.max(48, Math.min(512, budget / 6)));
+        List<Integer> droppedIndices = selection.droppedIndices();
+        int remaining = Math.max(0, fullBudget - selection.estimatedTokens());
+        int checkpointBudget = Math.min(remaining,
+                Math.max(48, Math.min(512, fullBudget / 6)));
         if (checkpointBudget < 32) {
-            return fit;
+            return new ContextFit(fitMessages, selection.estimatedTokens(),
+                    droppedIndices.size(), selection.truncatedMessages());
         }
         StringBuilder summary = new StringBuilder("[Context checkpoint] ")
-                .append(dropped.size()).append(" older message(s) compacted to preserve task state; ")
+                .append(droppedIndices.size())
+                .append(" older message(s) compacted to preserve task state; ")
                 .append("explicit evidence snippets follow:\n");
-        int limit = Math.min(dropped.size(), 12);
+        int limit = Math.min(droppedIndices.size(), 12);
         // Prefer the most recent dropped messages, preserving important paths/commands.
-        for (int i = dropped.size() - limit; i < dropped.size(); i++) {
-            ChatMessage d = dropped.get(i);
+        for (int i = droppedIndices.size() - limit; i < droppedIndices.size(); i++) {
+            ChatMessage d = messages.get(droppedIndices.get(i));
             String text = d.content() == null ? "" : d.content().replaceAll("\\s+", " ").strip();
             if (text.length() > 220) {
                 text = text.substring(0, 200) + "…" + text.substring(text.length() - 16);
@@ -478,9 +323,10 @@ public final class ContextEngine {
             checkpointTokens = estimateTokens(checkpoint, accounting);
         }
         if (checkpointTokens > remaining) {
-            return fit;
+            return new ContextFit(fitMessages, selection.estimatedTokens(),
+                    droppedIndices.size(), selection.truncatedMessages());
         }
-        List<ChatMessage> result = new ArrayList<>(fit.messages());
+        List<ChatMessage> result = new ArrayList<>(fitMessages);
         // Place the checkpoint after the primary system prompt (and before task if present).
         if (!result.isEmpty() && result.get(0).role()
                 == eu.kalafatic.evocode.core.model.MessageRole.SYSTEM) {
@@ -488,32 +334,315 @@ public final class ContextEngine {
         } else {
             result.add(0, checkpoint);
         }
-        return new ContextFit(List.copyOf(result), fit.estimatedTokens() + checkpointTokens,
-                fit.droppedMessages(), fit.truncatedMessages());
+        return new ContextFit(List.copyOf(result),
+                selection.estimatedTokens() + checkpointTokens,
+                droppedIndices.size(), selection.truncatedMessages());
+    }
+
+    private record Selection(java.util.Map<Integer, ChatMessage> selected,
+                             int estimatedTokens,
+                             java.util.List<Integer> droppedIndices,
+                             int truncatedMessages) {
+    }
+
+    private List<ChatMessage> resultMessages(List<ChatMessage> messages,
+                                             java.util.Map<Integer, ChatMessage> selected) {
+        List<ChatMessage> result = new ArrayList<>(selected.size());
+        for (int i = 0; i < messages.size(); i++) {
+            ChatMessage message = selected.get(i);
+            if (message != null) {
+                result.add(message);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Selects messages within a token budget while preserving protocol integrity. Pinned
+     * primary system/task messages are fitted first, but space is reserved for the newest
+     * conversation unit so the latest tool result is never discarded in favour of older
+     * context. A native assistant tool-call message and its immediate tool results form one
+     * indivisible unit: either all members are retained (possibly with content truncated)
+     * or the whole exchange is dropped.
+     */
+    private Selection select(List<ChatMessage> messages, int budget, Accounting accounting) {
+        int n = messages.size();
+        int primaryIndex = messages.get(0).role()
+                == eu.kalafatic.evocode.core.model.MessageRole.SYSTEM ? 0 : -1;
+        int taskIndex = -1;
+        for (int i = 0; i < n; i++) {
+            if (i != primaryIndex && messages.get(i).role()
+                    == eu.kalafatic.evocode.core.model.MessageRole.USER
+                    && messages.get(i).content() != null
+                    && messages.get(i).content().startsWith("Task:")) {
+                taskIndex = i;
+                break;
+            }
+        }
+        List<List<Integer>> units = partitionUnits(messages, primaryIndex, taskIndex);
+        java.util.Map<Integer, ChatMessage> selected = new java.util.LinkedHashMap<>();
+        List<Integer> dropped = new ArrayList<>();
+        int used = 0;
+        int truncated = 0;
+        List<Integer> newestUnit = null;
+        for (int u = units.size() - 1; u >= 0; u--) {
+            List<Integer> unit = units.get(u);
+            if (!isPinned(unit, primaryIndex, taskIndex)) {
+                newestUnit = unit;
+                break;
+            }
+        }
+        int reserve = 0;
+        if (newestUnit != null) {
+            int unitTokens = estimateUnit(messages, newestUnit, accounting);
+            int minUnitTokens = minTokensForUnit(messages, newestUnit, accounting);
+            int desired = Math.max(minUnitTokens, Math.min(1024, budget / 3));
+            int maxReserve = Math.max(0, budget - 192);
+            reserve = Math.min(unitTokens, Math.min(desired, maxReserve));
+        }
+        int allocatable = Math.max(0, budget - reserve);
+        if (primaryIndex >= 0) {
+            ChatMessage primary = messages.get(primaryIndex);
+            int primaryBudget = taskIndex >= 0
+                    ? Math.max(128, allocatable * 3 / 5) : Math.max(128, allocatable);
+            primaryBudget = Math.max(1, Math.min(primaryBudget, allocatable));
+            ChatMessage fitted = fitSingle(primary, primaryBudget, accounting);
+            if (fitted != primary) {
+                truncated++;
+            }
+            selected.put(primaryIndex, fitted);
+            used += estimateTokens(fitted, accounting);
+        }
+        if (taskIndex >= 0) {
+            ChatMessage task = messages.get(taskIndex);
+            int taskBudget = Math.min(Math.max(64, allocatable - used),
+                    Math.max(0, allocatable - used));
+            if (taskBudget > 0) {
+                ChatMessage fitted = fitSingle(task, taskBudget, accounting);
+                if (fitted != task) {
+                    truncated++;
+                }
+                selected.put(taskIndex, fitted);
+                used += estimateTokens(fitted, accounting);
+            } else {
+                dropped.add(taskIndex);
+            }
+        }
+        int remaining = Math.max(0, budget - used);
+        for (int u = units.size() - 1; u >= 0; u--) {
+            List<Integer> unit = units.get(u);
+            if (isPinned(unit, primaryIndex, taskIndex)) {
+                continue;
+            }
+            int unitTokens = estimateUnit(messages, unit, accounting);
+            if (unitTokens <= remaining) {
+                for (int idx : unit) {
+                    selected.put(idx, messages.get(idx));
+                }
+                remaining -= unitTokens;
+                continue;
+            }
+            int minUnitTokens = minTokensForUnit(messages, unit, accounting);
+            if (remaining >= minUnitTokens) {
+                java.util.Map<Integer, ChatMessage> fitted =
+                        fitUnit(messages, unit, remaining, accounting);
+                if (fitted != null) {
+                    for (int idx : unit) {
+                        ChatMessage message = fitted.get(idx);
+                        if (message != null) {
+                            selected.put(idx, message);
+                            if (message != messages.get(idx)) {
+                                truncated++;
+                            }
+                        }
+                    }
+                    remaining = 0;
+                    continue;
+                }
+            }
+            dropped.addAll(unit);
+        }
+        int estimated = 0;
+        for (int i = 0; i < n; i++) {
+            ChatMessage message = selected.get(i);
+            if (message != null) {
+                estimated += estimateTokens(message, accounting);
+            }
+        }
+        java.util.Collections.sort(dropped);
+        return new Selection(selected, estimated, dropped, truncated);
+    }
+
+    private List<List<Integer>> partitionUnits(List<ChatMessage> messages,
+                                               int primaryIndex, int taskIndex) {
+        List<List<Integer>> units = new ArrayList<>();
+        int n = messages.size();
+        int i = 0;
+        while (i < n) {
+            if (i == primaryIndex || i == taskIndex) {
+                units.add(List.of(i));
+                i++;
+                continue;
+            }
+            ChatMessage message = messages.get(i);
+            if (message.role() == eu.kalafatic.evocode.core.model.MessageRole.ASSISTANT) {
+                List<Integer> unit = new ArrayList<>();
+                unit.add(i);
+                int j = i + 1;
+                while (j < n && messages.get(j).role()
+                        == eu.kalafatic.evocode.core.model.MessageRole.TOOL) {
+                    unit.add(j);
+                    j++;
+                }
+                if (unit.size() == 1 && j < n && isLegacyToolResult(messages.get(j))) {
+                    // Legacy text-protocol tool result immediately after the assistant action.
+                    unit.add(j);
+                    j++;
+                }
+                units.add(unit);
+                i = j;
+                continue;
+            }
+            units.add(List.of(i));
+            i++;
+        }
+        return units;
+    }
+
+    private static boolean isLegacyToolResult(ChatMessage message) {
+        if (message.role() != eu.kalafatic.evocode.core.model.MessageRole.USER
+                || message.content() == null) {
+            return false;
+        }
+        String content = message.content();
+        return content.startsWith("Tool result (") || content.startsWith("Tool error:");
+    }
+
+    private static boolean isPinned(List<Integer> unit, int primaryIndex, int taskIndex) {
+        return unit.size() == 1 && (unit.get(0) == primaryIndex || unit.get(0) == taskIndex);
+    }
+
+    private int estimateUnit(List<ChatMessage> messages, List<Integer> unit,
+                             Accounting accounting) {
+        int total = 0;
+        for (int idx : unit) {
+            total += estimateTokens(messages.get(idx), accounting);
+        }
+        return total;
+    }
+
+    private int minTokensForUnit(List<ChatMessage> messages, List<Integer> unit,
+                                 Accounting accounting) {
+        int total = 0;
+        for (int idx : unit) {
+            ChatMessage message = messages.get(idx);
+            int desired = estimateTokens(message.content(), accounting);
+            total += nonContentTokens(message, accounting)
+                    + (desired > 0 ? Math.min(MIN_MESSAGE_TOKENS / 2, desired) : 0);
+        }
+        return total;
+    }
+
+    private int nonContentTokens(ChatMessage message, Accounting accounting) {
+        double factor = accounting == null ? 1.0 : accounting.safetyFactor();
+        int overhead = Math.max(MESSAGE_OVERHEAD_TOKENS,
+                (int) Math.ceil(MESSAGE_OVERHEAD_TOKENS * factor));
+        int tokens = overhead;
+        if (message.hasToolCalls()) {
+            for (var call : message.toolCalls()) {
+                tokens += estimateTokens(call.argumentsJson(), accounting) + 8;
+            }
+        }
+        tokens += (int) Math.ceil(message.images().size() * 256 * factor);
+        return tokens;
+    }
+
+    private java.util.Map<Integer, ChatMessage> fitUnit(List<ChatMessage> messages,
+            List<Integer> unit, int maxTokens, Accounting accounting) {
+        int fixed = 0;
+        int[] desired = new int[unit.size()];
+        int totalDesired = 0;
+        for (int p = 0; p < unit.size(); p++) {
+            ChatMessage message = messages.get(unit.get(p));
+            fixed += nonContentTokens(message, accounting);
+            desired[p] = estimateTokens(message.content(), accounting);
+            totalDesired += desired[p];
+        }
+        if (fixed > maxTokens) {
+            return null;
+        }
+        int pool = maxTokens - fixed;
+        int[] budget = new int[unit.size()];
+        if (totalDesired > 0) {
+            if (pool <= 0) {
+                return null;
+            }
+            int assigned = 0;
+            for (int p = 0; p < unit.size(); p++) {
+                if (desired[p] <= 0) {
+                    continue;
+                }
+                int share = (int) Math.max(1L,
+                        (long) pool * desired[p] / Math.max(1, totalDesired));
+                share = Math.min(share, desired[p]);
+                budget[p] = share;
+                assigned += share;
+            }
+            while (assigned > pool) {
+                int largest = -1;
+                for (int p = 0; p < budget.length; p++) {
+                    if (budget[p] > 0
+                            && (largest < 0 || budget[p] > budget[largest])) {
+                        largest = p;
+                    }
+                }
+                if (largest < 0) {
+                    break;
+                }
+                budget[largest]--;
+                assigned--;
+            }
+            while (assigned < pool) {
+                int target = -1;
+                for (int p = 0; p < budget.length; p++) {
+                    if (budget[p] < desired[p]
+                            && (target < 0 || desired[p] - budget[p]
+                            > desired[target] - budget[target])) {
+                        target = p;
+                    }
+                }
+                if (target < 0) {
+                    break;
+                }
+                budget[target]++;
+                assigned++;
+            }
+        }
+        java.util.Map<Integer, ChatMessage> fitted = new java.util.LinkedHashMap<>();
+        for (int p = 0; p < unit.size(); p++) {
+            int idx = unit.get(p);
+            ChatMessage message = messages.get(idx);
+            ChatMessage out = fitSingle(message,
+                    nonContentTokens(message, accounting) + budget[p], accounting);
+            fitted.put(idx, out);
+        }
+        return fitted;
     }
 
     private ChatMessage fitSingle(ChatMessage message, int maxTokens, Accounting accounting) {
         if (estimateTokens(message, accounting) <= maxTokens) {
             return message;
         }
-        double factor = accounting == null ? 1.0 : accounting.safetyFactor();
-        int textBudget = Math.max(16, maxTokens - MESSAGE_OVERHEAD_TOKENS
-                - (int) Math.ceil(message.images().size() * 256 * factor)
-                - (message.hasToolCalls() ? 16 : 0));
-        String content = truncateToTokens(message.content(), textBudget, accounting);
+        int nonContent = nonContentTokens(message, accounting);
+        int textBudget = Math.max(0, maxTokens - nonContent);
+        String content = textBudget > 0
+                ? truncateToTokens(message.content(), textBudget, accounting) : "";
         return new ChatMessage(message.role(), content, message.images(),
                 message.toolCalls(), message.toolCallId());
     }
 
     private ChatMessage fitSingle(ChatMessage message, int maxTokens) {
-        if (estimateTokens(message) <= maxTokens) {
-            return message;
-        }
-        int textBudget = Math.max(16, maxTokens - MESSAGE_OVERHEAD_TOKENS
-                - message.images().size() * 256 - (message.hasToolCalls() ? 16 : 0));
-        String content = truncateToTokens(message.content(), textBudget);
-        return new ChatMessage(message.role(), content, message.images(),
-                message.toolCalls(), message.toolCallId());
+        return fitSingle(message, maxTokens, null);
     }
 
     public ContextEngine(RepositoryOperations repositoryOperations) {
@@ -521,8 +650,111 @@ public final class ContextEngine {
     }
 
     /** Builds the system prompt for one agent run. */
+    /** One loaded instruction source with provenance and authority metadata. */
+    public record InstructionSource(String kind, String authority, String path,
+                                    String content, boolean untrusted, String status) {
+    }
+
+    /** Loads optional instruction files with explicit provenance; missing sources are absent. */
+    public List<InstructionSource> loadInstructionSources(Workspace workspace, Session session) {
+        java.util.List<InstructionSource> sources = new java.util.ArrayList<>();
+        java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
+        loadInstructionPath(sources, seen, "GLOBAL_RULE", "1-global",
+                System.getProperty("evo-code.instructions.global"));
+        loadInstructionPath(sources, seen, "UPM_RULE", "2-upm",
+                System.getProperty("evo-code.instructions.upm"));
+        if (workspace != null) {
+            java.util.List<java.nio.file.Path> roots = new java.util.ArrayList<>();
+            if (workspace.rootPath() != null && !workspace.rootPath().isBlank()) {
+                roots.add(java.nio.file.Path.of(workspace.rootPath()));
+            }
+            for (RepositoryRef repo : workspace.repositories()) {
+                if (repo.localPath() != null && !repo.localPath().isBlank()) {
+                    java.nio.file.Path p = java.nio.file.Path.of(repo.localPath());
+                    if (roots.stream().noneMatch(r -> r.equals(p))) {
+                        roots.add(p);
+                    }
+                }
+            }
+            for (java.nio.file.Path root : roots) {
+                loadInstructionPath(sources, seen, "PROJECT_INSTRUCTION", "3-project",
+                        root.resolve("AGENTS.md").toString());
+                loadInstructionPath(sources, seen, "PROJECT_INSTRUCTION", "3-project",
+                        root.resolve(".evo-code").resolve("instructions.md").toString());
+                loadInstructionPath(sources, seen, "PROJECT_INSTRUCTION", "3-project",
+                        root.resolve(".evo").resolve("rules.md").toString());
+            }
+        }
+        return java.util.List.copyOf(sources);
+    }
+
+    private static void loadInstructionPath(java.util.List<InstructionSource> out,
+                                            java.util.Set<String> seen, String kind,
+                                            String authority, String rawPath) {
+        if (rawPath == null || rawPath.isBlank()) {
+            return;
+        }
+        try {
+            java.nio.file.Path path = java.nio.file.Path.of(rawPath).toAbsolutePath().normalize();
+            if (!seen.add(kind + "|" + path) || !java.nio.file.Files.isRegularFile(path)) {
+                return;
+            }
+            long size = java.nio.file.Files.size(path);
+            if (size <= 0 || size > 256 * 1024) {
+                return;
+            }
+            String content = java.nio.file.Files.readString(path).strip();
+            if (content.isBlank()) {
+                return;
+            }
+            if (content.length() > 12_000) {
+                content = content.substring(0, 12_000) + "\n...[instruction truncated for budget]";
+            }
+            out.add(new InstructionSource(kind, authority, path.toString(), content, false,
+                    "LOADED"));
+        } catch (Exception ignored) {
+            // Optional instruction source unavailable; never fail the run or fabricate content.
+        }
+    }
+
+    /** Detects simple, high-signal contradictions between instruction sources. */
+    public List<String> detectInstructionConflicts(List<InstructionSource> sources) {
+        java.util.List<String> conflicts = new java.util.ArrayList<>();
+        if (sources == null || sources.size() < 2) {
+            return conflicts;
+        }
+        String[][] pairs = {
+                {"do not commit", "always commit"}, {"never commit", "must commit"},
+                {"read-only", "write files"}, {"no tests", "tests are required"},
+                {"offline", "download from network"}
+        };
+        for (int i = 0; i < sources.size(); i++) {
+            String a = sources.get(i).content().toLowerCase(java.util.Locale.ROOT);
+            for (int j = i + 1; j < sources.size(); j++) {
+                String b = sources.get(j).content().toLowerCase(java.util.Locale.ROOT);
+                for (String[] pair : pairs) {
+                    if ((a.contains(pair[0]) && b.contains(pair[1]))
+                            || (a.contains(pair[1]) && b.contains(pair[0]))) {
+                        conflicts.add(sources.get(i).kind() + "(" + sources.get(i).path()
+                                + ") conflicts with " + sources.get(j).kind() + "("
+                                + sources.get(j).path() + ") on '" + pair[0] + "' vs '"
+                                + pair[1] + "'");
+                    }
+                }
+            }
+        }
+        return conflicts;
+    }
+
     public String buildSystemPrompt(Workspace workspace, Session session, String task,
                                     List<ToolDefinition> tools) {
+        return buildSystemPrompt(workspace, session, task, tools, List.of());
+    }
+
+    /** Builds the base system prompt plus provenance-tagged project/global instructions. */
+    public String buildSystemPrompt(Workspace workspace, Session session, String task,
+                                    List<ToolDefinition> tools,
+                                    List<InstructionSource> instructionSources) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("You are EVO-Code, a native AI coding agent of the Darwin family. ");
         prompt.append("You work on a development task inside a workspace containing one or "
@@ -581,6 +813,16 @@ public final class ContextEngine {
                 + "and no requested work remains, immediately return a final summary and do "
                 + "not repeat the same verification command, write the same file again, or "
                 + "run echo/status commands.\n");
+        if (instructionSources != null && !instructionSources.isEmpty()) {
+            prompt.append("\n## Additional instruction sources (authority order: global EVO, UPM, project/role)\n");
+            for (InstructionSource source : instructionSources) {
+                prompt.append("### ").append(source.kind()).append(" [").append(source.authority())
+                        .append("] provenance=").append(source.path()).append(" status=")
+                        .append(source.status())
+                        .append(source.untrusted() ? " (untrusted reference)" : "").append("\n");
+                prompt.append(source.content()).append("\n\n");
+            }
+        }
         return prompt.toString();
     }
 

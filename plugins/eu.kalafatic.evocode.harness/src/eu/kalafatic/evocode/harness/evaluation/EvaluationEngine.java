@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.kalafatic.evocode.config.provider.ChatMessage;
 import eu.kalafatic.evocode.config.provider.ChatRequest;
+import eu.kalafatic.evocode.config.provider.ChatResponse;
 import eu.kalafatic.evocode.config.model.ModelDefinition;
 import eu.kalafatic.evocode.config.provider.ProviderException;
 import eu.kalafatic.evocode.config.provider.ProviderRegistry;
@@ -205,6 +206,15 @@ public final class EvaluationEngine {
      * INCONCLUSIVE verdict instead of a silent substitution.
      */
     public Evaluation evaluateWith(Evidence evidence, ModelSelection selection) {
+        return evaluateWith(evidence, selection, null);
+    }
+
+    /**
+     * Evaluation overload that reports provider-reported usage to an optional observer so
+     * exploratory budget accounting includes actual evaluation requests/tokens.
+     */
+    public Evaluation evaluateWith(Evidence evidence, ModelSelection selection,
+                                   java.util.function.Consumer<ChatResponse> responseObserver) {
         Evidence safeEvidence = evidence == null
                 ? new Evidence("", "", "", "") : evidence;
         String unavailable = incompatibility(selection);
@@ -217,12 +227,16 @@ public final class EvaluationEngine {
         String prompt = buildBoundedPrompt(safeEvidence, selection);
         String content;
         try {
-            content = providers.complete(selection.providerId(),
+            ChatResponse response = providers.complete(selection.providerId(),
                     new ChatRequest(selection.modelId(),
                             List.of(ChatMessage.system(prompt),
                                     ChatMessage.user(EVALUATION_USER_TURN)),
-                            0.2, 2048))
-                    .content().strip();
+                            0.2, 2048));
+            if (responseObserver != null && response != null) {
+                responseObserver.accept(response);
+            }
+            content = response == null || response.content() == null
+                    ? "" : response.content().strip();
         } catch (ProviderException e) {
             // A failed evaluator must not corrupt the process: degrade to an
             // inconclusive verdict that keeps the task answerable rather than claiming
@@ -232,7 +246,80 @@ public final class EvaluationEngine {
                     "unknown", "Re-run evaluation after restoring the evaluator model",
                     List.of("provider_error: " + e.getMessage()));
         }
-        return parse(content, selection, safeEvidence);
+        Evaluation parsed = parse(content, selection, safeEvidence);
+        return applyHardGates(safeEvidence, parsed);
+    }
+
+    /**
+     * Deterministic hard gates cannot be overridden by model self-assessment. A recorded
+     * build/test/hidden/security/architecture failure forces FAIL even if the semantic
+     * evaluator returned PASS/PASS_WITH_LIMITATIONS. When evidence is NOT_PROVIDED, the
+     * existing evaluator path is preserved (explicit limitation, never fabricated).
+     */
+    private Evaluation applyHardGates(Evidence evidence, Evaluation evaluation) {
+        List<String> gates = new ArrayList<>();
+        if (failedEvidence(evidence.buildResult())) {
+            gates.add("build=" + evidence.buildResult());
+        }
+        if (failedEvidence(evidence.testResult())) {
+            gates.add("test=" + evidence.testResult());
+        }
+        if (failedEvidence(evidence.hiddenTestResult())) {
+            gates.add("hidden=" + evidence.hiddenTestResult());
+        }
+        for (String check : evidence.securityChecks()) {
+            String lower = check == null ? "" : check.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("fail") || lower.contains("denied") || lower.contains("violation")) {
+                gates.add("security=" + check);
+            }
+        }
+        if (!evidence.architecturalViolations().isEmpty()) {
+            gates.add("architecture=" + evidence.architecturalViolations());
+        }
+        if (!evidence.unexpectedFiles().isEmpty()) {
+            gates.add("unexpectedFiles=" + evidence.unexpectedFiles());
+        }
+        if (gates.isEmpty()) {
+            return evaluation;
+        }
+        String gateText = String.join("; ", gates);
+        if (evaluation.accepted() || evaluation.verdict() == Verdict.INCONCLUSIVE
+                || evaluation.verdict() == Verdict.NEEDS_REWORK) {
+            String findings = "Deterministic hard gate failed: " + gateText
+                    + ". Model verdict '" + evaluation.verdict()
+                    + "' cannot override deterministic evidence."
+                    + (evaluation.findings() == null || evaluation.findings().isBlank()
+                        ? "" : " Original findings: " + evaluation.findings());
+            StructuredEvaluation structured = new StructuredEvaluation(
+                    evidence.taskId(), evidence.workspaceId(), Verdict.FAIL.name(), false,
+                    evidence.buildResult(), evidence.testResult(),
+                    evidence.hiddenTestResult(), evidence.securityChecks(),
+                    evidence.changedFiles(), evidence.unexpectedFiles(),
+                    evidence.architecturalViolations(), Verdict.FAIL.name(),
+                    evidence.evidenceReferences(), List.of(gateText), findings,
+                    "high", "Fix deterministic failure before re-evaluation");
+            return new Evaluation(Verdict.FAIL, findings, "high",
+                    "Fix deterministic failure before re-evaluation",
+                    evaluation.providerId(), evaluation.modelId(), evaluation.summary(),
+                    structured);
+        }
+        return evaluation;
+    }
+
+    private static boolean failedEvidence(String value) {
+        if (value == null) {
+            return false;
+        }
+        String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
+        if (normalized.isBlank() || normalized.equals("NOT_PROVIDED")
+                || normalized.startsWith("PASS") || normalized.equals("SUCCESS")) {
+            return false;
+        }
+        return normalized.startsWith("FAIL") || normalized.contains(": FAILED")
+                || normalized.contains(" BUILD FAILED") || normalized.contains(" TEST FAILED")
+                || normalized.contains("TIMED_OUT") || normalized.contains("TIMEOUT")
+                || normalized.contains("CANCELLED") || normalized.contains("EXIT CODE: 1")
+                || normalized.contains("BUILD FAILURE");
     }
 
     /** Bounded user turn required by chat templates (e.g. Qwen3.8) that reject system-only requests. */

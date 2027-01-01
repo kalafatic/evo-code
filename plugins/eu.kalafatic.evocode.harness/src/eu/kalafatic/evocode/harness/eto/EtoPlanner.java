@@ -137,7 +137,12 @@ public final class EtoPlanner {
         List<EtoRequirement> mandatory = requirements.stream().filter(r ->
                 EtoRequirementClass.MANDATORY.name().equals(r.classification())).toList();
         if (mandatory.isEmpty()) {
-            mandatory = requirements;
+            // Excluded, informational and optional requirements are never turned into
+            // implementation work. Only explicit conditional requirements may serve as
+            // a fallback when no unconditional mandatory requirement exists.
+            mandatory = requirements.stream().filter(r ->
+                    EtoRequirementClass.CONDITIONAL.name().equals(r.classification()))
+                    .toList();
         }
         for (EtoRequirement req : mandatory) {
             String taskId = String.format(Locale.ROOT, "ETO-IMPL-%03d", implIndex++);
